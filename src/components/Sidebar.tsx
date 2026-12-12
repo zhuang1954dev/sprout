@@ -13,7 +13,7 @@ import type { FileSummary } from '../storage/storage'
 import { createFolderExpandedStorage } from '../storage/folderExpanded'
 import { createFileSortStorage } from '../storage/fileSort'
 import { createCurrentFolderOnlyStorage } from '../storage/currentFolderOnly'
-import { NO_FILTER } from '../core/fileList'
+import { isFiltering, NO_FILTER } from '../core/fileList'
 import type { FileFilter, FileSort } from '../core/fileList'
 import { downloadBlob } from '../export/download'
 import { exportFileName } from '../export/fileName'
@@ -23,7 +23,7 @@ import { createZip, readZip } from '../export/zip'
 import { addCanvas, deleteCanvas, renameCanvas, switchCanvas } from './canvasActions'
 import { commitEditing } from './editorBridge'
 import { FileList } from './FileList'
-import { FileListControls } from './FileListControls'
+import { FileFilterDialog } from './FileListControls'
 import { DeleteFolderDialog, FolderColorDialog, MoveToFolderDialog } from './FolderDialogs'
 import { Icon } from './Icon'
 import { Logo } from './Logo'
@@ -42,6 +42,9 @@ const actionButton =
   'flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg border-none bg-transparent px-2.5 text-left font-inherit text-14 text-ink hover:bg-sidebar-hover mobile:min-h-11 mobile:text-15'
 const railButton =
   'flex size-9 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 text-ink-soft hover:bg-sidebar-hover'
+/** 「最近檔案」標題旁的圖示按鈕 */
+const headerIcon =
+  'flex size-7 cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:bg-sidebar-hover aria-pressed:bg-accent-soft aria-pressed:text-accent mobile:size-9'
 const sectionLabel = 'mt-3.5 mb-1 truncate px-2.5 text-12 text-subtle'
 
 interface Props {
@@ -72,6 +75,8 @@ export function Sidebar(props: Props) {
   const [expanded, setExpanded] = useState(() => expandedStorage.get())
   const [sort, setSortState] = useState<FileSort>(() => sortStorage.get())
   const [filter, setFilter] = useState<FileFilter>(NO_FILTER)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const filtering = isFiltering(filter)
   const [currentOnly, setCurrentOnly] = useState(() => currentOnlyStorage.get())
   const toggleCurrentOnly = () => {
     currentOnlyStorage.set(!currentOnly)
@@ -427,22 +432,35 @@ export function Sidebar(props: Props) {
             <span className="min-w-0 flex-1 truncate text-12 text-subtle">最近檔案</span>
             <button
               type="button"
-              aria-pressed={currentOnly}
-              title="只顯示目前檔案所在的資料夾"
-              className="cursor-pointer rounded-md border-none bg-transparent px-2 py-0.5 font-inherit text-12 text-subtle hover:bg-sidebar-hover aria-pressed:bg-accent-soft aria-pressed:text-accent mobile:min-h-9 mobile:text-14"
-              onClick={toggleCurrentOnly}
+              className={`${headerIcon} relative ${filtering ? 'bg-accent-soft! text-accent!' : ''}`}
+              aria-label={filtering ? '篩選（套用中）' : '篩選'}
+              title="篩選"
+              onClick={() => setFilterOpen(true)}
             >
-              目前資料夾
+              <Icon name="filter" size={18} />
+              {filtering && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent" />}
             </button>
             <button
               type="button"
-              className="cursor-pointer rounded-md border-none bg-transparent px-2 py-0.5 font-inherit text-12 text-accent hover:bg-sidebar-hover mobile:min-h-9 mobile:text-14"
+              aria-pressed={currentOnly}
+              aria-label="只顯示目前資料夾"
+              title="只顯示目前資料夾"
+              className={headerIcon}
+              onClick={toggleCurrentOnly}
+            >
+              <Icon name="folderScope" size={18} />
+            </button>
+            <button
+              type="button"
+              aria-pressed={selected !== null}
+              aria-label="選取"
+              title="選取"
+              className={headerIcon}
               onClick={() => setSelected(selected ? null : new Set())}
             >
-              {selected ? '完成' : '選取'}
+              <Icon name="select" size={18} />
             </button>
           </div>
-          <FileListControls filter={filter} sort={sort} onFilter={setFilter} onSort={setSort} />
           {selected && (
             <div className="mb-1 flex items-center gap-1.5 px-2.5">
               <span className="min-w-0 flex-1 text-13 text-muted">已選 {selected.size} 個</span>
@@ -506,6 +524,9 @@ export function Sidebar(props: Props) {
             setPreview(undefined)
           }}
         />
+      )}
+      {filterOpen && (
+        <FileFilterDialog filter={filter} sort={sort} onFilter={setFilter} onSort={setSort} onClose={() => setFilterOpen(false)} />
       )}
       {moving && (
         <MoveToFolderDialog
