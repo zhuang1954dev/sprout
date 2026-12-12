@@ -10,6 +10,7 @@ import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
 import { SettingsDialog } from './components/SettingsDialog'
 import { PaletteStoreContext } from './components/paletteContext'
+import { NoteTypeStoreContext } from './components/noteTypeContext'
 import { Sidebar } from './components/Sidebar'
 import { EditPanel } from './components/EditPanel'
 import { commitEditing, focusNodeEditor } from './components/editorBridge'
@@ -254,6 +255,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   return status === 'ready' ? (
     <ShortcutStoreContext value={shortcuts}>
       <PaletteStoreContext value={palette}>
+      <NoteTypeStoreContext value={noteTypes}>
         <Sidebar
           store={store}
           session={session}
@@ -332,6 +334,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         </div>
         {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      </NoteTypeStoreContext>
       </PaletteStoreContext>
     </ShortcutStoreContext>
   ) : status === 'picking' ? (
