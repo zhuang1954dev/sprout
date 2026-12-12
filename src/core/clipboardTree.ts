@@ -16,6 +16,8 @@ export interface ClipNode {
   children: ClipNode[]
   /** 備註；沒有時省略 */
   note?: Segment[]
+  /** 備註的類型 ID；無類型時省略 */
+  noteType?: string
   /** 標籤（依名稱對應）；沒有時省略 */
   tags?: ClipTag[]
   /** 原本的節點 ID，只用來對應同一次複製中的關聯線兩端 */
@@ -27,6 +29,7 @@ export interface ClipRelation extends RelationBody {
   sourceRef: string
   targetRef: string
   note?: Segment[]
+  noteType?: string
 }
 
 /** 本工具剪貼簿格式：節點分支或編輯中選取的內容 */
@@ -41,6 +44,7 @@ export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string
     if (!node) return null
     const clip: ClipNode = { content: node.content, style: node.style, collapsed: node.collapsed, children: [], ref: id }
     if (node.note) clip.note = node.note
+    if (node.note && node.noteType) clip.noteType = node.noteType
     const clipTags = clipTagsOf(tags, node)
     if (clipTags.length > 0) clip.tags = clipTags
     return clip
@@ -73,7 +77,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
   }
   return Object.values(relationsOf(canvas))
     .filter((relation) => refs.has(relation.sourceId) && refs.has(relation.targetId))
-    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note }) => ({
+    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note, noteType }) => ({
       sourceRef: sourceId,
       targetRef: targetId,
       label,
@@ -82,6 +86,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
       ...(targetControl && { targetControl }),
       ...(labelPosition !== undefined && { labelPosition }),
       ...(note && { note }),
+      ...(note && noteType && { noteType }),
     }))
 }
 
@@ -97,9 +102,15 @@ export function collectTags(trees: ClipNode[]): ClipTag[] {
   return tags
 }
 
+/** 貼上的備註類型：有備註且類型在 noteTypeIds 中才保留，其餘為無類型 */
+function keptNoteType(note: Segment[] | undefined, noteType: unknown, noteTypeIds: ReadonlySet<string>): { noteType?: string } {
+  return note && typeof noteType === 'string' && noteTypeIds.has(noteType) ? { noteType } : {}
+}
+
 /**
  * 把分支加到 parentId 最後面（展開 parent），回傳新檔案與新增的頂層節點 ID；
- * 兩端都在貼上內容中的關聯線改連到新節點；標籤以 tagIdOf 依名稱轉為 ID
+ * 兩端都在貼上內容中的關聯線改連到新節點；標籤以 tagIdOf 依名稱轉為 ID；
+ * 備註類型不在 noteTypeIds（帳號的類型清單）中時改為無類型
  */
 export function insertTrees(
   canvas: Canvas,
@@ -108,6 +119,7 @@ export function insertTrees(
   now: number = Date.now(),
   relations: ClipRelation[] = [],
   tagIdOf: (name: string) => string | undefined = () => undefined,
+  noteTypeIds: ReadonlySet<string> = new Set(),
 ): { canvas: Canvas; ids: string[] } {
   const parent = canvas.nodes[parentId]
   if (!parent || trees.length === 0) return { canvas, ids: [] }
@@ -129,6 +141,7 @@ export function insertTrees(
     }
     const note = tree.note && normalizeNote(tree.note)
     if (note) node.note = note
+    Object.assign(node, keptNoteType(note, tree.noteType, noteTypeIds))
     const tags = clipTagIds(tree.tags, tagIdOf)
     if (tags.length > 0) node.tags = tags
     nodes[id] = node
@@ -146,7 +159,7 @@ export function insertTrees(
     const body = parseRelationBody(clip)
     if (!body) return []
     const note = clip.note && normalizeNote(clip.note)
-    return [{ ...body, ...(note && { note }), id: createId(), sourceId, targetId, updatedAt: now }]
+    return [{ ...body, ...(note && { note }), ...keptNoteType(note, clip.noteType, noteTypeIds), id: createId(), sourceId, targetId, updatedAt: now }]
   })
   const next: Canvas = { ...canvas, nodes, updatedAt: now }
   if (added.length > 0) next.relations = { ...relationsOf(canvas), ...Object.fromEntries(added.map((r) => [r.id, r])) }

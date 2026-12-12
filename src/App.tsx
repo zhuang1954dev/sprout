@@ -74,6 +74,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     createEditorStore(newFile(), {
       onNodeLimit: () => showToast(NODE_LIMIT_TEXT),
       tagColors: () => newTagColors(palette.getState()),
+      noteTypeIds: () => new Set(noteTypes.getState().types.map((type) => type.id)),
     }),
   )
   const [engine] = useState(() =>

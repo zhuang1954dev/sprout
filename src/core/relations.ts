@@ -126,5 +126,6 @@ export function sanitizeRelation(relation: Relation): Relation {
   const { id, sourceId, targetId, updatedAt } = relation
   const result: Relation = { id, sourceId, targetId, updatedAt, ...parseRelationBody(relation)! }
   if (relation.note) result.note = relation.note
+  if (typeof relation.noteType === 'string') result.noteType = relation.noteType
   return result
 }

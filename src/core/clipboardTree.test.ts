@@ -3,7 +3,7 @@ import type { ClipNode, ClipPayload } from './clipboardTree'
 import { collectTags, decodePayload, encodePayload, extractRelations, extractTree, insertTrees, outlineTrees } from './clipboardTree'
 import { addRelation, relationsOf, updateRelation } from './relations'
 import type { Canvas, Segment } from './model'
-import { setNote } from './note'
+import { setNote, setNoteType } from './note'
 import { addChild, createCanvas, setStyle, updateContent } from './operations'
 
 const T0 = 1000
@@ -227,6 +227,30 @@ describe('備註隨分支複製', () => {
     expect(newB.note).toEqual([text('節點備註'), image])
     const copied = Object.values(relationsOf(pasted)).find((r) => r.sourceId === ids[0])!
     expect(copied.note).toEqual([text('線備註')])
+  })
+
+  it('備註類型隨分支複製；貼上時不在類型清單中的類型改為無類型', () => {
+    const { file, a, b } = sample()
+    let canvas = setNoteType(setNote(file, { kind: 'node', id: a }, [text('甲')], T0), { kind: 'node', id: a }, 'known', T0)
+    canvas = setNoteType(setNote(canvas, { kind: 'node', id: b }, [text('乙')], T0), { kind: 'node', id: b }, 'gone', T0)
+    const added = addRelation(canvas, a, b, T0)
+    const relation = { kind: 'relation', id: added.relationId! } as const
+    canvas = setNoteType(setNote(added.canvas, relation, [text('線')], T0), relation, 'known', T0)
+    const tree = extractTree(canvas, a)!
+    const relations = extractRelations(canvas, [tree])
+    expect(tree.noteType).toBe('known')
+    expect(tree.children[0].noteType).toBe('gone')
+    expect(relations[0].noteType).toBe('known')
+
+    const payload = decodePayload(encodePayload({ kind: 'nodes', fileId: 'f', trees: [tree], relations }))!
+    const trees = payload.kind === 'nodes' ? payload.trees : []
+    const { canvas: pasted, ids } = insertTrees(canvas, canvas.rootId, trees, T1, relations, undefined, new Set(['known']))
+    const newA = pasted.nodes[ids[0]]
+    expect(newA.noteType).toBe('known')
+    expect('noteType' in pasted.nodes[newA.children[0]]).toBe(false)
+    expect(Object.values(relationsOf(pasted)).find((r) => r.sourceId === ids[0])!.noteType).toBe('known')
+    const { canvas: other, ids: otherIds } = insertTrees(canvas, canvas.rootId, trees, T1, relations)
+    expect('noteType' in other.nodes[otherIds[0]]).toBe(false)
   })
 
   it('空白備註貼上後視為沒有備註', () => {

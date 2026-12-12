@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { setNote } from '../core/note'
+import { setNote, setNoteType } from '../core/note'
 import { addCanvas, addChild, createFile, replaceCanvas, updateContent } from '../core/operations'
 import { addRelation, relationsOf, updateRelation } from '../core/relations'
 import { DEFAULT_TAG_COLOR } from '../core/tags'
@@ -263,6 +263,28 @@ describe('JSON 備註', () => {
       { type: 'image', assetId: assetOf('n'), width: 40, height: 20 },
     ])
     expect(Object.values(relationsOf(newFirst))[0].note).toEqual([{ type: 'image', assetId: assetOf('r'), width: 40, height: 20 }])
+  })
+})
+
+describe('JSON 備註類型', () => {
+  it('匯出包含備註類型；匯入時不在類型清單中的類型改為無類型', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    let canvas = setNoteType(setNote(first, { kind: 'node', id: first.rootId }, [{ type: 'text', text: '根' }], 100), { kind: 'node', id: first.rootId }, 'known', 100)
+    canvas = setNoteType(setNote(canvas, { kind: 'node', id: child }, [{ type: 'text', text: '子' }], 100), { kind: 'node', id: child }, 'gone', 100)
+    const added = addRelation(canvas, canvas.rootId, child, 100)
+    const relation = { kind: 'relation', id: added.relationId! } as const
+    canvas = setNoteType(setNote(added.canvas, relation, [{ type: 'text', text: '線' }], 100), relation, 'gone', 100)
+    const exported = await buildExport(replaceCanvas(file, canvas), async () => new Blob(['x'], { type: 'image/png' }), 500)
+    expect(exported.file.canvases[0].nodes[child].noteType).toBe('gone')
+    const data = parseExport(JSON.stringify(exported))!
+    const imported = prepareImport(data, () => crypto.randomUUID(), 900, new Set(['known'])).file.canvases[0]
+    expect(imported.nodes[imported.rootId].noteType).toBe('known')
+    expect('noteType' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
+    expect('noteType' in Object.values(relationsOf(imported))[0]).toBe(false)
+    const none = prepareImport(data, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect('noteType' in none.nodes[none.rootId]).toBe(false)
   })
 })
 

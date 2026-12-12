@@ -29,6 +29,7 @@ import { Icon } from './Icon'
 import { Logo } from './Logo'
 import type { IconName } from './Icon'
 import { ItemMenu } from './ItemMenu'
+import { useNoteTypeStore } from './noteTypeContext'
 import { showToast } from './toast'
 import { panelButton, rowButton, rowClass } from './ui'
 
@@ -67,6 +68,9 @@ interface Props {
 export function Sidebar(props: Props) {
   const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenSettings, accountAction } =
     props
+  const noteTypeStore = useNoteTypeStore()
+  /** 匯入時保留的備註類型：帳號類型清單中的類型 */
+  const noteTypeIds = () => new Set(noteTypeStore.getState().types.map((type) => type.id))
   const state = useEditorState(store)
   const file = currentFile(state)
   const canvas = currentCanvas(state)
@@ -183,7 +187,7 @@ export function Sidebar(props: Props) {
         name,
         color,
         exported.map((data) => {
-          const { file: imported, assets } = prepareImport(data, createId)
+          const { file: imported, assets } = prepareImport(data, createId, Date.now(), noteTypeIds())
           return {
             file: imported,
             pinned: data.file.pinned === true,
@@ -216,7 +220,7 @@ export function Sidebar(props: Props) {
       return
     }
     try {
-      const { file: imported, assets } = prepareImport(data, createId)
+      const { file: imported, assets } = prepareImport(data, createId, Date.now(), noteTypeIds())
       await session.importFile(
         imported,
         assets.map(({ id, dataUrl }) => ({ id, blob: dataUrlToBlob(dataUrl) })),

@@ -167,11 +167,13 @@ export interface EditorStoreOptions {
   onNodeLimit?: () => void
   /** 貼上或套用 Markdown 時新增標籤所用的顏色（依序使用）；預設為預設色票的第 2～7 色 */
   tagColors?: () => readonly string[]
+  /** 帳號備註類型清單中的類型 ID；貼上時不在其中的類型改為無類型 */
+  noteTypeIds?: () => ReadonlySet<string>
 }
 
 export function createEditorStore(
   file: MindFile,
-  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE) }: EditorStoreOptions = {},
+  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE), noteTypeIds = () => new Set() }: EditorStoreOptions = {},
 ): EditorStore {
   let state: EditorState = {
     history: history.createHistory(file),
@@ -342,7 +344,7 @@ export function createEditorStore(
     pasteChildren(parentId, trees, relations = []) {
       const now = Date.now()
       const { file: base, idOf } = resolveClipTags(trees, now)
-      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf)
+      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf, noteTypeIds())
       if (ids.length > 0) applyCanvas(next, ids[0], null, base)
     },
     replaceTree(root) {
