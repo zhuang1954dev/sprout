@@ -145,3 +145,21 @@ export function arrangeFiles<F extends ListedFile>(
     files: sorted(visible(loose), isPinned, fileName, fileTime, sort),
   }
 }
+
+/**
+ * 只留下目前檔案所在的資料夾與其中檔案；目前檔案不在資料夾（或資料夾已不存在）時，
+ * 只留下不放資料夾的檔案
+ */
+export function onlyCurrentFolder<F extends ListedFile>(
+  files: F[],
+  folders: Folder[],
+  currentId: string,
+): { files: F[]; folders: Folder[] } {
+  const ids = new Set(folders.map((folder) => folder.id))
+  const current = files.find((file) => file.id === currentId)
+  const scope = current ? folderOf(current, ids) : undefined
+  return {
+    files: files.filter((file) => folderOf(file, ids) === scope),
+    folders: folders.filter((folder) => folder.id === scope),
+  }
+}

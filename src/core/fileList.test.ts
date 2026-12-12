@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeFiles, NO_FILTER, type FileFilter, type FileSort, type ListedFile } from './fileList'
+import { arrangeFiles, NO_FILTER, onlyCurrentFolder, type FileFilter, type FileSort, type ListedFile } from './fileList'
 import type { Folder } from './model'
 
 const folder = (id: string, createdAt: number, pinned = false): Folder => ({
@@ -117,5 +117,24 @@ describe('檔案列表篩選', () => {
     const result = arrangeFiles(list, [folder('f', 1), { ...folder('g', 1), name: '會議資料夾' }], undefined, filter({ keyword: '會議', range: '7d' }), now)
     expect(result.folders.map((g) => g.folder.id)).toEqual(['f'])
     expect(result.files).toEqual([])
+  })
+})
+
+describe('只顯示目前資料夾', () => {
+  const folders = [folder('f', 1), folder('g', 1)]
+  const list = [file('a', 1, { folderId: 'f' }), file('b', 1, { folderId: 'g' }), file('c', 1), file('d', 1, { folderId: 'gone' })]
+
+  it('目前檔案在資料夾中：只留該資料夾與其中檔案', () => {
+    const result = onlyCurrentFolder(list, folders, 'a')
+    expect(ids(result.folders)).toEqual(['f'])
+    expect(ids(result.files)).toEqual(['a'])
+  })
+
+  it('目前檔案不在資料夾（含資料夾已不存在）：只留不放資料夾的檔案', () => {
+    for (const current of ['c', 'd']) {
+      const result = onlyCurrentFolder(list, folders, current)
+      expect(result.folders).toEqual([])
+      expect(ids(result.files)).toEqual(['c', 'd'])
+    }
   })
 })

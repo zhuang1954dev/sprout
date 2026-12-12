@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { DragEvent } from 'react'
-import { arrangeFiles, isFiltering } from '../core/fileList'
+import { arrangeFiles, isFiltering, onlyCurrentFolder } from '../core/fileList'
 import type { FileFilter, FileSort } from '../core/fileList'
 import type { Folder } from '../core/model'
 import type { FileSummary } from '../storage/storage'
@@ -26,6 +26,8 @@ interface Props {
   onSelect?: (fileId: string) => void
   sort: FileSort
   filter: FileFilter
+  /** 只顯示目前檔案所在的資料夾（展開）與其中檔案 */
+  currentFolderOnly?: boolean
   /** 拖曳檔案放下：folderId 為 undefined 時移出資料夾 */
   onDropFile?: (fileId: string, folderId: string | undefined) => void
 }
@@ -47,7 +49,9 @@ export function FileList(props: Props) {
   const { files, folders, currentId, expanded, preview, onToggle, onOpen, fileMenu, folderMenu, selected, onSelect, onDropFile, sort, filter } =
     props
   const filtering = isFiltering(filter)
-  const arranged = arrangeFiles(files, folders, sort, filter)
+  const scoped = props.currentFolderOnly ? onlyCurrentFolder(files, folders, currentId) : { files, folders }
+  const arranged = arrangeFiles(scoped.files, scoped.folders, sort, filter)
+  const forceOpen = filtering || props.currentFolderOnly === true
   const [dragging, setDragging] = useState<FileSummary | null>(null)
   const [over, setOver] = useState<DropTarget | null>(null)
   const draggable = !selected && onDropFile !== undefined && canDrag()
@@ -124,8 +128,8 @@ export function FileList(props: Props) {
   return (
     <>
       {arranged.folders.map(({ folder, files: members }) => {
-        // 篩選時含符合檔案的資料夾自動展開
-        const open = filtering || expanded.has(folder.id)
+        // 篩選時含符合檔案的資料夾、只顯示目前資料夾時的資料夾自動展開
+        const open = forceOpen || expanded.has(folder.id)
         const color = preview?.id === folder.id ? preview.color : folder.color
         return (
           <div key={folder.id} role="group" aria-label={folder.name}>
@@ -134,7 +138,7 @@ export function FileList(props: Props) {
                 type="button"
                 className={`${rowButton} flex-row! items-center! justify-start! gap-1.5`}
                 aria-expanded={open}
-                disabled={filtering}
+                disabled={forceOpen}
                 onClick={() => onToggle(folder.id)}
               >
                 <Icon name={open ? 'collapse' : 'expand'} size={14} />
