@@ -11,6 +11,10 @@ import { useEditorState } from '../store/useEditor'
 import type { Folder, MindFile } from '../core/model'
 import type { FileSummary } from '../storage/storage'
 import { createFolderExpandedStorage } from '../storage/folderExpanded'
+import { createFileSortStorage } from '../storage/fileSort'
+import { createCurrentFolderOnlyStorage } from '../storage/currentFolderOnly'
+import { NO_FILTER } from '../core/fileList'
+import type { FileFilter, FileSort } from '../core/fileList'
 import { downloadBlob } from '../export/download'
 import { exportFileName } from '../export/fileName'
 import { buildFolderMarkdownEntries, buildFolderZipEntries, parseFolderZip } from '../export/folderZip'
@@ -19,6 +23,7 @@ import { createZip, readZip } from '../export/zip'
 import { addCanvas, deleteCanvas, renameCanvas, switchCanvas } from './canvasActions'
 import { commitEditing } from './editorBridge'
 import { FileList } from './FileList'
+import { FileListControls } from './FileListControls'
 import { DeleteFolderDialog, FolderColorDialog, MoveToFolderDialog } from './FolderDialogs'
 import { Icon } from './Icon'
 import { Logo } from './Logo'
@@ -31,6 +36,8 @@ import { panelButton, rowButton, rowClass } from './ui'
 const LIST_REFRESH_INTERVAL = 10_000
 
 const expandedStorage = createFolderExpandedStorage()
+const sortStorage = createFileSortStorage()
+const currentOnlyStorage = createCurrentFolderOnlyStorage()
 const actionButton =
   'flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg border-none bg-transparent px-2.5 text-left font-inherit text-14 text-ink hover:bg-sidebar-hover mobile:min-h-11 mobile:text-15'
 const railButton =
@@ -64,6 +71,17 @@ export function Sidebar(props: Props) {
   const [files, setFiles] = useState<FileSummary[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
   const [expanded, setExpanded] = useState(() => expandedStorage.get())
+  const [sort, setSortState] = useState<FileSort>(() => sortStorage.get())
+  const [filter, setFilter] = useState<FileFilter>(NO_FILTER)
+  const [currentOnly, setCurrentOnly] = useState(() => currentOnlyStorage.get())
+  const toggleCurrentOnly = () => {
+    currentOnlyStorage.set(!currentOnly)
+    setCurrentOnly(!currentOnly)
+  }
+  const setSort = (next: FileSort) => {
+    sortStorage.set(next)
+    setSortState(next)
+  }
   const [colorFor, setColorFor] = useState<Folder | null>(null)
   const [preview, setPreview] = useState<{ id: string; color: string | undefined } | undefined>()
   const [deleting, setDeleting] = useState<{ folder: Folder; count: number } | null>(null)
@@ -410,12 +428,22 @@ export function Sidebar(props: Props) {
             <span className="min-w-0 flex-1 truncate text-12 text-subtle">最近檔案</span>
             <button
               type="button"
+              aria-pressed={currentOnly}
+              title="只顯示目前檔案所在的資料夾"
+              className="cursor-pointer rounded-md border-none bg-transparent px-2 py-0.5 font-inherit text-12 text-subtle hover:bg-sidebar-hover aria-pressed:bg-accent-soft aria-pressed:text-accent mobile:min-h-9 mobile:text-14"
+              onClick={toggleCurrentOnly}
+            >
+              目前資料夾
+            </button>
+            <button
+              type="button"
               className="cursor-pointer rounded-md border-none bg-transparent px-2 py-0.5 font-inherit text-12 text-accent hover:bg-sidebar-hover mobile:min-h-9 mobile:text-14"
               onClick={() => setSelected(selected ? null : new Set())}
             >
               {selected ? '完成' : '選取'}
             </button>
           </div>
+          <FileListControls filter={filter} sort={sort} onFilter={setFilter} onSort={setSort} />
           {selected && (
             <div className="mb-1 flex items-center gap-1.5 px-2.5">
               <span className="min-w-0 flex-1 text-13 text-muted">已選 {selected.size} 個</span>
@@ -441,6 +469,9 @@ export function Sidebar(props: Props) {
             folderMenu={folderMenu}
             selected={selected ?? undefined}
             onSelect={toggleSelect}
+            sort={sort}
+            filter={filter}
+            currentFolderOnly={currentOnly}
             onDropFile={(id, folderId) => void moveDropped(id, folderId)}
           />
         </div>

@@ -332,7 +332,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   ) : status === 'picking' ? (
     <>
       <ToastHost />
-      <FilePicker session={session} onOpened={() => setStatus('ready')} />
+      <FilePicker session={session} folders={folders} onOpened={() => setStatus('ready')} />
     </>
   ) : (
     <p className="m-auto p-4 text-center text-muted">
