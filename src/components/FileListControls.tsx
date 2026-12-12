@@ -1,7 +1,11 @@
+import { NO_FILTER } from '../core/fileList'
 import type { FileFilter, FileSort, TimeRange } from '../core/fileList'
+import { SidebarDialog } from './FolderDialogs'
+import { panelButton } from './ui'
 
 const field =
-  'box-border min-h-8 min-w-0 rounded-md border border-line bg-white px-2 py-1 font-inherit text-13 text-ink mobile:min-h-10 mobile:text-16'
+  'box-border min-h-9 w-full min-w-0 rounded-md border border-line bg-white px-2 py-1 font-inherit text-14 text-ink mobile:min-h-10 mobile:text-16'
+const label = 'flex flex-col gap-1 text-13 text-muted'
 
 const RANGES: [TimeRange, string][] = [
   ['all', '全部時間'],
@@ -23,62 +27,71 @@ interface Props {
   sort: FileSort
   onFilter: (filter: FileFilter) => void
   onSort: (sort: FileSort) => void
+  onClose: () => void
 }
 
-/** 檔案列表的篩選（檔名、更新時間）與排序 */
-export function FileListControls({ filter, sort, onFilter, onSort }: Props) {
+/** 「篩選與排序」視窗：檔名、更新時間與排序，改了立即生效；「清除」清掉檔名與更新時間 */
+export function FileFilterDialog({ filter, sort, onFilter, onSort, onClose }: Props) {
   const set = (patch: Partial<FileFilter>) => onFilter({ ...filter, ...patch })
   return (
-    <div className="mb-1 flex flex-col gap-1 px-2.5">
-      <input
-        type="search"
-        className={field}
-        placeholder="篩選檔名"
-        aria-label="篩選檔名"
-        value={filter.keyword}
-        onChange={(e) => set({ keyword: e.target.value })}
-      />
-      <div className="flex gap-1">
-        <select
-          className={`${field} flex-1`}
-          aria-label="更新時間"
-          value={filter.range}
-          onChange={(e) => set({ range: e.target.value as TimeRange })}
-        >
-          {RANGES.map(([value, label]) => (
+    <SidebarDialog label="篩選與排序" onClose={onClose}>
+      <label className={label}>
+        檔名
+        <input
+          type="search"
+          className={field}
+          placeholder="篩選檔名"
+          value={filter.keyword}
+          onChange={(e) => set({ keyword: e.target.value })}
+        />
+      </label>
+      <label className={label}>
+        更新時間
+        <select className={field} value={filter.range} onChange={(e) => set({ range: e.target.value as TimeRange })}>
+          {RANGES.map(([value, text]) => (
             <option key={value} value={value}>
-              {label}
+              {text}
             </option>
           ))}
         </select>
+      </label>
+      {filter.range === 'custom' && (
+        <div className="flex flex-col gap-1.5 pl-2">
+          <label className={label}>
+            從
+            <input type="date" className={field} aria-label="開始日期" value={filter.from} onChange={(e) => set({ from: e.target.value })} />
+          </label>
+          <label className={label}>
+            到
+            <input type="date" className={field} aria-label="結束日期" value={filter.to} onChange={(e) => set({ to: e.target.value })} />
+          </label>
+        </div>
+      )}
+      <label className={label}>
+        排序
         <select
-          className={`${field} flex-1`}
-          aria-label="排序"
+          className={field}
           value={`${sort.key}:${sort.order}`}
           onChange={(e) => {
             const [key, order] = e.target.value.split(':') as [FileSort['key'], FileSort['order']]
             onSort({ key, order })
           }}
         >
-          {SORTS.map(([value, label]) => (
+          {SORTS.map(([value, text]) => (
             <option key={value} value={value}>
-              {label}
+              {text}
             </option>
           ))}
         </select>
+      </label>
+      <div className="flex justify-between">
+        <button type="button" className={`${panelButton} text-danger!`} onClick={() => onFilter(NO_FILTER)}>
+          清除
+        </button>
+        <button type="button" className={panelButton} onClick={onClose}>
+          完成
+        </button>
       </div>
-      {filter.range === 'custom' && (
-        <>
-          <label className="flex items-center gap-1.5 text-12 text-subtle">
-            從
-            <input type="date" className={`${field} flex-1`} aria-label="開始日期" value={filter.from} onChange={(e) => set({ from: e.target.value })} />
-          </label>
-          <label className="flex items-center gap-1.5 text-12 text-subtle">
-            到
-            <input type="date" className={`${field} flex-1`} aria-label="結束日期" value={filter.to} onChange={(e) => set({ to: e.target.value })} />
-          </label>
-        </>
-      )}
-    </div>
+    </SidebarDialog>
   )
 }

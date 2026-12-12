@@ -46,6 +46,9 @@ const PATHS = {
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  filter: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
+  folderScope: 'M3 6h6l2 2h10v11H3z M13 13.5a1 1 0 1 1-2 0a1 1 0 1 1 2 0',
+  select: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M8 12.5l3 3 5-6',
 } as const
 
 export type IconName = keyof typeof PATHS
