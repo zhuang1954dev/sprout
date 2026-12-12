@@ -47,6 +47,8 @@ export interface MindNode {
   style: NodeStyle
   /** 備註，格式同節點內容；沒有備註時省略 */
   note?: Segment[]
+  /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
+  noteType?: string
   /** 貼上的標籤 ID（見檔案的標籤清單），依加入順序；沒有標籤時省略 */
   tags?: string[]
   updatedAt: number
@@ -81,6 +83,8 @@ export interface Relation {
   style: RelationStyle
   /** 備註，格式同節點內容；沒有備註時省略 */
   note?: Segment[]
+  /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
+  noteType?: string
   updatedAt: number
 }
 

@@ -39,6 +39,7 @@ import { createGuestModeStorage } from './storage/guestMode'
 import { firestore, signIn, signOutUser, watchUser } from './sync/firebase'
 import {
   createFirestoreFolderRemote,
+  createFirestoreNoteTypesRemote,
   createFirestorePaletteRemote,
   createFirestoreRemote,
   createFirestoreShortcutRemote,
@@ -47,6 +48,8 @@ import { createFolderSync } from './sync/folderSync'
 import { createFolderSession } from './store/folderSession'
 import { connectSettingsSync } from './sync/settingsSync'
 import { parsePalette } from './core/palette'
+import { parseNoteTypeSettings } from './core/noteTypes'
+import { createNoteTypeStore } from './store/noteTypeStore'
 import { createPaletteStore } from './store/paletteStore'
 import { newTagColors } from './core/tags'
 import { connectShortcutSync } from './sync/shortcutSync'
@@ -65,6 +68,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const dbName = `sprout-${uid ?? 'guest'}`
   const [local] = useState(() => createIndexedDbStorage(indexedDB, dbName))
   const [palette] = useState(() => createPaletteStore(local))
+  const [noteTypes] = useState(() => createNoteTypeStore(local))
   const [store] = useState(() =>
     createEditorStore(newFile(), {
       onNodeLimit: () => showToast(NODE_LIMIT_TEXT),
@@ -190,6 +194,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     if (!uid) return
     return connectSettingsSync(palette, createFirestorePaletteRemote(firestore, uid), parsePalette)
   }, [palette, uid])
+
+  useEffect(() => {
+    void noteTypes.load().catch(() => undefined)
+    if (!uid) return
+    return connectSettingsSync(noteTypes, createFirestoreNoteTypesRemote(firestore, uid), parseNoteTypeSettings)
+  }, [noteTypes, uid])
 
   useEffect(() => {
     const notice = noticeRef.current
