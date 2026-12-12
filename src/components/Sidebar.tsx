@@ -55,15 +55,14 @@ interface Props {
   drawerOpen: boolean
   onCloseDrawer: () => void
   onOpenMarkdown: () => void
-  onOpenShortcuts: () => void
-  onOpenPalette: () => void
+  onOpenSettings: () => void
   /** 帳號選單最後一項：登入時為登出，免登入時為使用 Google 登入 */
   accountAction: { label: string; run: () => void }
 }
 
 /** 左側欄：檔案、畫布與帳號；桌面可收合，手機為抽屜 */
 export function Sidebar(props: Props) {
-  const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenShortcuts, onOpenPalette, accountAction } =
+  const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenSettings, accountAction } =
     props
   const state = useEditorState(store)
   const file = currentFile(state)
@@ -482,17 +481,10 @@ export function Sidebar(props: Props) {
             label="帳號選單"
             items={[
               {
-                label: '快捷鍵設定',
+                label: '設定',
                 run: () => {
                   onCloseDrawer()
-                  onOpenShortcuts()
-                },
-              },
-              {
-                label: '色票設定',
-                run: () => {
-                  onCloseDrawer()
-                  onOpenPalette()
+                  onOpenSettings()
                 },
               },
               { label: accountAction.label, run: accountAction.run },

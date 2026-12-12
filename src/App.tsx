@@ -8,8 +8,7 @@ import { SignInScreen } from './components/SignInScreen'
 import { FilePicker } from './components/FilePicker'
 import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
-import { ShortcutSettingsDialog } from './components/ShortcutSettingsDialog'
-import { PaletteSettingsDialog } from './components/PaletteSettingsDialog'
+import { SettingsDialog } from './components/SettingsDialog'
 import { PaletteStoreContext } from './components/paletteContext'
 import { Sidebar } from './components/Sidebar'
 import { EditPanel } from './components/EditPanel'
@@ -92,8 +91,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [markdownOpen, setMarkdownOpen] = useState(false)
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [panel, setPanelState] = useState<Panel | null>(null)
   const [noteOpen, setNoteOpenState] = useState(false)
   /** 手機一次只顯示一個面板：開啟備註時關閉其他面板，反之亦然 */
@@ -110,8 +108,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const openNote = useCallback(() => setNoteOpen(true), [setNoteOpen])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
   const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
-  const closeShortcuts = useCallback(() => setShortcutsOpen(false), [])
-  const closePalette = useCallback(() => setPaletteOpen(false), [])
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const editorState = useEditorState(store)
   const fileId = currentFile(editorState).id
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
@@ -257,8 +254,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
           onOpenMarkdown={() => setMarkdownOpen(true)}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
           accountAction={accountAction}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
@@ -325,8 +321,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           </header>
         </div>
         {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
-        {shortcutsOpen && <ShortcutSettingsDialog onClose={closeShortcuts} />}
-        {paletteOpen && <PaletteSettingsDialog onClose={closePalette} />}
+        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       </PaletteStoreContext>
     </ShortcutStoreContext>
   ) : status === 'picking' ? (

@@ -17,7 +17,7 @@
 - 免登入與各帳號的資料分開；登入後看不到免登入的檔案，反之亦然
 - 進入時不等雲端同步，直接開啟
 - 選過免登入的裝置，下次開啟直接進入免登入
-- 側欄底部顯示「免登入」，「⋯」選單為「快捷鍵設定」「色票設定」「使用 Google 登入」，登入後切換到該帳號的資料
+- 側欄底部顯示「免登入」，「⋯」選單為「設定」「使用 Google 登入」，登入後切換到該帳號的資料
 
 ### 資料
 - 雲端：Firestore `users/{uid}/files`、`users/{uid}/assets`、`users/{uid}/folders`（資料夾，一個資料夾一份文件，見 [ADR 0004](../adr/0004-folders-sync-model.md)）、`users/{uid}/settings/shortcuts`（快捷鍵設定）、`users/{uid}/settings/palette`（色票），規則限本人讀寫
