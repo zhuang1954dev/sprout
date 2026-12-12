@@ -10,7 +10,7 @@ import * as history from './history'
 import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
-import { setNote } from '../core/note'
+import { setNote, setNoteType } from '../core/note'
 import * as tags from '../core/tags'
 import { DEFAULT_PALETTE } from '../core/palette'
 
@@ -61,6 +61,8 @@ export interface EditorStore {
   updateContent(id: string, content: Segment[]): void
   /** 保存節點或關聯線的備註（預設為目前畫布）；內容有改變才算一步，保留選取與編輯狀態；清空即刪除備註 */
   setNote(target: NoteTarget, note: Segment[], canvasId?: string): void
+  /** 設定備註的類型（undefined 為無類型），算一步 */
+  setNoteType(target: NoteTarget, typeId: string | undefined, canvasId?: string): void
   /** 以名稱替目前畫布的節點加上標籤（同名沿用，否則以 color 新增）；以下標籤操作有改變才算一步，保留選取 */
   addTag(nodeId: string, name: string, color: string): void
   /** 替目前畫布的節點貼上或撕下標籤 */
@@ -361,6 +363,14 @@ export function createEditorStore(
       const current = ops.findCanvas(currentFile(state), canvasId)
       if (!current) return
       const next = setNote(current, target, note)
+      if (next === current) return
+      previewBase = null
+      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+    },
+    setNoteType(target, typeId, canvasId = state.canvasId) {
+      const current = ops.findCanvas(currentFile(state), canvasId)
+      if (!current) return
+      const next = setNoteType(current, target, typeId)
       if (next === current) return
       previewBase = null
       setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
