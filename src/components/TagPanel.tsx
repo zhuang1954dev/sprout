@@ -36,6 +36,7 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
   const current = node ? nodeTags(file.tags, node) : []
   const full = current.length >= MAX_NODE_TAGS
   const [input, setInput] = useState('')
+  const [error, setError] = useState<string | null>(null)
   const [menuFor, setMenuFor] = useState<string | null>(null)
 
   useCoverHeight(ref, onCoverChange)
@@ -48,33 +49,37 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [store, onClose])
 
-  const add = (name: string) => {
-    if (!node || !normalizeTagName(name)) return
+  /** 按 Enter 或「新增」加入輸入框的名稱；名稱含空白時不加入並提示 */
+  const add = () => {
+    if (!node) return
+    if (/\s/.test(input.trim())) {
+      setError('標籤名稱不能有空白')
+      return
+    }
+    if (!normalizeTagName(input)) return
     const file = currentFile(store.getState())
-    if (exceedsTagLimit(file, name)) {
+    if (exceedsTagLimit(file, input)) {
       showToast(`每個檔案最多 ${MAX_FILE_TAGS} 個標籤`)
       return
     }
-    store.addTag(node.id, name, nextTagColor(file, newTagColors(palette)))
+    store.addTag(node.id, input, nextTagColor(file, newTagColors(palette)))
+    setInput('')
   }
 
-  /** 輸入空白視為加入：空白前的每一段各加入一個標籤，最後一段留在輸入框 */
   const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const parts = e.target.value.split(/\s+/)
-    const rest = parts.pop() ?? ''
-    parts.forEach(add)
-    setInput(rest)
+    setInput(e.target.value)
+    setError(null)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      add(input)
-      setInput('')
+      add()
     } else if (e.key === 'Escape') {
       e.preventDefault()
       setInput('')
+      setError(null)
       e.currentTarget.blur()
     }
   }
@@ -105,12 +110,13 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
                 </span>
               ))}
             </div>
-            <label className="flex flex-col gap-1 text-12 text-muted">
-              <span>{full ? `最多 ${MAX_NODE_TAGS} 個標籤` : '加入標籤（Enter 或空白鍵加入）'}</span>
+            <div className="flex flex-col gap-1 text-12 text-muted">
+              <span>{full ? `最多 ${MAX_NODE_TAGS} 個標籤` : '加入標籤（Enter 或「新增」加入）'}</span>
+              <div className="flex gap-1.5">
               <input
                 type="text"
                 aria-label="標籤名稱"
-                className="box-border w-full rounded-sm border border-line px-2 py-1.5 font-family-inherit text-14 text-ink outline-none focus:border-accent disabled:bg-surface mobile:text-16"
+                className="box-border min-w-0 flex-1 rounded-sm border border-line px-2 py-1.5 font-family-inherit text-14 text-ink outline-none focus:border-accent disabled:bg-surface mobile:text-16"
                 value={input}
                 maxLength={MAX_TAG_NAME_LENGTH}
                 placeholder="例如：待辦"
@@ -121,7 +127,12 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
                 onChange={onChange}
                 onKeyDown={onKeyDown}
               />
-            </label>
+              <button type="button" className={panelButton} disabled={full} onClick={add}>
+                新增
+              </button>
+              </div>
+              {error && <p className="m-0 text-12 text-warn-text">{error}</p>}
+            </div>
           </>
         )}
         <div className="flex flex-col gap-1.5">
