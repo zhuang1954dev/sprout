@@ -1,7 +1,7 @@
 import type { ClipNode, ClipRelation } from '../core/clipboardTree'
 import { collectTags, insertTrees } from '../core/clipboardTree'
 import { replaceTree } from '../core/replaceTree'
-import type { Canvas, Layout, MindFile, NodeStyle, Segment } from '../core/model'
+import type { Canvas, Layout, MindFile, NodeStyle, Segment, TagTypeStyle } from '../core/model'
 import type { CanvasTarget } from '../core/linkSyntax'
 import { canvasWithinLimit } from '../core/nodeLimit'
 import * as ops from '../core/operations'
@@ -15,6 +15,7 @@ import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../cor
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
+import * as tagTypes from '../core/tagTypes'
 import { DEFAULT_PALETTE } from '../core/palette'
 
 /** 新畫布與新檔案的根節點文字 */
@@ -99,6 +100,16 @@ export interface EditorStore {
   recolorTag(tagId: string, color: string): void
   /** 刪除標籤，所有畫布中的節點一併撕下 */
   deleteTag(tagId: string): void
+  /** 新增標籤類型（樣式同「一般」）；名稱不正確或重複時不新增並回傳 false。以下類型操作有改變才算一步 */
+  addTagType(name: string): boolean
+  /** 類型改名；名稱不正確或重複時不改並回傳 false */
+  renameTagType(typeId: string, name: string): boolean
+  setTagTypeStyle(typeId: string, patch: Partial<TagTypeStyle>): void
+  /** 刪除類型，屬於它的標籤改成預設類型；預設類型不能刪除 */
+  deleteTagType(typeId: string): void
+  setDefaultTagType(typeId: string): void
+  /** 改變標籤所屬的類型 */
+  setTagType(tagId: string, typeId: string): void
   moveNode(id: string, parentId: string, index: number): void
   /** 選取節點與同層的前一個（-1）或後一個（1）交換位置 */
   moveSelected(offset: -1 | 1): void
@@ -532,6 +543,33 @@ export function createEditorStore(
     },
     deleteTag(tagId) {
       applyFile(tags.deleteTag(currentFile(state), tagId))
+    },
+    addTagType(name) {
+      const added = tagTypes.addTagType(currentFile(state), name)
+      if (added) applyFile(added.file)
+      return added !== null
+    },
+    renameTagType(typeId, name) {
+      const file = currentFile(state)
+      const type = tagTypes.tagTypesOf(file)[typeId]
+      const normalized = tagTypes.normalizeTagTypeName(name)
+      if (!type || !normalized) return false
+      if (normalized === type.name) return true
+      const next = tagTypes.renameTagType(file, typeId, normalized)
+      applyFile(next)
+      return next !== file
+    },
+    setTagTypeStyle(typeId, patch) {
+      applyFile(tagTypes.setTagTypeStyle(currentFile(state), typeId, patch))
+    },
+    deleteTagType(typeId) {
+      applyFile(tagTypes.deleteTagType(currentFile(state), typeId))
+    },
+    setDefaultTagType(typeId) {
+      applyFile(tagTypes.setDefaultTagType(currentFile(state), typeId))
+    },
+    setTagType(tagId, typeId) {
+      applyFile(tagTypes.setTagType(currentFile(state), tagId, typeId))
     },
     moveNode(id, parentId, index) {
       const expanded = ops.setCollapsed(canvas(), parentId, false)

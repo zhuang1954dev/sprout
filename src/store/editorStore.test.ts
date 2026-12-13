@@ -3,6 +3,7 @@ import { addChild, createFile, replaceCanvas } from '../core/operations'
 import type { ClipNode } from '../core/clipboardTree'
 import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 import { relationsOf } from '../core/relations'
+import { defaultTagTypeId, GENERAL_TAG_TYPE_ID, tagTypesOf } from '../core/tagTypes'
 
 function setup() {
   const base = createFile('主題')
@@ -691,6 +692,46 @@ describe('editorStore', () => {
       const { store, a } = setup()
       store.addTag(a, '待 辦', '#e53e3e')
       expect(store.getState().history.past).toHaveLength(0)
+    })
+  })
+
+  describe('標籤類型', () => {
+    const file = (store: ReturnType<typeof setup>['store']) => currentFile(store.getState())
+    const tagsOfNode = (store: ReturnType<typeof setup>['store'], id: string) => currentCanvas(store.getState()).nodes[id].tags ?? []
+    const typeIdNamed = (store: ReturnType<typeof setup>['store'], name: string) => Object.values(tagTypesOf(file(store))).find((t) => t.name === name)!.id
+
+    it('新增、改名、改樣式、指定預設、改變標籤的類型、刪除各算一步，可以復原', () => {
+      const { store, a } = setup()
+      store.addTag(a, '待辦', '#e53e3e')
+      const tagId = tagsOfNode(store, a)[0]
+      const steps = store.getState().history.past.length
+      expect(store.addTagType('狀態')).toBe(true)
+      const id = typeIdNamed(store, '狀態')
+      expect(store.renameTagType(id, '進度')).toBe(true)
+      store.setTagTypeStyle(id, { placement: 'outside-right' })
+      store.setDefaultTagType(id)
+      store.setTagType(tagId, GENERAL_TAG_TYPE_ID)
+      store.setDefaultTagType(GENERAL_TAG_TYPE_ID)
+      store.deleteTagType(id)
+      expect(store.getState().history.past.length - steps).toBe(7)
+      expect(tagTypesOf(file(store))[id]).toBeUndefined()
+      store.undo()
+      expect(tagTypesOf(file(store))[id]).toMatchObject({ name: '進度', style: { placement: 'outside-right' } })
+      store.undo()
+      expect(defaultTagTypeId(file(store))).toBe(id)
+      store.undo()
+      expect(file(store).tags![tagId].typeId).toBeUndefined()
+    })
+
+    it('名稱空白或重複時不新增、不改名，也不新增紀錄；預設類型不能刪除', () => {
+      const { store } = setup()
+      expect(store.addTagType(' ')).toBe(false)
+      expect(store.addTagType('一般')).toBe(false)
+      store.addTagType('狀態')
+      const steps = store.getState().history.past.length
+      expect(store.renameTagType(typeIdNamed(store, '狀態'), '一般')).toBe(false)
+      store.deleteTagType(GENERAL_TAG_TYPE_ID)
+      expect(store.getState().history.past.length).toBe(steps)
     })
   })
 

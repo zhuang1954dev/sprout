@@ -6,11 +6,14 @@ import { exceedsTagLimit, MAX_FILE_TAGS, MAX_NODE_TAGS, MAX_TAG_NAME_LENGTH, new
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
+import { sortedTagTypes, typeOfTag } from '../core/tagTypes'
+import { styleOptionClass } from './StylePanel'
 import { ColorPicker } from './ColorPicker'
 import { Icon } from './Icon'
 import { showToast } from './toast'
 import { usePalette } from './paletteContext'
 import { SidePanel } from './SidePanel'
+import { TagTypeSection } from './TagTypeSection'
 import { panelButton } from './ui'
 import { useCoverHeight } from './useCoverHeight'
 
@@ -23,7 +26,7 @@ interface Props {
 const chipStyle = (tag: Tag) => ({ background: tag.color, color: isLightColor(tag.color) ? '#1a202c' : '#ffffff' })
 const chipClass = 'inline-flex items-center rounded-full px-2 text-13 leading-6 mobile:leading-8'
 
-/** 標籤面板：目前節點的標籤、加入標籤、所有標籤（改名、改顏色、刪除） */
+/** 標籤面板：目前節點的標籤、加入標籤、所有標籤（改名、改顏色、類型、刪除）、類型管理 */
 export function TagPanel({ store, onClose, onCoverChange }: Props) {
   const ref = useRef<HTMLElement>(null)
   const state = useEditorState(store)
@@ -138,6 +141,7 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
             />
           ))}
         </div>
+        <TagTypeSection store={store} />
       </div>
     </SidePanel>
   )
@@ -154,10 +158,11 @@ interface RowProps {
   onMenu: (open: boolean) => void
 }
 
-type Mode = 'menu' | 'rename' | 'color' | 'delete'
+type Mode = 'menu' | 'rename' | 'color' | 'type' | 'delete'
 
-/** 所有標籤中的一列：點一下貼上或撕下；「⋯」改名、改顏色、刪除 */
+/** 所有標籤中的一列：點一下貼上或撕下；「⋯」改名、改顏色、類型、刪除 */
 function TagRow({ tag, store, colors, selected, disabled, menuOpen, onToggle, onMenu }: RowProps) {
+  const file = currentFile(useEditorState(store))
   const [mode, setMode] = useState<Mode>('menu')
   const [name, setName] = useState(tag.name)
   const [error, setError] = useState<string | null>(null)
@@ -216,6 +221,9 @@ function TagRow({ tag, store, colors, selected, disabled, menuOpen, onToggle, on
           </button>
           <button type="button" className={panelButton} onClick={() => setMode('color')}>
             改顏色
+          </button>
+          <button type="button" className={panelButton} onClick={() => setMode('type')}>
+            類型
           </button>
           <button type="button" className={panelButton} onClick={() => setMode('delete')}>
             刪除
@@ -276,6 +284,28 @@ function TagRow({ tag, store, colors, selected, disabled, menuOpen, onToggle, on
           <button type="button" className={panelButton} onClick={close}>
             完成
           </button>
+        </div>
+      )}
+      {menuOpen && mode === 'type' && (
+        <div className="flex flex-col gap-1">
+          <div role="group" aria-label={`「${tag.name}」的類型`} className="flex flex-wrap gap-1">
+            {sortedTagTypes(file).map((type) => (
+              <button
+                key={type.id}
+                type="button"
+                aria-pressed={type.id === typeOfTag(file, tag).id}
+                className={styleOptionClass}
+                onClick={() => store.setTagType(tag.id, type.id)}
+              >
+                {type.name}
+              </button>
+            ))}
+          </div>
+          <div>
+            <button type="button" className={panelButton} onClick={close}>
+              完成
+            </button>
+          </div>
         </div>
       )}
       {menuOpen && mode === 'delete' && (
