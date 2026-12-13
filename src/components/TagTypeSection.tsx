@@ -60,7 +60,7 @@ function nameError(name: string, duplicate: boolean): string | null {
   return duplicate ? '類型名稱已存在' : null
 }
 
-/** 標籤面板底部的「類型」區：新增、改名、刪除類型，設定樣式，指定預設 */
+/** 標籤面板的「類型」頁籤：新增、改名、刪除類型，設定樣式，指定預設 */
 export function TagTypeSection({ store }: { store: EditorStore }) {
   const state = useEditorState(store)
   const file = currentFile(state)
@@ -81,8 +81,7 @@ export function TagTypeSection({ store }: { store: EditorStore }) {
   }
 
   return (
-    <div className="flex flex-col gap-1.5 border-t border-line pt-3">
-      <span className="text-12 text-muted">類型</span>
+    <div className="flex flex-col gap-1.5">
       {types.map((type) => (
         <TypeRow
           key={type.id}

@@ -38,6 +38,7 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
   const [input, setInput] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [tab, setTab] = useState<PanelTab>('tags')
 
   useCoverHeight(ref, onCoverChange)
 
@@ -89,6 +90,12 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
 
   return (
     <SidePanel ref={ref} title="標籤" onClose={onClose}>
+      <PanelTabs tab={tab} onChange={setTab} />
+      {tab === 'types' ? (
+        <div className="flex flex-col gap-3 px-4 py-3">
+          <TagTypeSection store={store} />
+        </div>
+      ) : (
       <div className="flex flex-col gap-3 px-4 py-3">
         {!node ? (
           <p className="m-0 text-12 text-subtle">請先選取節點</p>
@@ -144,17 +151,42 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
               tag={tag}
               store={store}
               colors={palette.dark}
-              selected={used.has(tag.id)}
-              disabled={!node || (!used.has(tag.id) && full)}
+              added={used.has(tag.id)}
+              disabled={!node || full}
               menuOpen={menuFor === tag.id}
-              onToggle={() => node && store.setNodeTag(node.id, tag.id, !used.has(tag.id))}
+              onAdd={() => node && store.setNodeTag(node.id, tag.id, true)}
               onMenu={(open) => setMenuFor(open ? tag.id : null)}
             />
           ))}
         </div>
-        <TagTypeSection store={store} />
       </div>
+      )}
     </SidePanel>
+  )
+}
+
+type PanelTab = 'tags' | 'types'
+
+/** 面板上方的「標籤｜類型」頁籤 */
+function PanelTabs({ tab, onChange }: { tab: PanelTab; onChange: (tab: PanelTab) => void }) {
+  const tabs: [PanelTab, string][] = [
+    ['tags', '標籤'],
+    ['types', '類型'],
+  ]
+  return (
+    <div role="group" aria-label="標籤面板頁籤" className="mx-4 mt-3 flex rounded-lg bg-segment p-0.75">
+      {tabs.map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={tab === value}
+          className="h-7 flex-1 cursor-pointer rounded-md border-none bg-transparent font-family-inherit text-13 text-muted aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-segment mobile:h-9"
+          onClick={() => onChange(value)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -162,17 +194,18 @@ interface RowProps {
   tag: Tag
   store: EditorStore
   colors: readonly string[]
-  selected: boolean
+  /** 已加到目前節點：淺色顯示，點了沒有反應 */
+  added: boolean
   disabled: boolean
   menuOpen: boolean
-  onToggle: () => void
+  onAdd: () => void
   onMenu: (open: boolean) => void
 }
 
 type Mode = 'menu' | 'rename' | 'color' | 'type' | 'delete'
 
-/** 所有標籤中的一列：點一下貼上或撕下；「⋯」改名、改顏色、類型、刪除 */
-function TagRow({ tag, store, colors, selected, disabled, menuOpen, onToggle, onMenu }: RowProps) {
+/** 所有標籤中的一列：點一下加到節點（已加入的淺色、不能點），右邊顯示類型；「⋯」改名、改顏色、類型、刪除 */
+function TagRow({ tag, store, colors, added, disabled, menuOpen, onAdd, onMenu }: RowProps) {
   const file = currentFile(useEditorState(store))
   const [mode, setMode] = useState<Mode>('menu')
   const [name, setName] = useState(tag.name)
@@ -198,15 +231,15 @@ function TagRow({ tag, store, colors, selected, disabled, menuOpen, onToggle, on
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          aria-pressed={selected}
-          title={selected ? '從節點移除' : '加到節點'}
-          className={`${chipClass} cursor-pointer border-2 border-solid border-transparent font-family-inherit aria-pressed:border-accent disabled:cursor-default disabled:opacity-50`}
+          title={added ? '已加入' : '加到節點'}
+          className={`${chipClass} cursor-pointer border-none font-family-inherit disabled:cursor-default ${added ? 'opacity-35' : 'disabled:opacity-50'}`}
           style={chipStyle(tag)}
-          disabled={disabled}
-          onClick={onToggle}
+          disabled={added || disabled}
+          onClick={onAdd}
         >
           {tag.name}
         </button>
+        <span className="text-12 text-subtle">{typeOfTag(file, tag).name}</span>
         <span className="flex-1" />
         <button
           type="button"
