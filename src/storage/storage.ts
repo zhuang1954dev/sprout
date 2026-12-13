@@ -1,3 +1,4 @@
+import type { AnimationSettings } from '../core/animation'
 import type { Folder, MindFile } from '../core/model'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import type { Palette } from '../core/palette'
@@ -61,6 +62,12 @@ export interface ShortcutSettingsStorage {
 export interface PaletteStorage {
   getPalette(): Promise<Palette | undefined>
   savePalette(palette: Palette): Promise<void>
+}
+
+/** 動畫設定 */
+export interface AnimationStorage {
+  getAnimation(): Promise<AnimationSettings | undefined>
+  saveAnimation(settings: AnimationSettings): Promise<void>
 }
 
 /** 備註類型設定 */
