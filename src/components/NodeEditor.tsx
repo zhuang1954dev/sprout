@@ -195,7 +195,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     <>
     <div
       ref={ref}
-      className={`mind-editor absolute m-0 box-border cursor-text overflow-hidden rounded-md border border-accent bg-white text-center font-family-inherit text-ink outline-none select-text ${node.width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'}`}
+      className={`mind-editor absolute m-0 box-border cursor-text overflow-hidden rounded-md border border-accent bg-white font-family-inherit text-ink outline-none select-text ${node.width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'}`}
       contentEditable
       suppressContentEditableWarning
       spellCheck={false}
@@ -207,6 +207,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         padding: `${padding.y}px ${padding.x}px`,
         fontSize,
         lineHeight: `${lineHeightOf(fontSize)}px`,
+        textAlign: node.style.align ?? 'center',
       }}
       onInput={actions.update}
       onKeyDown={onKeyDown}

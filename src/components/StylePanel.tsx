@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ArrowDirection, BorderStyle, BorderWidth, MindNode, NodeShape, NodeStyle, Relation } from '../core/model'
+import type { ArrowDirection, BorderStyle, BorderWidth, MindNode, NodeShape, NodeStyle, Relation, TextAlign } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
 import type { EditorStore } from '../store/editorStore'
@@ -26,6 +26,11 @@ const BORDER_STYLES: [BorderStyle, string][] = [
   ['solid', '實線'],
   ['dashed', '虛線'],
   ['dotted', '點線'],
+]
+const ALIGNS: [TextAlign, string][] = [
+  ['left', '靠左'],
+  ['center', '置中'],
+  ['right', '靠右'],
 ]
 const ARROWS: [ArrowDirection, string][] = [
   ['none', '無'],
@@ -306,6 +311,11 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
         {SHAPES.map(([value, label]) =>
           option(`shape-${value}`, label, inherit ? style.shape === value : (style.shape ?? 'rounded') === value, { shape: value }),
         )}
+      </div>
+      <div className="text-12 text-muted">對齊</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {option('align-default', '預設', style.align === undefined, { align: undefined })}
+        {ALIGNS.map(([value, label]) => option(`align-${value}`, label, style.align === value, { align: value }))}
       </div>
     </>
   )

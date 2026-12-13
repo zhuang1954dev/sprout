@@ -7,6 +7,11 @@ describe('sanitizeStyle', () => {
     expect(sanitizeStyle(style)).toEqual(style)
   })
 
+  it('對齊只接受靠左、置中、靠右', () => {
+    expect(sanitizeStyle({ align: 'right' })).toEqual({ align: 'right' })
+    expect(sanitizeStyle({ align: 'justify' })).toEqual({})
+  })
+
   it('捨棄含 CSS url() 或非 #rrggbb 的顏色', () => {
     expect(
       sanitizeStyle({ background: 'url(https://example.com/t)', color: 'red; background: url(x)' }),
