@@ -264,6 +264,24 @@ describe('備註隨分支複製', () => {
     expect('noteDisplay' in pasted.nodes[pasted.nodes[ids[0]].children[0]]).toBe(false)
   })
 
+  it('備註樣式隨分支複製，貼上時只保留合法值', () => {
+    const { file, a, b } = sample()
+    let canvas = setNote(setNote(file, { kind: 'node', id: a }, [text('甲')], T0), { kind: 'node', id: b }, [text('乙')], T0)
+    canvas = {
+      ...canvas,
+      nodes: {
+        ...canvas.nodes,
+        [a]: { ...canvas.nodes[a], noteStyle: { borderColor: '#3182ce' } },
+        [b]: { ...canvas.nodes[b], noteStyle: { fontSize: 13 } as never },
+      },
+    }
+    const tree = extractTree(canvas, a)!
+    expect(tree.noteStyle).toEqual({ borderColor: '#3182ce' })
+    const { canvas: pasted, ids } = insertTrees(canvas, canvas.rootId, [tree], T1)
+    expect(pasted.nodes[ids[0]].noteStyle).toEqual({ borderColor: '#3182ce' })
+    expect('noteStyle' in pasted.nodes[pasted.nodes[ids[0]].children[0]]).toBe(false)
+  })
+
   it('空白備註貼上後視為沒有備註', () => {
     const { file } = sample()
     const { canvas, ids } = insertTrees(file, file.rootId, [{ ...leaf([text('x')]), note: [text('')] }], T1)

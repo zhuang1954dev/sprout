@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addChild, createFile, deleteNode } from './operations'
 import { addRelation, deleteRelation, relationsOf, sanitizeRelation } from './relations'
-import { noteOf, noteTypeIdOf, setNote, setNoteType } from './note'
+import { noteOf, noteTypeIdOf, resolveNoteStyle, setNote, setNoteStyle, setNoteType } from './note'
+import { DEFAULT_NOTE_TYPE_SETTINGS, setNoteTypeStyle } from './noteTypes'
 
 function setup() {
   const base = createFile('主題').canvases[0]
@@ -84,5 +85,37 @@ describe('setNote', () => {
     const { canvas, relationId } = setup()
     const next = setNote(canvas, { kind: 'relation', id: relationId }, [{ type: 'text', text: 'b' }])
     expect(sanitizeRelation(relationsOf(next)[relationId]).note).toEqual([{ type: 'text', text: 'b' }])
+  })
+})
+
+describe('備註樣式', () => {
+  it('修改節點與關聯線的備註樣式，undefined 的項目回到類型樣式，全部回到時移除欄位', () => {
+    const { canvas, nodeId, relationId } = setup()
+    const node = { kind: 'node', id: nodeId } as const
+    const relation = { kind: 'relation', id: relationId } as const
+    let next = setNote(setNote(canvas, node, [{ type: 'text', text: '甲' }], 1), relation, [{ type: 'text', text: '乙' }], 1)
+    next = setNoteStyle(next, node, { borderColor: '#3182ce' }, 2)
+    expect(next.nodes[nodeId].noteStyle).toEqual({ borderColor: '#3182ce' })
+    expect(next.nodes[nodeId].updatedAt).toBe(2)
+    expect(setNoteStyle(next, node, { borderColor: '#3182ce' }, 3)).toBe(next)
+    next = setNoteStyle(next, node, { borderColor: undefined }, 3)
+    expect('noteStyle' in next.nodes[nodeId]).toBe(false)
+    next = setNoteStyle(next, relation, { fontSize: 16 }, 4)
+    expect(relationsOf(next)[relationId].noteStyle).toEqual({ fontSize: 16 })
+    expect(sanitizeRelation(relationsOf(next)[relationId]).noteStyle).toEqual({ fontSize: 16 })
+  })
+
+  it('沒有備註時不能設定樣式；清空備註時一併移除樣式', () => {
+    const { canvas, nodeId } = setup()
+    const node = { kind: 'node', id: nodeId } as const
+    expect(setNoteStyle(canvas, node, { fontSize: 16 })).toBe(canvas)
+    const styled = setNoteStyle(setNote(canvas, node, [{ type: 'text', text: '甲' }]), node, { fontSize: 16 })
+    expect('noteStyle' in setNote(styled, node, []).nodes[nodeId]).toBe(false)
+  })
+
+  it('實際樣式為類型樣式加上備註樣式，備註的優先', () => {
+    const settings = setNoteTypeStyle(DEFAULT_NOTE_TYPE_SETTINGS, null, { borderColor: '#e53e3e', fontSize: 14 }, 1)
+    expect(resolveNoteStyle({}, settings)).toEqual({ borderColor: '#e53e3e', fontSize: 14 })
+    expect(resolveNoteStyle({ noteStyle: { borderColor: '#3182ce' } }, settings)).toEqual({ borderColor: '#3182ce', fontSize: 14 })
   })
 })

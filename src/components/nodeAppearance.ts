@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Size } from '../core/layout'
-import type { MindNode, Segment } from '../core/model'
+import type { MindNode, NodeStyle, Segment } from '../core/model'
 import { contentToHtml } from './contentDom'
 
 export const FONT_FAMILY =
@@ -16,9 +16,12 @@ export function fontSizeOf(node: MindNode): number {
 }
 
 export function paddingOf(node: MindNode): { x: number; y: number } {
-  return node.style.shape === 'ellipse'
-    ? { x: PADDING_X * 2, y: PADDING_Y + 4 }
-    : { x: PADDING_X, y: PADDING_Y }
+  return shapePadding(node.style, PADDING_X, PADDING_Y)
+}
+
+/** 橢圓形狀加大內距，讓文字不碰到邊 */
+function shapePadding(style: NodeStyle, x: number, y: number): { x: number; y: number } {
+  return style.shape === 'ellipse' ? { x: x * 2, y: y + 4 } : { x, y }
 }
 
 export function borderWidthOf(node: MindNode): number {
@@ -27,7 +30,11 @@ export function borderWidthOf(node: MindNode): number {
 
 /** 框線的行內樣式：只輸出使用者設定過的欄位；「底線」形狀只套用在底線 */
 export function borderOf(node: MindNode): CSSProperties {
-  const { borderColor, borderWidth, borderStyle, shape } = node.style
+  return styleBorder(node.style)
+}
+
+function styleBorder(style: NodeStyle): CSSProperties {
+  const { borderColor, borderWidth, borderStyle, shape } = style
   const side = shape === 'underline' ? 'borderBottom' : 'border'
   const css: Record<string, string> = {}
   if (borderColor !== undefined) css[`${side}Color`] = borderColor
@@ -114,10 +121,50 @@ export const NOTE_FONT_SIZE = 12
 export const NOTE_PADDING_X = 8
 export const NOTE_PADDING_Y = 4
 
-/** 畫布上備註框的大小（含 1px 框線） */
-export function measureNoteBox(note: Segment[]): Size {
-  const size = measureContent(note, NOTE_FONT_SIZE)
-  return { width: size.width + (NOTE_PADDING_X + BORDER) * 2, height: size.height + (NOTE_PADDING_Y + BORDER) * 2 }
+/** 顏色選項「自訂」第一次打開時的起始顏色 */
+export interface StyleFallbacks {
+  background: string
+  color: string
+  borderColor: string
+}
+
+/** 備註框預設外觀的顏色（淺灰底、灰字、灰框） */
+export const NOTE_STYLE_FALLBACKS: StyleFallbacks = { background: '#f5f4f0', color: '#5f5d58', borderColor: '#dedcd6' }
+
+/** 備註框的內距（依形狀） */
+export function notePaddingOf(style: NodeStyle): { x: number; y: number } {
+  return shapePadding(style, NOTE_PADDING_X, NOTE_PADDING_Y)
+}
+
+/** 備註框外觀的 class（不含位置）：沒有設定的項目用預設外觀（淺灰底、圓角、灰字） */
+export function noteBoxClass(style: NodeStyle): string {
+  const shape = style.shape ?? 'rounded'
+  const underline = shape === 'underline'
+  const border = underline ? 'border-x-0 border-t-0 border-b border-solid border-muted bg-transparent' : 'border border-line bg-tile'
+  const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
+  return `box-border text-left whitespace-pre text-muted ${border} ${radius}`
+}
+
+/** 備註框的行內樣式（不含位置） */
+export function noteBoxStyle(style: NodeStyle): CSSProperties {
+  const fontSize = style.fontSize ?? NOTE_FONT_SIZE
+  const padding = notePaddingOf(style)
+  return {
+    padding: `${padding.y}px ${padding.x}px`,
+    fontSize,
+    lineHeight: `${lineHeightOf(fontSize)}px`,
+    background: style.background,
+    color: style.color,
+    ...styleBorder(style),
+  }
+}
+
+/** 畫布上備註框的大小（含框線） */
+export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
+  const size = measureContent(note, style.fontSize ?? NOTE_FONT_SIZE)
+  const padding = notePaddingOf(style)
+  const border = style.borderWidth ?? BORDER
+  return { width: size.width + (padding.x + border) * 2, height: size.height + (padding.y + border) * 2 }
 }
 
 export function measureNode(node: MindNode, content: Segment[] = node.content, formatted = true, tagNames: readonly string[] = []): Size {

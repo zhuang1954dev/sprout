@@ -450,8 +450,38 @@ describe('editorStore', () => {
     expect(store.getState().selectedId).toBe(b)
   })
 
+  describe('備註樣式', () => {
+    it('修改選取節點的備註樣式，算一步；預覽不新增紀錄，之後設定以預覽前為基準', () => {
+      const { store, a } = setup()
+      store.setNote({ kind: 'node', id: a }, [{ type: 'text', text: '甲' }])
+      store.select(a)
+      const before = store.getState().history
+      store.previewNoteStyle({ background: '#ffffff' })
+      expect(file(store).nodes[a].noteStyle).toEqual({ background: '#ffffff' })
+      store.setNoteStyle({ background: '#eeeeee' })
+      expect(file(store).nodes[a].noteStyle).toEqual({ background: '#eeeeee' })
+      store.undo()
+      expect(store.getState().history.present).toBe(before.present)
+      expect('noteStyle' in file(store).nodes[a]).toBe(false)
+    })
+
+    it('選取關聯線時修改線的備註樣式；沒有備註時不動', () => {
+      const { store, a, b } = setup()
+      store.select(a)
+      store.startConnecting()
+      store.connectTo(b)
+      const relationId = store.getState().selectedRelationId!
+      const before = store.getState().history
+      store.setNoteStyle({ fontSize: 16 })
+      expect(store.getState().history).toBe(before)
+      store.setNote({ kind: 'relation', id: relationId }, [{ type: 'text', text: '依據' }])
+      store.setNoteStyle({ fontSize: 16 })
+      expect(relationsOf(file(store))[relationId].noteStyle).toEqual({ fontSize: 16 })
+    })
+  })
+
   describe('備註顯示', () => {
-    const settings = { untyped: { expanded: false }, types: [], updatedAt: 1 }
+    const settings = { untyped: { expanded: false, style: {} }, types: [], updatedAt: 1 }
     function noted() {
       const ctx = setup()
       const store = createEditorStore(currentFile(ctx.store.getState()), { noteTypes: () => settings })

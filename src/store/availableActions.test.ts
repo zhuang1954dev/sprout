@@ -121,7 +121,7 @@ describe('getAvailableActions', () => {
 })
 
 describe('getNoteDisplayActions', () => {
-  const settings = { untyped: { expanded: false }, types: [], updatedAt: 1 }
+  const settings = { untyped: { expanded: false, style: {} }, types: [], updatedAt: 1 }
 
   it('沒有備註時全部停用', () => {
     const { store, a } = setup()

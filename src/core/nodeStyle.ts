@@ -20,3 +20,22 @@ export function sanitizeStyle(value: unknown): NodeStyle {
   if (BORDER_STYLES.includes(raw.borderStyle as BorderStyle)) style.borderStyle = raw.borderStyle as BorderStyle
   return style
 }
+
+/** 備註樣式：整理後沒有任何欄位時為 undefined（全部沿用類型樣式） */
+export function parseNoteStyle(value: unknown): NodeStyle | undefined {
+  const style = sanitizeStyle(value)
+  return Object.keys(style).length > 0 ? style : undefined
+}
+
+/** 套用樣式修改：值為 undefined 的欄位移除（回到預設）；沒有變化時回傳原物件 */
+export function mergeStyle(style: NodeStyle, patch: Partial<NodeStyle>): NodeStyle {
+  const next: Record<string, unknown> = { ...style }
+  let changed = false
+  for (const [key, value] of Object.entries(patch)) {
+    if (next[key] === value) continue
+    changed = true
+    if (value === undefined) delete next[key]
+    else next[key] = value
+  }
+  return changed ? (next as NodeStyle) : style
+}

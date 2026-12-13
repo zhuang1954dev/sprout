@@ -29,9 +29,10 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, NOTE_FONT_SIZE, paddingOf } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, noteBoxClass, noteBoxStyle, paddingOf } from './nodeAppearance'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
+import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { useNodeMeasure } from './useNodeMeasure'
@@ -797,12 +798,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         const noteBox = noteShown && (
           <div
             key={`${relation.id}-note-box`}
-            className="mind-note-box absolute box-border -translate-x-1/2 cursor-pointer rounded-md border border-line bg-tile px-2 py-1 text-left text-12 whitespace-pre text-muted"
+            className={`mind-note-box absolute -translate-x-1/2 cursor-pointer ${noteBoxClass(resolveNoteStyle(relation, noteTypes))}`}
             style={{
+              ...noteBoxStyle(resolveNoteStyle(relation, noteTypes)),
               left: at.x,
               // 標籤正下方；沒有標籤時放在標籤（備註圖示）的位置
               top: relation.label ? at.y + RELATION_LABEL_HEIGHT / 2 + NOTE_GAP : at.y - RELATION_LABEL_HEIGHT / 2,
-              lineHeight: `${lineHeightOf(NOTE_FONT_SIZE)}px`,
             }}
             onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
           >
@@ -929,8 +930,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             node.note && box.note && (
               <div
                 key={`${id}-note-box`}
-                className="mind-note-box absolute box-border cursor-pointer rounded-md border border-line bg-tile px-2 py-1 text-left text-12 whitespace-pre text-muted"
-                style={{ left: box.note.x, top: box.note.y, width: box.note.width, height: box.note.height, lineHeight: `${lineHeightOf(NOTE_FONT_SIZE)}px` }}
+                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(resolveNoteStyle(node, noteTypes))}`}
+                style={{ ...noteBoxStyle(resolveNoteStyle(node, noteTypes)), left: box.note.x, top: box.note.y, width: box.note.width, height: box.note.height }}
                 onClick={(e) => openNoteBox(e, { kind: 'node', id })}
               >
                 <NodeContent content={node.note} loadImage={loadImage} />

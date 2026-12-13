@@ -1,6 +1,7 @@
 import { removeDanglingRelations } from './relations'
 import { contentEquals, normalizeContent, textContent } from './content'
 import { createId } from './id'
+import { mergeStyle } from './nodeStyle'
 import type { Canvas, Layout, MindFile, MindNode, NodeStyle, Segment } from './model'
 
 export interface AddResult {
@@ -269,18 +270,11 @@ export function setStyle(
 ): Canvas {
   const node = canvas.nodes[nodeId]
   if (!node) return canvas
-  const style: Record<string, unknown> = { ...node.style }
-  let changed = false
-  for (const [key, value] of Object.entries(patch)) {
-    if (style[key] === value) continue
-    changed = true
-    if (value === undefined) delete style[key]
-    else style[key] = value
-  }
-  if (!changed) return canvas
+  const style = mergeStyle(node.style, patch)
+  if (style === node.style) return canvas
   return withNodes(
     canvas,
-    { ...canvas.nodes, [nodeId]: { ...node, style: style as NodeStyle, updatedAt: now } },
+    { ...canvas.nodes, [nodeId]: { ...node, style, updatedAt: now } },
     now,
   )
 }

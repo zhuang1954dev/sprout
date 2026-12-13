@@ -1,4 +1,6 @@
 import { createId } from './id'
+import type { NodeStyle } from './model'
+import { mergeStyle, sanitizeStyle } from './nodeStyle'
 
 export const MAX_NOTE_TYPE_NAME_LENGTH = 20
 
@@ -9,19 +11,21 @@ export interface NoteType {
   name: string
   /** 這個類型的備註預設在畫布上展開 */
   expanded: boolean
+  /** 這個類型的備註預設樣式（項目同節點樣式）；沒有設定的項目用備註框的預設外觀（淺灰底） */
+  style: NodeStyle
 }
 
 /** 備註類型設定：跟著帳號跨裝置同步，整份以 updatedAt 較晚的為準 */
 export interface NoteTypeSettings {
   /** 「無類型」：沒有類型或類型已不存在的備註 */
-  untyped: { expanded: boolean }
+  untyped: { expanded: boolean; style: NodeStyle }
   /** 依顯示順序 */
   types: NoteType[]
   updatedAt: number
 }
 
 export const DEFAULT_NOTE_TYPE_SETTINGS: NoteTypeSettings = {
-  untyped: { expanded: false },
+  untyped: { expanded: false, style: {} },
   types: [],
   updatedAt: 0,
 }
@@ -60,7 +64,7 @@ function checkName(settings: NoteTypeSettings, name: string, exceptId?: string):
 export function addNoteType(settings: NoteTypeSettings, name: string, now: number, id: string = createId()): NoteTypeResult {
   const checked = checkName(settings, name)
   if (checked === 'invalid' || checked === 'duplicate') return { ok: false, reason: checked }
-  return { ok: true, settings: { ...settings, types: [...settings.types, { id, name: checked, expanded: false }], updatedAt: now } }
+  return { ok: true, settings: { ...settings, types: [...settings.types, { id, name: checked, expanded: false, style: {} }], updatedAt: now } }
 }
 
 /** 類型改名；名稱沒有改變或類型不存在時回傳原設定 */
@@ -90,6 +94,24 @@ export function setNoteTypeExpanded(settings: NoteTypeSettings, id: string | nul
   return updateType(settings, id, { expanded }, now)
 }
 
+/** 類型（沒有類型或類型已被刪除時為無類型）的預設樣式 */
+export function noteTypeStyleOf(settings: NoteTypeSettings, id: string | undefined): NodeStyle {
+  return (noteTypeOf(settings, id) ?? settings.untyped).style
+}
+
+/** 修改類型（id 為 null 時為無類型）的預設樣式；值為 undefined 的項目回到預設 */
+export function setNoteTypeStyle(settings: NoteTypeSettings, id: string | null, patch: Partial<NodeStyle>, now: number): NoteTypeSettings {
+  if (id === null) {
+    const style = mergeStyle(settings.untyped.style, patch)
+    if (style === settings.untyped.style) return settings
+    return { ...settings, untyped: { ...settings.untyped, style }, updatedAt: now }
+  }
+  const type = noteTypeOf(settings, id)
+  if (!type) return settings
+  const style = mergeStyle(type.style, patch)
+  return style === type.style ? settings : updateType(settings, id, { style }, now)
+}
+
 function updateType(settings: NoteTypeSettings, id: string, change: Partial<NoteType>, now: number): NoteTypeSettings {
   return { ...settings, types: settings.types.map((type) => (type.id === id ? { ...type, ...change } : type)), updatedAt: now }
 }
@@ -102,14 +124,15 @@ export function parseNoteTypeSettings(value: unknown): NoteTypeSettings | undefi
   if (typeof untyped !== 'object' || untyped === null) return undefined
   const untypedExpanded = (untyped as Record<string, unknown>).expanded
   if (typeof untypedExpanded !== 'boolean') return undefined
-  let settings: NoteTypeSettings = { untyped: { expanded: untypedExpanded }, types: [], updatedAt }
+  const untypedStyle = sanitizeStyle((untyped as Record<string, unknown>).style)
+  let settings: NoteTypeSettings = { untyped: { expanded: untypedExpanded, style: untypedStyle }, types: [], updatedAt }
   for (const item of types) {
     if (typeof item !== 'object' || item === null) continue
-    const { id, name, expanded } = item as Record<string, unknown>
+    const { id, name, expanded, style } = item as Record<string, unknown>
     if (typeof id !== 'string' || !id || typeof name !== 'string' || typeof expanded !== 'boolean') continue
     if (settings.types.some((type) => type.id === id)) continue
     const added = addNoteType(settings, name, updatedAt, id)
-    if (added.ok) settings = setNoteTypeExpanded(added.settings, id, expanded, updatedAt)
+    if (added.ok) settings = setNoteTypeStyle(setNoteTypeExpanded(added.settings, id, expanded, updatedAt), id, sanitizeStyle(style), updatedAt)
   }
   return { ...settings, updatedAt }
 }

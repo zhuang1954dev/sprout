@@ -9,6 +9,8 @@ import {
   removeNoteType,
   renameNoteType,
   setNoteTypeExpanded,
+  setNoteTypeStyle,
+  noteTypeStyleOf,
 } from './noteTypes'
 
 function withTypes(...names: string[]): NoteTypeSettings {
@@ -25,10 +27,10 @@ describe('noteTypes', () => {
     expect(result).toEqual({
       ok: true,
       settings: {
-        untyped: { expanded: false },
+        untyped: { expanded: false, style: {} },
         types: [
-          { id: 't1', name: '說明', expanded: false },
-          { id: 'x', name: '待辦 事項', expanded: false },
+          { id: 't1', name: '說明', expanded: false, style: {} },
+          { id: 'x', name: '待辦 事項', expanded: false, style: {} },
         ],
         updatedAt: 5,
       },
@@ -79,23 +81,23 @@ describe('noteTypes', () => {
   it('解析外部資料：略過不正確或重複的類型', () => {
     expect(
       parseNoteTypeSettings({
-        untyped: { expanded: true },
+        untyped: { expanded: true, style: {} },
         types: [
-          { id: 'a', name: '說明', expanded: true },
-          { id: 'a', name: '重複 ID', expanded: false },
-          { id: 'b', name: '說明', expanded: false },
-          { id: 'c', name: '', expanded: false },
+          { id: 'a', name: '說明', expanded: true, style: {} },
+          { id: 'a', name: '重複 ID', expanded: false, style: {} },
+          { id: 'b', name: '說明', expanded: false, style: {} },
+          { id: 'c', name: '', expanded: false, style: {} },
           { id: 'd', name: '待辦', expanded: 'yes' },
           null,
-          { id: 'e', name: '待辦', expanded: false },
+          { id: 'e', name: '待辦', expanded: false, style: {} },
         ],
         updatedAt: 9,
       }),
     ).toEqual({
-      untyped: { expanded: true },
+      untyped: { expanded: true, style: {} },
       types: [
-        { id: 'a', name: '說明', expanded: true },
-        { id: 'e', name: '待辦', expanded: false },
+        { id: 'a', name: '說明', expanded: true, style: {} },
+        { id: 'e', name: '待辦', expanded: false, style: {} },
       ],
       updatedAt: 9,
     })
@@ -103,8 +105,43 @@ describe('noteTypes', () => {
 
   it('解析外部資料：格式不正確時為 undefined', () => {
     expect(parseNoteTypeSettings(undefined)).toBeUndefined()
-    expect(parseNoteTypeSettings({ untyped: { expanded: false }, types: [] })).toBeUndefined()
+    expect(parseNoteTypeSettings({ untyped: { expanded: false, style: {} }, types: [] })).toBeUndefined()
     expect(parseNoteTypeSettings({ untyped: {}, types: [], updatedAt: 1 })).toBeUndefined()
-    expect(parseNoteTypeSettings({ untyped: { expanded: false }, types: {}, updatedAt: 1 })).toBeUndefined()
+    expect(parseNoteTypeSettings({ untyped: { expanded: false, style: {} }, types: {}, updatedAt: 1 })).toBeUndefined()
+  })
+})
+
+describe('備註類型樣式', () => {
+  it('修改類型與無類型的樣式；undefined 回到預設；沒有變化時回傳原設定', () => {
+    const settings = withTypes('待辦')
+    const red = setNoteTypeStyle(settings, 't1', { borderColor: '#e53e3e' }, 5)
+    expect(noteTypeStyleOf(red, 't1')).toEqual({ borderColor: '#e53e3e' })
+    expect(red.updatedAt).toBe(5)
+    expect(setNoteTypeStyle(red, 't1', { borderColor: '#e53e3e' }, 6)).toBe(red)
+    expect(noteTypeStyleOf(setNoteTypeStyle(red, 't1', { borderColor: undefined }, 6), 't1')).toEqual({})
+    const untyped = setNoteTypeStyle(settings, null, { fontSize: 16 }, 7)
+    expect(untyped.untyped.style).toEqual({ fontSize: 16 })
+    expect(setNoteTypeStyle(settings, 'missing', { fontSize: 16 }, 7)).toBe(settings)
+  })
+
+  it('類型不存在時用無類型的樣式', () => {
+    const settings = setNoteTypeStyle(withTypes('待辦'), null, { background: '#eeeeee' }, 2)
+    expect(noteTypeStyleOf(settings, undefined)).toEqual({ background: '#eeeeee' })
+    expect(noteTypeStyleOf(settings, 'deleted')).toEqual({ background: '#eeeeee' })
+    expect(noteTypeStyleOf(settings, 't1')).toEqual({})
+  })
+
+  it('讀取外部資料時樣式只保留合法欄位，沒有樣式時為空', () => {
+    const parsed = parseNoteTypeSettings({
+      untyped: { expanded: false, style: { fontSize: 16, shape: 'star' } },
+      types: [
+        { id: 'a', name: '說明', expanded: true, style: { background: '#ffffff', borderWidth: 9 } },
+        { id: 'b', name: '待辦', expanded: false },
+      ],
+      updatedAt: 3,
+    })!
+    expect(parsed.untyped.style).toEqual({ fontSize: 16 })
+    expect(parsed.types.map((type) => type.style)).toEqual([{ background: '#ffffff' }, {}])
+    expect(parsed.updatedAt).toBe(3)
   })
 })

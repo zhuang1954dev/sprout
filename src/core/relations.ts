@@ -3,7 +3,7 @@ import { isNoteField } from './content'
 import { createId } from './id'
 import type { ArrowDirection, BorderStyle, Canvas, Point, Relation, RelationStyle } from './model'
 import { parseNoteDisplay } from './noteDisplay'
-import { BORDER_STYLES } from './nodeStyle'
+import { BORDER_STYLES, parseNoteStyle } from './nodeStyle'
 
 const EMPTY: Record<string, Relation> = {}
 
@@ -130,5 +130,7 @@ export function sanitizeRelation(relation: Relation): Relation {
   if (typeof relation.noteType === 'string') result.noteType = relation.noteType
   const noteDisplay = parseNoteDisplay(relation.noteDisplay)
   if (noteDisplay) result.noteDisplay = noteDisplay
+  const noteStyle = parseNoteStyle(relation.noteStyle)
+  if (noteStyle) result.noteStyle = noteStyle
   return result
 }

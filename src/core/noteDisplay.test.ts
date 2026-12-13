@@ -7,7 +7,7 @@ import { addChild, createFile } from './operations'
 import { addRelation, relationsOf } from './relations'
 
 /** 說明（t1）預設展開，無類型預設收起 */
-const settings: NoteTypeSettings = { untyped: { expanded: false }, types: [{ id: 't1', name: '說明', expanded: true }], updatedAt: 1 }
+const settings: NoteTypeSettings = { untyped: { expanded: false, style: {} }, types: [{ id: 't1', name: '說明', expanded: true, style: {} }], updatedAt: 1 }
 const text = (t: string) => [{ type: 'text' as const, text: t }]
 
 /** 根(甲(甲一), 乙)；甲有說明備註、甲一有無類型備註、乙沒有備註；甲→乙 的線有無類型備註 */
