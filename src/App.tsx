@@ -9,6 +9,7 @@ import { FilePicker } from './components/FilePicker'
 import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
 import { SettingsDialog } from './components/SettingsDialog'
+import { AnimationStoreContext } from './components/animationContext'
 import { PaletteStoreContext } from './components/paletteContext'
 import { NoteTypeStoreContext } from './components/noteTypeContext'
 import { Sidebar } from './components/Sidebar'
@@ -265,6 +266,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
 
   return status === 'ready' ? (
     <ShortcutStoreContext value={shortcuts}>
+      <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
       <NoteTypeStoreContext value={noteTypes}>
         <Sidebar
@@ -347,6 +349,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       </NoteTypeStoreContext>
       </PaletteStoreContext>
+      </AnimationStoreContext>
     </ShortcutStoreContext>
   ) : status === 'picking' ? (
     <>
