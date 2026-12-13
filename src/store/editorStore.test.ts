@@ -85,6 +85,15 @@ describe('editorStore', () => {
     expect(store.getState().selectedId).toBe(root)
   })
 
+  it('deleteSelected(true) 刪除後選取上一個，沒有就選父節點', () => {
+    const { store, root, a, b } = setup()
+    store.select(b)
+    store.deleteSelected(true)
+    expect(store.getState().selectedId).toBe(a)
+    store.deleteSelected(true)
+    expect(store.getState().selectedId).toBe(root)
+  })
+
   it('不能刪除根節點', () => {
     const { store, root } = setup()
     store.select(root)

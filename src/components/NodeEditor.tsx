@@ -133,6 +133,11 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         startEditingAtEnd(node.id)
         break
       }
+      case 'editDeleteNode':
+        if (node.parentId === null) break
+        actions.commit()
+        store.deleteSelected(true)
+        break
     }
   }
   useEffect(() => {

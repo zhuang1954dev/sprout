@@ -32,6 +32,7 @@ export type ShortcutAction =
   | 'editAddSibling'
   | 'editMoveUp'
   | 'editMoveDown'
+  | 'editDeleteNode'
   | 'addFormula'
 
 export interface ShortcutDefinition {
@@ -76,6 +77,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editAddSibling', context: 'editing', label: '新增同層節點', defaults: [] },
   { action: 'editMoveUp', context: 'editing', label: '上移', defaults: [] },
   { action: 'editMoveDown', context: 'editing', label: '下移', defaults: [] },
+  { action: 'editDeleteNode', context: 'editing', label: '刪除節點', defaults: [] },
   { action: 'addFormula', context: 'formula', label: '加入公式', defaults: ['Mod+Enter'] },
 ]
 

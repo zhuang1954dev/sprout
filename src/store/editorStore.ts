@@ -45,8 +45,11 @@ export interface EditorStore {
   stopEditing(): void
   addChild(): void
   addSibling(): void
-  /** 刪除選取的節點（含分支與連到它們的關聯線）或選取的關聯線 */
-  deleteSelected(): void
+  /**
+   * 刪除選取的節點（含分支與連到它們的關聯線）或選取的關聯線；
+   * 之後改選下一個同層節點，selectPrevious 時改選上一個，都沒有就選父節點
+   */
+  deleteSelected(selectPrevious?: boolean): void
   selectRelation(id: string): void
   /** 從選取的節點進入連線模式 */
   startConnecting(): void
@@ -150,10 +153,11 @@ function firstLevelAncestor(canvas: Canvas, id: string): string {
   return current
 }
 
-function nextSelectionAfterDelete(canvas: Canvas, id: string): string {
+function nextSelectionAfterDelete(canvas: Canvas, id: string, selectPrevious: boolean): string {
   const parentId = canvas.nodes[id].parentId!
   const siblings = canvas.nodes[parentId].children
   const index = siblings.indexOf(id)
+  if (selectPrevious) return siblings[index - 1] ?? parentId
   return siblings[index + 1] ?? siblings[index - 1] ?? parentId
 }
 
@@ -361,7 +365,7 @@ export function createEditorStore(
       const { canvas: next, nodeId } = ops.addSibling(canvas(), selectedId)
       if (nodeId) applyCanvas(next, nodeId, nodeId)
     },
-    deleteSelected() {
+    deleteSelected(selectPrevious = false) {
       const { selectedId, selectedRelationId } = state
       const current = canvas()
       if (selectedRelationId) {
@@ -369,7 +373,7 @@ export function createEditorStore(
         return
       }
       if (!selectedId || selectedId === current.rootId || !current.nodes[selectedId]) return
-      applyCanvas(ops.deleteNode(current, selectedId), nextSelectionAfterDelete(current, selectedId))
+      applyCanvas(ops.deleteNode(current, selectedId), nextSelectionAfterDelete(current, selectedId, selectPrevious))
     },
     pasteChildren(parentId, trees, relations = []) {
       const now = Date.now()
