@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ArrowDirection, BorderStyle, BorderWidth, MindNode, NodeShape, NodeStyle, Relation } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -13,6 +13,7 @@ import { SidePanel } from './SidePanel'
 import { toolbarButtonBase } from './ui'
 import { FONT_SIZES } from '../core/nodeStyle'
 import type { StyleFallbacks } from './nodeAppearance'
+import { NOTE_STYLE_FALLBACKS } from './nodeAppearance'
 
 const BORDER_WIDTHS: [BorderWidth, string][] = [
   [0, '無'],
@@ -73,19 +74,72 @@ export function StylePanel({ store, onClose, onCoverChange }: Props) {
   }, [store, onClose])
 
   const optionClass = styleOptionClass
+  const [tab, setTab] = useState<StyleTab>('item')
+  const item = relation ?? node
+  /** 選取的項目有備註時才能切到備註 */
+  const noteTab = tab === 'note' && item?.note !== undefined
+  const tabs = item?.note !== undefined && (
+    <StyleTabs itemLabel={relation ? '線' : '節點'} tab={noteTab ? 'note' : 'item'} onChange={setTab} />
+  )
+  const noteFields = item && noteTab && (
+    <div className="flex flex-col gap-1 px-4 py-3">
+      <StyleFields
+        id={`note-${item.id}`}
+        style={item.noteStyle ?? {}}
+        inherit
+        fallbacks={NOTE_STYLE_FALLBACKS}
+        optionClass={optionClass}
+        onPreview={store.previewNoteStyle}
+        onChange={(patch) => {
+          commitEditing()
+          store.setNoteStyle(patch)
+        }}
+      />
+      <p className="m-0 mt-1 text-12 text-muted">「預設」沿用備註類型的樣式（在「設定」的「備註類型」調整）。</p>
+    </div>
+  )
 
   if (relation) {
     return (
       <SidePanel ref={ref} title="關聯線樣式" onClose={onClose}>
-        <RelationStyleFields store={store} relation={relation} colors={palette.dark} optionClass={optionClass} />
+        {tabs}
+        {noteFields || <RelationStyleFields store={store} relation={relation} colors={palette.dark} optionClass={optionClass} />}
       </SidePanel>
     )
   }
 
   return (
     <SidePanel ref={ref} title="樣式" onClose={onClose}>
-      <NodeStyleFields store={store} node={node} optionClass={optionClass} keepEditing={false} />
+      {tabs}
+      {noteFields || <NodeStyleFields store={store} node={node} optionClass={optionClass} keepEditing={false} />}
     </SidePanel>
+  )
+}
+
+/** 樣式面板調整的對象：節點（或線）本身、它的備註 */
+type StyleTab = 'item' | 'note'
+
+/** 選取的節點或線有備註時，面板上方的「節點｜備註」（線為「線｜備註」）切換 */
+function StyleTabs({ itemLabel, tab, onChange }: { itemLabel: string; tab: StyleTab; onChange: (tab: StyleTab) => void }) {
+  const tabs: [StyleTab, string][] = [
+    ['item', itemLabel],
+    ['note', '備註'],
+  ]
+  return (
+    <div role="group" aria-label="樣式對象" className="mx-4 mt-3 flex rounded-lg bg-segment p-0.75">
+      {tabs.map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={tab === value}
+          className="h-7 flex-1 cursor-pointer rounded-md border-none bg-transparent font-family-inherit text-13 text-muted aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-segment mobile:h-9"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onChange(value)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 
