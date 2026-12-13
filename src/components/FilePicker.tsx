@@ -1,26 +1,42 @@
 import { useEffect, useState } from 'react'
+import type { Folder } from '../core/model'
 import type { FileSession } from '../store/fileSession'
+import type { FolderSession } from '../store/folderSession'
+import { createFileSortStorage } from '../storage/fileSort'
+import { createFolderExpandedStorage } from '../storage/folderExpanded'
 import type { FileSummary } from '../storage/storage'
-import { TIME_FORMAT } from './fileTime'
+import { FileList } from './FileList'
 import { showToast } from './toast'
 
 interface Props {
   session: FileSession
+  folders: FolderSession
   onOpened: () => void
 }
 
+const expandedStorage = createFolderExpandedStorage()
+const sortStorage = createFileSortStorage()
+
 /** 進入工作區時選擇要開啟的檔案 */
-export function FilePicker({ session, onOpened }: Props) {
-  const [files, setFiles] = useState<FileSummary[] | null>(null)
+export function FilePicker({ session, folders: folderSession, onOpened }: Props) {
+  const [list, setList] = useState<{ files: FileSummary[]; folders: Folder[] } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [expanded, setExpanded] = useState(() => expandedStorage.get())
 
   useEffect(() => {
     let active = true
-    void session.list().then((list) => active && setFiles(list))
+    void Promise.all([session.list(), folderSession.list()]).then(([files, folders]) => active && setList({ files, folders }))
     return () => {
       active = false
     }
-  }, [session])
+  }, [session, folderSession])
+
+  const toggle = (folderId: string) => {
+    const next = new Set(expanded)
+    if (!next.delete(folderId)) next.add(folderId)
+    expandedStorage.set(next)
+    setExpanded(next)
+  }
 
   const run = async (action: () => Promise<void>) => {
     if (busy) return
@@ -47,26 +63,22 @@ export function FilePicker({ session, onOpened }: Props) {
           新增
         </button>
       </div>
-      {files === null ? (
+      {list === null ? (
         <p className="mx-4 my-6 text-center text-subtle">載入中…</p>
-      ) : files.length === 0 ? (
+      ) : list.files.length === 0 ? (
         <p className="mx-4 my-6 text-center text-subtle">還沒有檔案，按「新增」建立</p>
       ) : (
-        <ul className="m-0 flex-1 list-none overflow-y-auto p-0">
-          {files.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="flex min-h-11 w-full flex-col items-start justify-center rounded-none border-x-0 border-t-0 border-b border-solid border-b-divider px-4 py-2.5 text-left hover:bg-surface cursor-pointer border-line bg-white font-inherit font-size-inherit text-inherit"
-                disabled={busy}
-                onClick={() => void run(() => session.open(item.id))}
-              >
-                <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{item.title}</span>
-                <span className="text-12 text-subtle">{new Date(item.updatedAt).toLocaleString('zh-TW', TIME_FORMAT)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-2" aria-label="檔案">
+          <FileList
+            files={list.files}
+            folders={list.folders}
+            currentId=""
+            expanded={expanded}
+            onToggle={toggle}
+            onOpen={(id) => !busy && void run(() => session.open(id))}
+            sort={sortStorage.get()}
+          />
+        </nav>
       )}
     </div>
   )

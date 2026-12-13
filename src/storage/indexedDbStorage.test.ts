@@ -180,6 +180,28 @@ describe('同步紀錄', () => {
     expect(await storage.getShortcutSettings()).toEqual(settings)
   })
 
+  it('備註類型設定：沒有時回傳 undefined，寫入後讀回，不影響色票', async () => {
+    const { storage } = setup()
+    expect(await storage.getNoteTypes()).toBeUndefined()
+    const palette = { ...DEFAULT_PALETTE, updatedAt: 20 }
+    await storage.savePalette(palette)
+    const settings = { untyped: { expanded: true, style: {} }, types: [{ id: 't1', name: '說明', expanded: false, style: {} }], updatedAt: 30 }
+    await storage.saveNoteTypes(settings)
+    expect(await storage.getNoteTypes()).toEqual(settings)
+    expect(await storage.getPalette()).toEqual(palette)
+  })
+
+  it('動畫設定：沒有時回傳 undefined，寫入後讀回，不影響色票', async () => {
+    const { storage } = setup()
+    expect(await storage.getAnimation()).toBeUndefined()
+    const palette = { ...DEFAULT_PALETTE, updatedAt: 20 }
+    await storage.savePalette(palette)
+    const settings = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'center' as const, editScaleEnabled: true, editScalePercent: 120, updatedAt: 40 }
+    await storage.saveAnimation(settings)
+    expect(await storage.getAnimation()).toEqual(settings)
+    expect(await storage.getPalette()).toEqual(palette)
+  })
+
   it('快捷鍵設定：沒有時回傳 undefined，寫入後讀回，不影響上次操作紀錄', async () => {
     const { storage } = setup()
     expect(await storage.getShortcutSettings()).toBeUndefined()

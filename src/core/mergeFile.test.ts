@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deleteTagType, GENERAL_TAG_STYLE, GENERAL_TAG_TYPE } from './tagTypes'
 import { mergeCanvas, mergeFile, sameFile } from './mergeFile'
 import { setNote } from './note'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from './relations'
@@ -15,6 +16,7 @@ import {
   renameFile,
   replaceCanvas,
   setLayout,
+  setNodeWidth,
   updateContent,
 } from './operations'
 
@@ -62,6 +64,14 @@ describe('mergeCanvas', () => {
     expect(label(mergeCanvas(base, early, late), x)).toBe('晚')
     expect(label(mergeCanvas(base, late, early), x)).toBe('晚')
     expect(label(mergeCanvas(base, base, early), x)).toBe('早')
+  })
+
+  it('節點寬度隨節點合併：同一節點都改過取較晚者', () => {
+    const { base, x } = setup()
+    const local = setNodeWidth(base, [x], 120, 200)
+    const remote = setNodeWidth(base, [x], 240, 300)
+    expect(mergeCanvas(base, local, remote).nodes[x].width).toBe(240)
+    expect(mergeCanvas(base, remote, local).nodes[x].width).toBe(240)
   })
 
   it('兩邊各自新增子節點都保留，順序依較晚的一邊再補上另一邊', () => {
@@ -300,5 +310,24 @@ describe('標籤清單合併', () => {
     const base = tagged()
     const deleted = withTags(untag(base, 200), undefined)
     expect(mergeFile(base, deleted, deleted).tags).toBeUndefined()
+  })
+})
+
+describe('標籤類型合併', () => {
+  it('合併後所屬類型被刪除的標籤改用預設類型', () => {
+    const base: MindFile = {
+      ...createFile('主題', 100),
+      tagTypes: {
+        general: { ...GENERAL_TAG_TYPE },
+        x: { id: 'x', name: '甲', style: GENERAL_TAG_STYLE, updatedAt: 100 },
+      },
+      tags: { t1: { id: 't1', name: '待辦', color: '#e53e3e', typeId: 'x', updatedAt: 100 } },
+    }
+    const deleted = deleteTagType(base, 'x', 200)
+    const recolored = { ...base, tags: { t1: { ...base.tags!.t1, color: '#3182ce', updatedAt: 300 } }, updatedAt: 300 }
+    const merged = mergeFile(base, deleted, recolored)
+    expect(merged.tagTypes!.x).toBeUndefined()
+    expect(merged.tags!.t1).toMatchObject({ color: '#3182ce' })
+    expect(merged.tags!.t1.typeId).toBeUndefined()
   })
 })

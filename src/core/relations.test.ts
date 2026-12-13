@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addChild, createFile, deleteNode } from './operations'
-import { addRelation, deleteRelation, isRelation, parseRelationBody, relationsOf, removeDanglingRelations, sanitizeRelationStyle, updateRelation } from './relations'
+import { addRelation, deleteRelation, isRelation, parseRelationBody, relationsOf, removeDanglingRelations, sanitizeRelation, sanitizeRelationStyle, updateRelation } from './relations'
 
 function setup() {
   let canvas = createFile('根').canvases[0]
@@ -82,6 +82,11 @@ describe('關聯線的格式檢查', () => {
     expect(isRelation('r1', { ...valid, targetId: 'a' }, nodes)).toBe(false)
     expect(isRelation('r1', { ...valid, targetId: 'toString' }, nodes)).toBe(false)
     expect(isRelation('__proto__', { ...valid, id: '__proto__' }, nodes)).toBe(false)
+  })
+
+  it('sanitizeRelation 保留備註與備註類型', () => {
+    const relation = { id: 'r', sourceId: 'a', targetId: 'b', label: '', style: {}, note: [{ type: 'text' as const, text: 'n' }], noteType: 't1', updatedAt: 1 }
+    expect(sanitizeRelation(relation)).toEqual(relation)
   })
 
   it('sanitizeRelationStyle 只保留合法值', () => {

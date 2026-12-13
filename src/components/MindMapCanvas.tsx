@@ -3,6 +3,7 @@ import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEve
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
 import { computeLayout } from '../core/layout'
+import { isNoteShown } from '../core/noteDisplay'
 import type { BorderStyle, MindNode } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -10,11 +11,12 @@ import type { Rect, RelationCurve } from '../core/relationPath'
 import { arrowPath, controlFrom, curvePath, nearestT, pointAt, relationCurve } from '../core/relationPath'
 import type { NodeBox } from '../core/layout'
 import type { Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
-import { centerAt, centerOn, easeViewport, ensureVisible, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
-import { nodeTags, sortedTags } from '../core/tags'
+import { sortedTags, styledNodeTags } from '../core/tags'
 import { isSearchActive, searchCanvas } from '../core/search'
 import { SearchBar } from './SearchBar'
 import type { SearchState } from './searchState'
@@ -28,7 +30,11 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, paddingOf } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
+import { useAnimationStore } from './animationContext'
+import { useNoteTypes } from './noteTypeContext'
+import type { NoteTarget } from '../core/note'
+import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { useNodeMeasure } from './useNodeMeasure'
@@ -55,8 +61,6 @@ interface DropState {
 const CLICK_TOLERANCE = 3
 const DOUBLE_TAP_MS = 300
 const VISIBLE_MARGIN = 16
-/** 置中動畫的時間 */
-const CENTER_ANIMATION_MS = 200
 const CONTROLS_RESERVE = 56
 /** 按一下縮小／放大的倍率 */
 const ZOOM_STEP = 1.25
@@ -74,6 +78,8 @@ const GHOST_LIFT = 24
 const DOUBLE_CLICK_GUARD_MS = 600
 /** 關聯線箭頭大小（畫布座標） */
 const ARROW_SIZE = 9
+/** 關聯線標籤的高度（px），對應標籤的 leading-5 */
+const RELATION_LABEL_HEIGHT = 20
 /** 關聯線可點選的寬度（畫布座標） */
 const RELATION_HIT_WIDTH = 14
 /** 關聯線圖層超出節點範圍的留白，讓往外彎的線也能點選 */
@@ -131,9 +137,15 @@ interface Props {
 export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, onOpenNote, search, onSearchChange }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
-  const fileTags = currentFile(state).tags
-  const tagsOfNode = (node: MindNode) => nodeTags(fileTags, node)
-  const measure = useNodeMeasure(fileTags)
+  const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
+  const tagSource = useMemo(() => ({ tags: fileTags, tagTypes, defaultTagType }), [fileTags, tagTypes, defaultTagType])
+  const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
+  const noteTypes = useNoteTypes()
+  const animationStore = useAnimationStore()
+  /** 展開的備註框大小；沒有展開時為 undefined */
+  const shownNote = (node: MindNode) => (node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined)
+  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node))
+  const measure = useNodeMeasure(tagSource, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
   const searching = isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
@@ -180,7 +192,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [preview, setPreview] = useState<string | null>(null)
   /** 連線模式中滑鼠的位置（畫布座標）與指到的節點，用來預覽連線 */
   const [hover, setHover] = useState<{ point: Point; nodeId: string | null } | null>(null)
-  const { selectedId, editingId, selectedRelationId, connecting } = state
+  const { selectedId, editingId, selectedRelationId, connecting, moving, moveTargetId, widthPicks } = state
   if (!connecting && hover !== null) setHover(null)
   /** 拖曳把手或標籤時尚未送出的修改 */
   const [draft, setDraft] = useState<{ id: string; patch: RelationPatch } | null>(null)
@@ -277,7 +289,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     store.reveal(hits[next])
   }
 
-  useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch)
+  /** 統一寬度的「完成」：選取的節點與點選的節點固定為其中最寬的寬度 */
+  const finishUnifyWidth = useCallback(() => {
+    const { selectedId: origin, widthPicks: picks } = store.getState()
+    if (!origin || !picks || picks.length === 0) return
+    const width = Math.max(...[origin, ...picks].map((id) => boxes[id]?.width ?? 0))
+    store.finishUnifyWidth(width)
+  }, [store, boxes])
+
+  useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch, finishUnifyWidth)
   // 頂端列加入公式、圖片時以同樣方式進入編輯
   useEffect(() => registerEditAtEnd(startEditingAtEnd))
 
@@ -326,8 +346,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomInset) }
   const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean } | null>(null)
 
-  // 選取或編輯的節點改變、可見區域改變時置中（進入編輯時縮放設為 100%）；掛載時只記下目前狀態，保留還原的畫面位置
-  const currentId = editingId ?? selectedId
+  // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
+  const currentId = editingId ?? (moving ? moveTargetId : null) ?? selectedId
   const currentBox = currentId ? boxes[currentId] : undefined
   const currentKey =
     currentBox && size.width > 0 ? `${currentId}:${editingId ? 'edit' : 'select'}:${size.width}x${size.height}:${bottomInset}` : null
@@ -362,27 +382,35 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   useEffect(() => {
     if (!centerRequest) return
     stopAnimation()
+    const motion = animationStore.getState()
     const run = () => {
       const from = viewportRef.current
-      const to = centerRequest.editing
-        ? centerOn(centerRequest.box, centerRequest.visible, 1)
-        : centerAt(from, centerRequest.box, centerRequest.visible)
+      const to = focusViewport(from, centerRequest.box, centerRequest.visible, {
+        move: motion.focusMove,
+        margin: VISIBLE_MARGIN,
+        scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
+      })
+      if (!motion.enabled || motion.durationMs === 0) {
+        setViewport(to)
+        return
+      }
       const start = performance.now()
       const step = (now: number) => {
-        const progress = (now - start) / CENTER_ANIMATION_MS
+        const progress = (now - start) / motion.durationMs
         setViewport(easeViewport(from, to, progress))
         animationRef.current = progress < 1 ? requestAnimationFrame(step) : null
       }
       animationRef.current = requestAnimationFrame(step)
     }
-    const wait = centerRequest.selecting ? Math.max(0, clickSelectRef.current + DOUBLE_TAP_MS - performance.now()) : 0
+    const clickWait = centerRequest.selecting ? Math.max(0, clickSelectRef.current + DOUBLE_TAP_MS - performance.now()) : 0
+    const wait = clickWait + (motion.enabled ? motion.delayMs : 0)
     if (wait > 0) {
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null
         run()
       }, wait)
     } else run()
-  }, [centerRequest, stopAnimation])
+  }, [centerRequest, stopAnimation, animationStore])
 
   // 手機面板開著時，選取的關聯線（兩端節點的範圍）移到面板上方
   const revealRelation = !editingId && bottomInset > 0 && selectedRelationId ? relationsOf(canvas)[selectedRelationId] : undefined
@@ -453,7 +481,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const target = e.target as Element
-    if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon')) return
+    if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon, .mind-note-box')) return
     suppressClickRef.current = false
     const pointers = pointersRef.current
     const handle = target.closest<SVGElement>('.mind-relation-handle')
@@ -470,7 +498,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const current = gestureRef.current
     if (current?.kind === 'drag' && current.active) return
     const nodeElement = target.closest<HTMLElement>('.mind-node')
-    if (pointers.size === 1 && nodeElement && e.pointerType !== 'pen' && !connecting) {
+    if (pointers.size === 1 && nodeElement && e.pointerType !== 'pen' && !connecting && !moving && !widthPicks) {
       const nodeId = nodeElement.dataset.id!
       gestureRef.current = {
         kind: 'drag',
@@ -572,6 +600,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       if (!gesture.moved && e.type === 'pointerup') {
         if (store.getState().connecting) {
           store.cancelConnecting()
+        } else if (store.getState().moving) {
+          store.cancelMoving()
+        } else if (store.getState().widthPicks) {
+          // 統一寬度中點空白處沒有作用（按「取消」或 Esc 離開）
         } else {
           commitEditing()
           store.select(null)
@@ -604,7 +636,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   const onNodePointerUp = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType !== 'touch') return
-    if (store.getState().connecting) {
+    const { connecting: linking, moving: choosing, widthPicks: picking } = store.getState()
+    if (linking || choosing || picking) {
       lastTapRef.current = null
       return
     }
@@ -626,12 +659,23 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       suppressClickRef.current = false
       return
     }
-    if (store.getState().connecting) {
+    const current = store.getState()
+    if (current.connecting) {
       connectClickRef.current = e.timeStamp
       store.connectTo(id)
       return
     }
-    if (store.getState().editingId === id) return
+    if (current.moving) {
+      connectClickRef.current = e.timeStamp
+      moveToTarget(store, id)
+      return
+    }
+    if (current.widthPicks) {
+      connectClickRef.current = e.timeStamp
+      store.toggleWidthPick(id)
+      return
+    }
+    if (current.editingId === id) return
     commitEditing()
     clickSelectRef.current = e.timeStamp
     store.select(id)
@@ -649,6 +693,20 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     }
   }
 
+  /** 點備註框：點連結直接跳轉；其他地方選取該節點或線並開啟備註面板 */
+  const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
+    e.stopPropagation()
+    const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
+    if (href) {
+      followLink(store, href)
+      return
+    }
+    commitEditing()
+    if (target.kind === 'node') store.select(target.id)
+    else store.selectRelation(target.id)
+    onOpenNote?.()
+  }
+
   const nodeClass = (id: string) => {
     const shape = canvas.nodes[id].style.shape ?? 'rounded'
     const root = boxes[id].side === 'root'
@@ -658,7 +716,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const background = underline ? 'bg-transparent' : root ? 'bg-node-root' : 'bg-white'
     const color = root ? (underline ? 'text-node-root' : 'text-white') : ''
     const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
-    return `mind-node absolute box-border cursor-default px-3 py-1.5 text-center whitespace-pre [&_.mind-image]:cursor-zoom-in ${border} ${borderColor} ${background} ${radius} ${color}`
+    const wrap = canvas.nodes[id].width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+    return `mind-node absolute box-border cursor-default px-3 py-1.5 ${wrap} [&_.mind-image]:cursor-zoom-in ${border} ${borderColor} ${background} ${radius} ${color}`
   }
 
   const nodeState = (id: string) => nodeOutline(id) + (dimmed(id) && drop?.nodeId !== id ? ' opacity-30' : '')
@@ -670,23 +729,25 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         ? ' opacity-50 outline-2 outline-offset-2 outline-dashed outline-muted'
         : id === currentHit
           ? ' outline-3 outline-offset-2 outline-warn-line'
-          : id === selectedId
-            ? ' outline-2 outline-offset-2 outline-accent'
-            : ''
+          : (moving && id === moveTargetId) || widthPicks?.includes(id)
+            ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
+            : id === selectedId
+              ? ' outline-2 outline-offset-2 outline-accent'
+              : ''
 
   const nodeStyle = (id: string, x: number, y: number) => {
     const node = canvas.nodes[id]
     const box = boxes[id]
     const fontSize = fontSizeOf(node)
-    const padding = paddingOf(node)
     return {
       left: x,
       top: y,
       width: box.width,
       height: box.height,
-      padding: `${padding.y}px ${padding.x}px`,
+      padding: framePadding(node, frameOf(node)),
       fontSize,
       lineHeight: `${lineHeightOf(fontSize)}px`,
+      textAlign: node.style.align ?? 'center',
       background: node.style.background,
       color: node.style.color,
       ...borderOf(node),
@@ -773,28 +834,44 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {shapes.map(({ relation, curve }) => {
         if ((!relation.label && !relation.note) || relation.id === labelEditId) return null
         const at = pointAt(curve, relation.labelPosition ?? 0.5)
+        const noteShown = relation.note !== undefined && isNoteShown(relation, noteTypes)
+        const noteStyle = noteShown ? resolveNoteStyle(relation, noteTypes) : undefined
         return (
+          // 標籤文字的中心在線上；展開的備註畫在標籤框裡、文字下方，寬度撐滿標籤內部
           <div
             key={relation.id}
             data-relation-id={relation.id}
-            className={`mind-relation-label absolute -translate-1/2 cursor-pointer rounded-sm bg-surface px-1 text-center text-13 leading-5 whitespace-pre ${
+            className={`mind-relation-label absolute flex -translate-x-1/2 cursor-pointer flex-col rounded-sm bg-surface px-1 text-13 leading-5 ${
               relation.id === selectedRelationId ? 'text-accent-strong' : 'text-muted'
             }${relation.id === currentHit ? ' outline-3 outline-offset-1 outline-warn-line' : dimmed(relation.id) ? ' opacity-30' : ''}`}
-            style={{ left: at.x, top: at.y }}
+            style={{ left: at.x, top: at.y - RELATION_LABEL_HEIGHT / 2 }}
             onDoubleClick={() => {
               if (!store.getState().connecting) startLabelEditing(relation.id)
             }}
           >
-            {relation.label}
-            {relation.note && (
-              <NoteIcon
-                className="ml-0.5 border-none bg-transparent align-middle"
-                onOpen={() => {
-                  commitEditing()
-                  store.selectRelation(relation.id)
-                  onOpenNote?.()
-                }}
-              />
+            {(relation.label || !noteShown) && (
+              <div className="text-center whitespace-pre">
+                {relation.label}
+                {relation.note && !noteShown && (
+                  <NoteIcon
+                    className="ml-0.5 border-none bg-transparent align-middle"
+                    onOpen={() => {
+                      commitEditing()
+                      store.selectRelation(relation.id)
+                      onOpenNote?.()
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {noteStyle && (
+              <div
+                className={`mind-note-box cursor-pointer ${relation.label ? 'mt-1' : ''} ${noteBoxClass(noteStyle)}`}
+                style={noteBoxStyle(noteStyle)}
+                onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
+              >
+                <NodeContent content={relation.note!} loadImage={loadImage} />
+              </div>
             )}
           </div>
         )
@@ -872,6 +949,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {Object.entries(boxes).map(([id, box]) => {
           const node = canvas.nodes[id]
           const collapsible = box.side !== 'root' && node.children.length > 0
+          const noteRect = node.note ? frameOf(node).note : undefined
           return [
             <div
               key={id}
@@ -881,14 +959,31 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onClick={(e) => onNodeClick(e, id)}
               onDoubleClick={(e) => {
                 const afterConnect = e.timeStamp - connectClickRef.current < DOUBLE_CLICK_GUARD_MS
-                if (!store.getState().connecting && !afterConnect) startEditingAt(id, e)
+                const { connecting: linking, moving: choosing, widthPicks: picking } = store.getState()
+                if (!linking && !choosing && !picking && !afterConnect) startEditingAt(id, e)
               }}
               onPointerUp={(e) => onNodePointerUp(e, id)}
             >
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
-              <TagChips tags={tagsOfNode(node)} />
+              <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
             </div>,
-            node.note && id !== editingId && (
+            node.note && noteRect && (
+              <div
+                key={`${id}-note-box`}
+                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(resolveNoteStyle(node, noteTypes))}`}
+                style={{
+                  ...noteBoxStyle(resolveNoteStyle(node, noteTypes)),
+                  left: box.x + noteRect.x,
+                  top: box.y + noteRect.y,
+                  width: noteRect.width,
+                  height: noteRect.height,
+                }}
+                onClick={(e) => openNoteBox(e, { kind: 'node', id })}
+              >
+                <NodeContent content={node.note} loadImage={loadImage} />
+              </div>
+            ),
+            node.note && !noteRect && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"
@@ -941,7 +1036,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           return (
             <div className={`${nodeClass(drop.nodeId)} pointer-events-none z-1 shadow-ghost`} style={nodeStyle(drop.nodeId, x, y)}>
               <NodeContent content={canvas.nodes[drop.nodeId].content} loadImage={loadImage} />
-              <TagChips tags={tagsOfNode(canvas.nodes[drop.nodeId])} />
+              <TagChips node={canvas.nodes[drop.nodeId]} tags={tagsOfNode(canvas.nodes[drop.nodeId])} frame={frameOf(canvas.nodes[drop.nodeId])} />
             </div>
           )
         })()}
@@ -955,7 +1050,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             loadImage={loadImage}
             saveImage={saveImage}
             caretPos={editPos?.id === editingId ? editPos.pos : null}
-            tagNames={tagsOfNode(canvas.nodes[editingId]).map((tag) => tag.name)}
+            contentRect={frameOf(canvas.nodes[editingId]).content}
             startEditingAtEnd={startEditingAtEnd}
           />
         )}
@@ -1023,6 +1118,33 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {connecting && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
           <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">點選要連到的節點（點空白處或按 Esc 取消）</div>
+        </div>
+      )}
+      {moving && (
+        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
+          <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">請選擇目標節點（點空白處或按 Esc 取消）</div>
+        </div>
+      )}
+      {widthPicks && (
+        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
+          <div className="mind-controls pointer-events-auto flex items-center gap-2 rounded-lg bg-ink-soft py-1 pr-1 pl-4 text-14 text-white shadow-toast">
+            點選要統一寬度的節點
+            <button
+              type="button"
+              className="min-h-9 cursor-pointer rounded-md border-none bg-transparent px-3 font-family-inherit text-14 text-white"
+              onClick={store.cancelUnifyWidth}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="min-h-9 cursor-pointer rounded-md border-none bg-white px-3 font-family-inherit text-14 text-ink disabled:cursor-default disabled:opacity-50"
+              disabled={widthPicks.length === 0}
+              onClick={finishUnifyWidth}
+            >
+              完成
+            </button>
+          </div>
         </div>
       )}
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}

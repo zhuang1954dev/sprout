@@ -7,7 +7,7 @@ import { usePalette } from './paletteContext'
 import { panelButton } from './ui'
 
 /** 側欄上方的小視窗（手機抽屜之上）；點視窗外或 Esc 關閉 */
-function SidebarDialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function SidebarDialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return

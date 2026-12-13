@@ -1,11 +1,14 @@
 import { isColor } from './color'
 import { createId } from './id'
-import type { Canvas, MindFile, MindNode, Tag } from './model'
+import type { Canvas, MindFile, MindNode, Tag, TagTypeStyle } from './model'
 import type { Palette } from './palette'
 import { DEFAULT_PALETTE } from './palette'
+import type { TagSource } from './tagTypes'
+import { findTagTypeByName, typeOfTag } from './tagTypes'
 
 export const MAX_TAG_NAME_LENGTH = 20
 export const MAX_NODE_TAGS = 10
+export const MAX_FILE_TAGS = 300
 
 /** 標籤顏色不正確時改用的顏色：預設深色色票的第 2 色 */
 export const DEFAULT_TAG_COLOR = DEFAULT_PALETTE.dark[1]
@@ -14,6 +17,8 @@ export const DEFAULT_TAG_COLOR = DEFAULT_PALETTE.dark[1]
 export interface ClipTag {
   name: string
   color?: string
+  /** 所屬類型的名稱；沒有時用目的檔案的預設類型 */
+  type?: string
 }
 
 /** 新標籤依序使用深色色票的第 2～7 色 */
@@ -38,6 +43,12 @@ export function findTagByName(file: MindFile, name: string): Tag | undefined {
   return Object.values(tagsOf(file)).find((tag) => tag.name.toLocaleLowerCase() === key)
 }
 
+/** 輸入這個名稱會新增標籤，但檔案的標籤已滿 300 個 */
+export function exceedsTagLimit(file: MindFile, name: string): boolean {
+  const normalized = normalizeTagName(name)
+  return normalized !== null && !findTagByName(file, normalized) && Object.keys(tagsOf(file)).length >= MAX_FILE_TAGS
+}
+
 /** 新標籤的顏色：依序使用 colors，用完從頭開始 */
 export function nextTagColor(file: MindFile, colors: readonly string[]): string {
   return colors[Object.keys(tagsOf(file)).length % colors.length]
@@ -48,14 +59,20 @@ export function nodeTags(all: Record<string, Tag> | undefined, node: MindNode): 
   return (node.tags ?? []).flatMap((id) => (all?.[id] ? [all[id]] : []))
 }
 
-/** 節點的標籤改以名稱與顏色表示（複製用） */
-export function clipTagsOf(all: Record<string, Tag> | undefined, node: MindNode): ClipTag[] {
-  return nodeTags(all, node).map(({ name, color }) => ({ name, color }))
+/** 節點的標籤與所屬類型的樣式（依加入順序） */
+export function styledNodeTags(file: TagSource, node: MindNode): { tag: Tag; style: TagTypeStyle }[] {
+  return nodeTags(file.tags, node).map((tag) => ({ tag, style: typeOfTag(file, tag).style }))
+}
+
+/** 節點的標籤改以名稱、顏色與類型名稱表示（複製用）；typeName 回傳標籤所屬類型的名稱 */
+export function clipTagsOf(all: Record<string, Tag> | undefined, node: MindNode, typeName?: (tag: Tag) => string): ClipTag[] {
+  return nodeTags(all, node).map((tag) => (typeName ? { name: tag.name, color: tag.color, type: typeName(tag) } : { name: tag.name, color: tag.color }))
 }
 
 /**
  * 依名稱（不分大小寫）對應到檔案的標籤：已存在時沿用（含顏色），沒有就新增；
- * 新增的顏色用 ClipTag 的顏色，沒有或不正確時依序使用 colors。名稱不正確的略過。
+ * 新增的顏色用 ClipTag 的顏色，沒有或不正確時依序使用 colors；
+ * 新增的類型依 ClipTag 的類型名稱對應（不分大小寫），沒有同名類型時用預設類型。名稱不正確的略過。
  * 回傳新檔案與「名稱 → 標籤 ID」的查詢
  */
 export function resolveTags(
@@ -72,6 +89,8 @@ export function resolveTags(
     if (!name || byName.has(name.toLocaleLowerCase())) continue
     const color = clip.color && isColor(clip.color) ? clip.color : colors[Object.keys(tags).length % colors.length]
     const tag: Tag = { id: createId(), name, color, updatedAt: now }
+    const type = clip.type === undefined ? undefined : findTagTypeByName(file, clip.type)
+    if (type) tag.typeId = type.id
     tags[tag.id] = tag
     byName.set(name.toLocaleLowerCase(), tag.id)
     added = true
@@ -155,7 +174,7 @@ export function setNodeTag(file: MindFile, canvasId: string, nodeId: string, tag
 
 /**
  * 以名稱替節點加上標籤：同名（不分大小寫）的標籤已存在時使用它，否則以 color 新增
- * 名稱不正確或無法貼上時回傳原檔案
+ * 名稱不正確、無法貼上，或要新增但檔案已有 300 個標籤時回傳原檔案
  */
 export function addTagByName(
   file: MindFile,
@@ -170,6 +189,7 @@ export function addTagByName(
   if (!normalized || !node || (node.tags?.length ?? 0) >= MAX_NODE_TAGS) return file
   const existing = findTagByName(file, normalized)
   if (existing) return setNodeTag(file, canvasId, nodeId, existing.id, true, now)
+  if (exceedsTagLimit(file, normalized)) return file
   const tag: Tag = { id: createId(), name: normalized, color, updatedAt: now }
   return setNodeTag(withTags(file, { ...tagsOf(file), [tag.id]: tag }, now), canvasId, nodeId, tag.id, true, now)
 }

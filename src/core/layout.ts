@@ -1,4 +1,5 @@
 import type { Canvas, MindNode } from './model'
+import type { Margin } from './tagLayout'
 
 export type Side = 'root' | 'left' | 'right'
 
@@ -7,18 +8,28 @@ export interface Size {
   height: number
 }
 
-export interface NodeBox extends Size {
+export interface Rect extends Size {
   x: number
   y: number
+}
+
+export interface NodeBox extends Rect {
   side: Side
 }
+
+/** 節點大小（含節點內的標籤與展開的備註框）；margin 為節點外的標籤超出節點框的距離，沒有時省略 */
+export interface NodeSize extends Size {
+  margin?: Margin
+}
+
+const NO_MARGIN: Margin = { top: 0, right: 0, bottom: 0, left: 0 }
 
 export interface LayoutOptions {
   hGap: number
   vGap: number
 }
 
-export type Measure = (node: MindNode) => Size
+export type Measure = (node: MindNode) => NodeSize
 
 export const DEFAULT_OPTIONS: LayoutOptions = { hGap: 40, vGap: 12 }
 
@@ -28,7 +39,7 @@ export function computeLayout(
   options: Partial<LayoutOptions> = {},
 ): Record<string, NodeBox> {
   const { hGap, vGap } = { ...DEFAULT_OPTIONS, ...options }
-  const sizes = new Map<string, Size>()
+  const sizes = new Map<string, NodeSize>()
   const heights = new Map<string, number>()
   const boxes: Record<string, NodeBox> = {}
 
@@ -37,13 +48,25 @@ export function computeLayout(
     return node.collapsed ? [] : node.children
   }
 
-  const sizeOf = (id: string): Size => {
+  const sizeOf = (id: string): NodeSize => {
     let size = sizes.get(id)
     if (!size) {
       size = measure(canvas.nodes[id])
       sizes.set(id, size)
     }
     return size
+  }
+
+  /** 節點加上節點外的標籤佔的空間 */
+  const slotOf = (id: string): Size => {
+    const { width, height, margin = NO_MARGIN } = sizeOf(id)
+    return { width: margin.left + width + margin.right, height: margin.top + height + margin.bottom }
+  }
+
+  /** 節點放在佔位中，左上留出節點外的標籤 */
+  const place = (id: string, side: Side, slotX: number, slotY: number): NodeBox => {
+    const { width, height, margin = NO_MARGIN } = sizeOf(id)
+    return { x: slotX + margin.left, y: slotY + margin.top, width, height, side }
   }
 
   const groupHeight = (ids: string[]): number =>
@@ -65,7 +88,7 @@ export function computeLayout(
   }
   for (let i = order.length - 1; i >= 0; i--) {
     const id = order[i]
-    heights.set(id, Math.max(sizeOf(id).height, groupHeight(kids.get(id)!)))
+    heights.set(id, Math.max(slotOf(id).height, groupHeight(kids.get(id)!)))
   }
 
   const pending: { id: string; side: 'left' | 'right'; anchorX: number; centerY: number }[] = []
@@ -81,8 +104,8 @@ export function computeLayout(
     for (let i = group.length - 1; i >= 0; i--) pending.push(group[i])
   }
 
-  const root = sizeOf(rootId)
-  boxes[rootId] = { x: -root.width / 2, y: -root.height / 2, ...root, side: 'root' }
+  const root = slotOf(rootId)
+  boxes[rootId] = place(rootId, 'root', -root.width / 2, -root.height / 2)
 
   const children = kids.get(rootId)!
   const rightCount = canvas.layout === 'mindmap' ? Math.ceil(children.length / 2) : children.length
@@ -90,9 +113,9 @@ export function computeLayout(
   pushGroup(children.slice(0, rightCount), 'right', root.width / 2 + hGap, 0)
   while (pending.length > 0) {
     const { id, side, anchorX, centerY } = pending.pop()!
-    const { width, height } = sizeOf(id)
+    const { width, height } = slotOf(id)
     const x = side === 'right' ? anchorX : anchorX - width
-    boxes[id] = { x, y: centerY - height / 2, width, height, side }
+    boxes[id] = place(id, side, x, centerY - height / 2)
     pushGroup(kids.get(id)!, side, side === 'right' ? x + width + hGap : x - hGap, centerY)
   }
 

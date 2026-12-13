@@ -7,6 +7,9 @@ export type BorderStyle = 'solid' | 'dashed' | 'dotted'
 /** 框線粗細（px）；0 為無框線 */
 export type BorderWidth = 0 | 1 | 2 | 3
 
+/** 文字對齊 */
+export type TextAlign = 'left' | 'center' | 'right'
+
 export interface NodeStyle {
   background?: string
   color?: string
@@ -15,6 +18,7 @@ export interface NodeStyle {
   borderColor?: string
   borderWidth?: BorderWidth
   borderStyle?: BorderStyle
+  align?: TextAlign
 }
 
 export interface TextSegment {
@@ -47,8 +51,16 @@ export interface MindNode {
   style: NodeStyle
   /** 備註，格式同節點內容；沒有備註時省略 */
   note?: Segment[]
+  /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
+  noteType?: string
+  /** 備註手動設定的展開狀態（shown 展開、hidden 收起）；依類型預設時省略 */
+  noteDisplay?: 'shown' | 'hidden'
+  /** 備註自己的樣式，覆蓋類型樣式；沒有設定的項目沿用類型樣式，全部沿用時省略 */
+  noteStyle?: NodeStyle
   /** 貼上的標籤 ID（見檔案的標籤清單），依加入順序；沒有標籤時省略 */
   tags?: string[]
+  /** 固定寬度（px，含內距與框線），文字超過時換行；依內容自動計算時省略 */
+  width?: number
   updatedAt: number
 }
 
@@ -81,6 +93,12 @@ export interface Relation {
   style: RelationStyle
   /** 備註，格式同節點內容；沒有備註時省略 */
   note?: Segment[]
+  /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
+  noteType?: string
+  /** 備註手動設定的展開狀態（shown 展開、hidden 收起）；依類型預設時省略 */
+  noteDisplay?: 'shown' | 'hidden'
+  /** 備註自己的樣式，覆蓋類型樣式；全部沿用類型樣式時省略 */
+  noteStyle?: NodeStyle
   updatedAt: number
 }
 
@@ -102,6 +120,47 @@ export interface Tag {
   /** 不含空白，最多 20 個字；不分大小寫不重複 */
   name: string
   color: string
+  /** 所屬類型 ID（見檔案的類型清單）；沒有指定或類型已不存在時使用預設類型 */
+  typeId?: string
+  updatedAt: number
+}
+
+/** 標籤膠囊的位置：節點內、節點外的上下左右，或中線對齊節點的上、下框線 */
+export type TagPlacement =
+  | 'inside-top'
+  | 'inside-bottom'
+  | 'inside-left'
+  | 'inside-right'
+  | 'outside-top'
+  | 'outside-bottom'
+  | 'outside-left'
+  | 'outside-right'
+  | 'border-top'
+  | 'border-bottom'
+
+/** 膠囊在所在位置的對齊：上下方為靠左、置中、靠右；左右邊為靠上、置中、靠下 */
+export type TagAlign = 'start' | 'center' | 'end'
+
+/** 膠囊形狀；node 為跟節點相同 */
+export type TagShape = 'node' | NodeShape
+
+export interface TagTypeStyle {
+  placement: TagPlacement
+  align: TagAlign
+  shape: TagShape
+  borderWidth: BorderWidth
+  borderStyle: BorderStyle
+  /** true：標籤顏色當底色；false：只用標籤顏色畫框與字 */
+  fill: boolean
+  fontSize: number
+}
+
+/** 檔案的標籤類型：決定膠囊的位置與樣式 */
+export interface TagType {
+  id: string
+  /** 不能空白、最多 20 個字；不分大小寫不重複 */
+  name: string
+  style: TagTypeStyle
   updatedAt: number
 }
 
@@ -112,6 +171,10 @@ export interface MindFile {
   canvases: Canvas[]
   /** 標籤清單，以 ID 為鍵；沒有標籤時可省略 */
   tags?: Record<string, Tag>
+  /** 標籤類型清單，以 ID 為鍵；省略時只有預設類型「一般」 */
+  tagTypes?: Record<string, TagType>
+  /** 預設類型與指定的時間；省略時為「一般」 */
+  defaultTagType?: { id: string; updatedAt: number }
   /** 所屬資料夾 ID；不放資料夾時省略 */
   folderId?: string
   /** 釘選；沒有釘選時省略 */

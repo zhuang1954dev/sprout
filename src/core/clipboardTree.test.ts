@@ -3,8 +3,8 @@ import type { ClipNode, ClipPayload } from './clipboardTree'
 import { collectTags, decodePayload, encodePayload, extractRelations, extractTree, insertTrees, outlineTrees } from './clipboardTree'
 import { addRelation, relationsOf, updateRelation } from './relations'
 import type { Canvas, Segment } from './model'
-import { setNote } from './note'
-import { addChild, createCanvas, setStyle, updateContent } from './operations'
+import { setNote, setNoteType } from './note'
+import { addChild, createCanvas, setNodeWidth, setStyle, updateContent } from './operations'
 
 const T0 = 1000
 const T1 = 2000
@@ -229,6 +229,59 @@ describe('備註隨分支複製', () => {
     expect(copied.note).toEqual([text('線備註')])
   })
 
+  it('備註類型隨分支複製；貼上時不在類型清單中的類型改為無類型', () => {
+    const { file, a, b } = sample()
+    let canvas = setNoteType(setNote(file, { kind: 'node', id: a }, [text('甲')], T0), { kind: 'node', id: a }, 'known', T0)
+    canvas = setNoteType(setNote(canvas, { kind: 'node', id: b }, [text('乙')], T0), { kind: 'node', id: b }, 'gone', T0)
+    const added = addRelation(canvas, a, b, T0)
+    const relation = { kind: 'relation', id: added.relationId! } as const
+    canvas = setNoteType(setNote(added.canvas, relation, [text('線')], T0), relation, 'known', T0)
+    const tree = extractTree(canvas, a)!
+    const relations = extractRelations(canvas, [tree])
+    expect(tree.noteType).toBe('known')
+    expect(tree.children[0].noteType).toBe('gone')
+    expect(relations[0].noteType).toBe('known')
+
+    const payload = decodePayload(encodePayload({ kind: 'nodes', fileId: 'f', trees: [tree], relations }))!
+    const trees = payload.kind === 'nodes' ? payload.trees : []
+    const { canvas: pasted, ids } = insertTrees(canvas, canvas.rootId, trees, T1, relations, undefined, new Set(['known']))
+    const newA = pasted.nodes[ids[0]]
+    expect(newA.noteType).toBe('known')
+    expect('noteType' in pasted.nodes[newA.children[0]]).toBe(false)
+    expect(Object.values(relationsOf(pasted)).find((r) => r.sourceId === ids[0])!.noteType).toBe('known')
+    const { canvas: other, ids: otherIds } = insertTrees(canvas, canvas.rootId, trees, T1, relations)
+    expect('noteType' in other.nodes[otherIds[0]]).toBe(false)
+  })
+
+  it('展開狀態隨分支複製，貼上時只保留合法值', () => {
+    const { file, a, b } = sample()
+    let canvas = setNote(setNote(file, { kind: 'node', id: a }, [text('甲')], T0), { kind: 'node', id: b }, [text('乙')], T0)
+    canvas = { ...canvas, nodes: { ...canvas.nodes, [a]: { ...canvas.nodes[a], noteDisplay: 'shown' }, [b]: { ...canvas.nodes[b], noteDisplay: 'x' as never } } }
+    const tree = extractTree(canvas, a)!
+    expect(tree.noteDisplay).toBe('shown')
+    const { canvas: pasted, ids } = insertTrees(canvas, canvas.rootId, [tree], T1)
+    expect(pasted.nodes[ids[0]].noteDisplay).toBe('shown')
+    expect('noteDisplay' in pasted.nodes[pasted.nodes[ids[0]].children[0]]).toBe(false)
+  })
+
+  it('備註樣式隨分支複製，貼上時只保留合法值', () => {
+    const { file, a, b } = sample()
+    let canvas = setNote(setNote(file, { kind: 'node', id: a }, [text('甲')], T0), { kind: 'node', id: b }, [text('乙')], T0)
+    canvas = {
+      ...canvas,
+      nodes: {
+        ...canvas.nodes,
+        [a]: { ...canvas.nodes[a], noteStyle: { borderColor: '#3182ce' } },
+        [b]: { ...canvas.nodes[b], noteStyle: { fontSize: 13 } as never },
+      },
+    }
+    const tree = extractTree(canvas, a)!
+    expect(tree.noteStyle).toEqual({ borderColor: '#3182ce' })
+    const { canvas: pasted, ids } = insertTrees(canvas, canvas.rootId, [tree], T1)
+    expect(pasted.nodes[ids[0]].noteStyle).toEqual({ borderColor: '#3182ce' })
+    expect('noteStyle' in pasted.nodes[pasted.nodes[ids[0]].children[0]]).toBe(false)
+  })
+
   it('空白備註貼上後視為沒有備註', () => {
     const { file } = sample()
     const { canvas, ids } = insertTrees(file, file.rootId, [{ ...leaf([text('x')]), note: [text('')] }], T1)
@@ -263,6 +316,17 @@ describe('分支的標籤', () => {
     expect(collectTags([tree]).map((tag) => tag.name)).toEqual(['前端', '待辦', '待辦'])
   })
 
+  it('有 typeName 時帶入類型名稱；剪貼簿格式保留，類型不是字串時不接受', () => {
+    const { file, a } = sample()
+    const tagged: Canvas = { ...file, nodes: { ...file.nodes, [a]: { ...file.nodes[a], tags: ['t1'] } } }
+    const tree = extractTree(tagged, a, tags, (tag) => (tag.id === 't1' ? '狀態' : '一般'))!
+    expect(tree.tags).toEqual([{ name: '待辦', color: '#e53e3e', type: '狀態' }])
+    const payload: ClipPayload = { kind: 'nodes', fileId: 'f', trees: [tree] }
+    expect(decodePayload(encodePayload(payload))).toEqual(payload)
+    const broken = { ...payload, trees: [{ ...tree, tags: [{ name: '待辦', type: 1 }] }] }
+    expect(decodePayload(JSON.stringify({ app: 'sprout', version: 1, ...broken }))).toBeNull()
+  })
+
   it('貼上時依名稱轉為 ID，對應不到的略過', () => {
     const { file } = sample()
     const ids: Record<string, string> = { 待辦: 'x1' }
@@ -283,5 +347,14 @@ describe('分支的標籤', () => {
     expect(decodePayload(encodePayload(payload))).toEqual(payload)
     const broken = { ...payload, trees: [{ ...tree, tags: [{ name: 1 }] }] }
     expect(decodePayload(JSON.stringify({ app: 'sprout', version: 1, ...broken }))).toBeNull()
+  })
+
+  it('複製與貼上保留固定寬度；不合法的寬度略過', () => {
+    const { file, a } = sample()
+    const tree = extractTree(setNodeWidth(file, [a], 180, T1), a)!
+    expect(tree.width).toBe(180)
+    const pasted = insertTrees(file, file.rootId, [tree, { ...tree, width: -5 }], T1)
+    expect(pasted.canvas.nodes[pasted.ids[0]].width).toBe(180)
+    expect('width' in pasted.canvas.nodes[pasted.ids[1]]).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
 import type { ClipNode, ClipRelation } from '../core/clipboardTree'
 import { collectTags, insertTrees } from '../core/clipboardTree'
 import { replaceTree } from '../core/replaceTree'
-import type { Canvas, Layout, MindFile, NodeStyle, Segment } from '../core/model'
+import type { Canvas, Layout, MindFile, NodeStyle, Segment, TagTypeStyle } from '../core/model'
 import type { CanvasTarget } from '../core/linkSyntax'
 import { canvasWithinLimit } from '../core/nodeLimit'
 import * as ops from '../core/operations'
@@ -10,8 +10,12 @@ import * as history from './history'
 import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
-import { setNote } from '../core/note'
+import { setNote, setNoteStyle, setNoteType } from '../core/note'
+import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
+import type { NoteTypeSettings } from '../core/noteTypes'
+import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
+import * as tagTypes from '../core/tagTypes'
 import { DEFAULT_PALETTE } from '../core/palette'
 
 /** 新畫布與新檔案的根節點文字 */
@@ -22,6 +26,12 @@ export interface EditorState {
   /** 目前顯示的畫布；切換畫布不算修改，不納入復原紀錄 */
   canvasId: string
   selectedId: string | null
+  /** 搬到…：等待選擇目標節點 */
+  moving: boolean
+  /** 搬到…時用方向鍵選到的目標 */
+  moveTargetId: string | null
+  /** 統一寬度：點選中的其他節點（不含 selectedId）；不在統一寬度時為 null */
+  widthPicks: string[] | null
   /** 選取的關聯線；和 selectedId 不會同時有值 */
   selectedRelationId: string | null
   /** 連線模式：從選取的節點連出關聯線，等待點選目標節點 */
@@ -38,12 +48,30 @@ export interface EditorStore {
   getState(): EditorState
   subscribe(listener: () => void): () => void
   select(id: string | null): void
+  /** 搬到…：選取非根節點時進入選擇目標 */
+  startMoving(): void
+  cancelMoving(): void
+  setMoveTarget(id: string): void
+  /** 選擇目標：選取的節點連同分支成為目標的最後一個子節點，算一步；目標是自己或自己的分支時不移動並回傳 false */
+  moveTo(targetId: string): boolean
+  /** 統一寬度：選取節點時進入點選模式 */
+  startUnifyWidth(): void
+  /** 統一寬度中點節點：加入或移出（點選取的節點本身沒有作用） */
+  toggleWidthPick(id: string): void
+  cancelUnifyWidth(): void
+  /** 設定選取節點與點選節點的固定寬度，算一步並離開統一寬度；沒有點選其他節點時沒有作用 */
+  finishUnifyWidth(width: number): void
+  /** 恢復選取節點的自動寬度，算一步 */
+  resetWidth(): void
   startEditing(id: string): void
   stopEditing(): void
   addChild(): void
   addSibling(): void
-  /** 刪除選取的節點（含分支與連到它們的關聯線）或選取的關聯線 */
-  deleteSelected(): void
+  /**
+   * 刪除選取的節點（含分支與連到它們的關聯線）或選取的關聯線；
+   * 之後改選下一個同層節點，selectPrevious 時改選上一個，都沒有就選父節點
+   */
+  deleteSelected(selectPrevious?: boolean): void
   selectRelation(id: string): void
   /** 從選取的節點進入連線模式 */
   startConnecting(): void
@@ -61,6 +89,8 @@ export interface EditorStore {
   updateContent(id: string, content: Segment[]): void
   /** 保存節點或關聯線的備註（預設為目前畫布）；內容有改變才算一步，保留選取與編輯狀態；清空即刪除備註 */
   setNote(target: NoteTarget, note: Segment[], canvasId?: string): void
+  /** 設定備註的類型（undefined 為無類型），算一步 */
+  setNoteType(target: NoteTarget, typeId: string | undefined, canvasId?: string): void
   /** 以名稱替目前畫布的節點加上標籤（同名沿用，否則以 color 新增）；以下標籤操作有改變才算一步，保留選取 */
   addTag(nodeId: string, name: string, color: string): void
   /** 替目前畫布的節點貼上或撕下標籤 */
@@ -70,17 +100,37 @@ export interface EditorStore {
   recolorTag(tagId: string, color: string): void
   /** 刪除標籤，所有畫布中的節點一併撕下 */
   deleteTag(tagId: string): void
+  /** 新增標籤類型（樣式同「一般」）；名稱不正確或重複時不新增並回傳 false。以下類型操作有改變才算一步 */
+  addTagType(name: string): boolean
+  /** 類型改名；名稱不正確或重複時不改並回傳 false */
+  renameTagType(typeId: string, name: string): boolean
+  setTagTypeStyle(typeId: string, patch: Partial<TagTypeStyle>): void
+  /** 刪除類型，屬於它的標籤改成預設類型；預設類型不能刪除 */
+  deleteTagType(typeId: string): void
+  setDefaultTagType(typeId: string): void
+  /** 改變標籤所屬的類型 */
+  setTagType(tagId: string, typeId: string): void
   moveNode(id: string, parentId: string, index: number): void
   /** 選取節點與同層的前一個（-1）或後一個（1）交換位置 */
   moveSelected(offset: -1 | 1): void
   setCollapsed(id: string, collapsed: boolean): void
   /** 全部收合（保留根節點與第一層）或全部展開 */
   setAllCollapsed(collapsed: boolean): void
+  /** 切換選取的節點或關聯線的備註顯示；算一步，選取與編輯狀態不變 */
+  toggleNoteShown(): void
+  /** 展開或收起選取節點與所有子節點的備註；算一步 */
+  setSubtreeNoteShown(shown: boolean): void
+  /** 展開或收起目前畫布所有節點與關聯線的備註；算一步 */
+  setAllNoteShown(shown: boolean): void
   setLayout(layout: Layout): void
   /** 套用樣式到選取節點；有預覽時以預覽前的狀態為基準，算一步；編輯中時仍在編輯中 */
   setStyle(patch: Partial<NodeStyle>): void
   /** 預覽選取節點的樣式：畫面立即更新，不新增復原紀錄（例如拖曳透明度滑桿時） */
   previewStyle(patch: Partial<NodeStyle>): void
+  /** 修改選取節點或關聯線的備註樣式（undefined 的項目回到類型樣式）；有預覽時以預覽前為基準，算一步；編輯中時仍在編輯中 */
+  setNoteStyle(patch: Partial<NodeStyle>): void
+  /** 預覽備註樣式：畫面立即更新，不新增復原紀錄 */
+  previewNoteStyle(patch: Partial<NodeStyle>): void
   /** 切換到另一個畫布並選取其根節點 */
   switchCanvas(canvasId: string): void
   /** 在最後新增畫布並切換過去 */
@@ -135,10 +185,11 @@ function firstLevelAncestor(canvas: Canvas, id: string): string {
   return current
 }
 
-function nextSelectionAfterDelete(canvas: Canvas, id: string): string {
+function nextSelectionAfterDelete(canvas: Canvas, id: string, selectPrevious: boolean): string {
   const parentId = canvas.nodes[id].parentId!
   const siblings = canvas.nodes[parentId].children
   const index = siblings.indexOf(id)
+  if (selectPrevious) return siblings[index - 1] ?? parentId
   return siblings[index + 1] ?? siblings[index - 1] ?? parentId
 }
 
@@ -165,16 +216,21 @@ export interface EditorStoreOptions {
   onNodeLimit?: () => void
   /** 貼上或套用 Markdown 時新增標籤所用的顏色（依序使用）；預設為預設色票的第 2～7 色 */
   tagColors?: () => readonly string[]
+  /** 帳號的備註類型設定：貼上時不在其中的類型改為無類型；備註顯示依類型預設展開 */
+  noteTypes?: () => NoteTypeSettings
 }
 
 export function createEditorStore(
   file: MindFile,
-  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE) }: EditorStoreOptions = {},
+  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE), noteTypes = () => DEFAULT_NOTE_TYPE_SETTINGS }: EditorStoreOptions = {},
 ): EditorStore {
   let state: EditorState = {
     history: history.createHistory(file),
     canvasId: file.canvases[0].id,
     selectedId: file.canvases[0].rootId,
+    moving: false,
+    moveTargetId: null,
+    widthPicks: null,
     selectedRelationId: null,
     connecting: false,
     editingId: null,
@@ -182,7 +238,20 @@ export function createEditorStore(
   }
   const listeners = new Set<() => void>()
 
-  const setState = (next: EditorState) => {
+  /** 搬到…與統一寬度只在選取節點、未編輯、未連線且同一張畫布時保留；點選的節點去掉已不存在的 */
+  const normalize = (value: EditorState): EditorState => {
+    const active = value.selectedId !== null && value.editingId === null && !value.connecting && value.canvasId === state.canvasId
+    let next = value.moving && !active ? { ...value, moving: false, moveTargetId: null } : value
+    if (next.widthPicks) {
+      const nodes = currentCanvas(next).nodes
+      const picks = active && !next.moving ? next.widthPicks.filter((id) => nodes[id] && id !== next.selectedId) : null
+      if (picks?.length !== next.widthPicks.length) next = { ...next, widthPicks: picks }
+    }
+    return next
+  }
+
+  const setState = (value: EditorState) => {
+    const next = normalize(value)
     if (next === state) return
     state = next
     listeners.forEach((listener) => listener())
@@ -197,9 +266,13 @@ export function createEditorStore(
   ) => {
     previewBase = null
     setState({
+      ...state,
       history: history.commit(state.history, next),
       canvasId,
       selectedId,
+      moving: false,
+      moveTargetId: null,
+      widthPicks: null,
       selectedRelationId,
       connecting: false,
       editingId,
@@ -213,6 +286,23 @@ export function createEditorStore(
   let previewBase: History<MindFile> | null = null
 
   /** 套用目前畫布的修改（base 為修改前已更新的檔案，例如新增了標籤）；都沒變時不新增紀錄 */
+  /** 備註顯示：只改畫布，選取與編輯狀態不變 */
+  /** 選取的關聯線或節點 */
+  const selectedTarget = (): NoteTarget | null =>
+    state.selectedRelationId
+      ? { kind: 'relation', id: state.selectedRelationId }
+      : state.selectedId
+        ? { kind: 'node', id: state.selectedId }
+        : null
+
+  const commitNoteShown = (targets: NoteTarget[], shown: boolean) => {
+    const current = canvas()
+    const next = setNoteShown(current, targets, shown, noteTypes())
+    if (next === current) return
+    previewBase = null
+    setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+  }
+
   const applyCanvas = (
     next: Canvas,
     selectedId = state.selectedId,
@@ -252,6 +342,10 @@ export function createEditorStore(
       sameCanvas && state.selectedRelationId && relationsOf(target)[state.selectedRelationId] ? state.selectedRelationId : null
     const selectedId = relationId ? null : sameCanvas ? keepSelection(target, state.selectedId) : target.rootId
     setState({
+      ...state,
+      moving: false,
+      moveTargetId: null,
+      widthPicks: null,
       history: h,
       canvasId: target.id,
       selectedId,
@@ -269,19 +363,81 @@ export function createEditorStore(
       return () => listeners.delete(listener)
     },
     select(id) {
-      if (id === state.selectedId && state.editingId === null && state.selectedRelationId === null && !state.connecting) return
-      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, editingId: null })
+      if (
+        id === state.selectedId &&
+        state.editingId === null &&
+        state.selectedRelationId === null &&
+        !state.connecting &&
+        !state.moving &&
+        state.widthPicks === null
+      )
+        return
+      setState({
+        ...state,
+        selectedId: id,
+        selectedRelationId: null,
+        connecting: false,
+        moving: false,
+        moveTargetId: null,
+        widthPicks: null,
+        editingId: null,
+      })
+    },
+    startMoving() {
+      const node = state.selectedId ? canvas().nodes[state.selectedId] : undefined
+      if (!node || node.parentId === null || state.moving) return
+      setState({ ...state, moving: true, moveTargetId: null, widthPicks: null, connecting: false, editingId: null })
+    },
+    cancelMoving() {
+      if (state.moving) setState({ ...state, moving: false, moveTargetId: null })
+    },
+    startUnifyWidth() {
+      if (!state.selectedId || !canvas().nodes[state.selectedId] || state.widthPicks) return
+      setState({ ...state, widthPicks: [], moving: false, moveTargetId: null, connecting: false, editingId: null })
+    },
+    toggleWidthPick(id) {
+      const picks = state.widthPicks
+      if (!picks || id === state.selectedId || !canvas().nodes[id]) return
+      setState({ ...state, widthPicks: picks.includes(id) ? picks.filter((other) => other !== id) : [...picks, id] })
+    },
+    cancelUnifyWidth() {
+      if (state.widthPicks) setState({ ...state, widthPicks: null })
+    },
+    finishUnifyWidth(width) {
+      const { selectedId, widthPicks } = state
+      if (!selectedId || !widthPicks || widthPicks.length === 0) return
+      const current = canvas()
+      const next = ops.setNodeWidth(current, [selectedId, ...widthPicks], width)
+      if (next === current) setState({ ...state, widthPicks: null })
+      else applyCanvas(next)
+    },
+    resetWidth() {
+      if (state.selectedId) applyCanvas(ops.setNodeWidth(canvas(), [state.selectedId], undefined))
+    },
+    setMoveTarget(id) {
+      if (state.moving && canvas().nodes[id]) setState({ ...state, moveTargetId: id })
+    },
+    moveTo(targetId) {
+      const { selectedId } = state
+      const current = canvas()
+      if (!state.moving || !selectedId || !current.nodes[targetId]) return true
+      if (ops.isDescendantOrSelf(current, targetId, selectedId)) return false
+      const expanded = ops.setCollapsed(current, targetId, false)
+      const next = ops.moveNode(expanded, selectedId, targetId, expanded.nodes[targetId].children.length)
+      if (next === expanded) setState({ ...state, moving: false, moveTargetId: null })
+      else applyCanvas(next)
+      return true
     },
     startEditing(id) {
-      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, editingId: id })
+      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: id })
     },
     selectRelation(id) {
       if (!relationsOf(canvas())[id]) return
-      setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
+      setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, moving: false, moveTargetId: null, editingId: null })
     },
     startConnecting() {
       if (!state.selectedId || state.connecting || Object.keys(currentCanvas(state).nodes).length < 2) return
-      setState({ ...state, connecting: true, editingId: null })
+      setState({ ...state, connecting: true, moving: false, moveTargetId: null, editingId: null })
     },
     cancelConnecting() {
       if (state.connecting) setState({ ...state, connecting: false })
@@ -327,7 +483,7 @@ export function createEditorStore(
       const { canvas: next, nodeId } = ops.addSibling(canvas(), selectedId)
       if (nodeId) applyCanvas(next, nodeId, nodeId)
     },
-    deleteSelected() {
+    deleteSelected(selectPrevious = false) {
       const { selectedId, selectedRelationId } = state
       const current = canvas()
       if (selectedRelationId) {
@@ -335,12 +491,12 @@ export function createEditorStore(
         return
       }
       if (!selectedId || selectedId === current.rootId || !current.nodes[selectedId]) return
-      applyCanvas(ops.deleteNode(current, selectedId), nextSelectionAfterDelete(current, selectedId))
+      applyCanvas(ops.deleteNode(current, selectedId), nextSelectionAfterDelete(current, selectedId, selectPrevious))
     },
     pasteChildren(parentId, trees, relations = []) {
       const now = Date.now()
       const { file: base, idOf } = resolveClipTags(trees, now)
-      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf)
+      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf, new Set(noteTypes().types.map((type) => type.id)))
       if (ids.length > 0) applyCanvas(next, ids[0], null, base)
     },
     replaceTree(root) {
@@ -365,6 +521,14 @@ export function createEditorStore(
       previewBase = null
       setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
     },
+    setNoteType(target, typeId, canvasId = state.canvasId) {
+      const current = ops.findCanvas(currentFile(state), canvasId)
+      if (!current) return
+      const next = setNoteType(current, target, typeId)
+      if (next === current) return
+      previewBase = null
+      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+    },
     addTag(nodeId, name, color) {
       applyFile(tags.addTagByName(currentFile(state), state.canvasId, nodeId, name, color))
     },
@@ -379,6 +543,33 @@ export function createEditorStore(
     },
     deleteTag(tagId) {
       applyFile(tags.deleteTag(currentFile(state), tagId))
+    },
+    addTagType(name) {
+      const added = tagTypes.addTagType(currentFile(state), name)
+      if (added) applyFile(added.file)
+      return added !== null
+    },
+    renameTagType(typeId, name) {
+      const file = currentFile(state)
+      const type = tagTypes.tagTypesOf(file)[typeId]
+      const normalized = tagTypes.normalizeTagTypeName(name)
+      if (!type || !normalized) return false
+      if (normalized === type.name) return true
+      const next = tagTypes.renameTagType(file, typeId, normalized)
+      applyFile(next)
+      return next !== file
+    },
+    setTagTypeStyle(typeId, patch) {
+      applyFile(tagTypes.setTagTypeStyle(currentFile(state), typeId, patch))
+    },
+    deleteTagType(typeId) {
+      applyFile(tagTypes.deleteTagType(currentFile(state), typeId))
+    },
+    setDefaultTagType(typeId) {
+      applyFile(tagTypes.setDefaultTagType(currentFile(state), typeId))
+    },
+    setTagType(tagId, typeId) {
+      applyFile(tagTypes.setTagType(currentFile(state), tagId, typeId))
     },
     moveNode(id, parentId, index) {
       const expanded = ops.setCollapsed(canvas(), parentId, false)
@@ -404,6 +595,19 @@ export function createEditorStore(
       const { selectedId } = state
       applyCanvas(next, selectedId && !isVisible(next, selectedId) ? firstLevelAncestor(next, selectedId) : selectedId)
     },
+    toggleNoteShown() {
+      const target = selectedTarget()
+      if (!target) return
+      const item = target.kind === 'node' ? canvas().nodes[target.id] : relationsOf(canvas())[target.id]
+      if (!item?.note) return
+      commitNoteShown([target], !isNoteShown(item, noteTypes()))
+    },
+    setSubtreeNoteShown(shown) {
+      if (state.selectedId) commitNoteShown(subtreeTargets(canvas(), state.selectedId), shown)
+    },
+    setAllNoteShown(shown) {
+      commitNoteShown(canvasTargets(canvas()), shown)
+    },
     setLayout(layout) {
       applyCanvas(ops.setLayout(canvas(), layout))
     },
@@ -425,6 +629,28 @@ export function createEditorStore(
       const current = ops.findCanvas(base, state.canvasId)
       if (!current) return
       const present = ops.replaceCanvas(base, ops.setStyle(current, selectedId, patch))
+      setState({ ...state, history: { ...previewBase, present } })
+    },
+    setNoteStyle(patch) {
+      if (previewBase) {
+        setState({ ...state, history: previewBase })
+        previewBase = null
+      }
+      const target = selectedTarget()
+      if (!target) return
+      const current = canvas()
+      const next = setNoteStyle(current, target, patch)
+      if (next === current) return
+      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+    },
+    previewNoteStyle(patch) {
+      const target = selectedTarget()
+      if (!target) return
+      previewBase ??= state.history
+      const base = previewBase.present
+      const current = ops.findCanvas(base, state.canvasId)
+      if (!current) return
+      const present = ops.replaceCanvas(base, setNoteStyle(current, target, patch))
       setState({ ...state, history: { ...previewBase, present } })
     },
     switchCanvas(canvasId) {
@@ -463,6 +689,7 @@ export function createEditorStore(
       if (expanded === target) setState({ ...state, canvasId, selectedId: focusId, selectedRelationId: null, connecting: false, editingId: null, focusId })
       else {
         setState({
+          ...state,
           history: history.commit(state.history, ops.replaceCanvas(currentFile(state), expanded)),
           canvasId,
           selectedId: focusId,
@@ -488,6 +715,7 @@ export function createEditorStore(
       }
       previewBase = null
       setState({
+        ...state,
         history: history.commit(state.history, ops.replaceCanvas(currentFile(state), expanded)),
         canvasId: state.canvasId,
         selectedId,
@@ -513,6 +741,9 @@ export function createEditorStore(
         history: history.createHistory(next),
         canvasId: first.id,
         selectedId: first.rootId,
+        moving: false,
+        moveTargetId: null,
+        widthPicks: null,
         selectedRelationId: null,
         connecting: false,
         editingId: null,
@@ -524,6 +755,9 @@ export function createEditorStore(
       const selectedId = state.selectedId && target.nodes[state.selectedId] ? state.selectedId : target.rootId
       previewBase = null
       setState({
+        ...state,
+        moving: false,
+        moveTargetId: null,
         history: history.createHistory(next),
         canvasId: target.id,
         selectedId,

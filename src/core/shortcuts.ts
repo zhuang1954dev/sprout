@@ -1,5 +1,5 @@
-/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗 */
-export type ShortcutContext = 'node' | 'editing' | 'formula'
+/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、選擇目標（搬到…、統一寬度之後） */
+export type ShortcutContext = 'node' | 'editing' | 'formula' | 'target'
 
 export type ShortcutAction =
   | 'startEditing'
@@ -12,9 +12,17 @@ export type ShortcutAction =
   | 'selectDown'
   | 'selectLeft'
   | 'selectRight'
+  | 'moveTo'
+  | 'unifyWidth'
+  | 'resetWidth'
   | 'toggleCollapsed'
   | 'toggleAllCollapsed'
   | 'addRelation'
+  | 'toggleNoteShown'
+  | 'showSubtreeNotes'
+  | 'hideSubtreeNotes'
+  | 'showAllNotes'
+  | 'hideAllNotes'
   | 'undo'
   | 'redo'
   | 'search'
@@ -27,7 +35,9 @@ export type ShortcutAction =
   | 'editAddSibling'
   | 'editMoveUp'
   | 'editMoveDown'
+  | 'editDeleteNode'
   | 'addFormula'
+  | 'confirmTarget'
 
 export interface ShortcutDefinition {
   action: ShortcutAction
@@ -51,9 +61,17 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'selectDown', context: 'node', label: '選取下方節點', defaults: ['ArrowDown'] },
   { action: 'selectLeft', context: 'node', label: '選取左方節點', defaults: ['ArrowLeft'] },
   { action: 'selectRight', context: 'node', label: '選取右方節點', defaults: ['ArrowRight'] },
+  { action: 'moveTo', context: 'node', label: '搬到…', defaults: ['Alt+M'] },
+  { action: 'unifyWidth', context: 'node', label: '統一寬度', defaults: ['Alt+W'] },
+  { action: 'resetWidth', context: 'node', label: '恢復自動寬度', defaults: [] },
   { action: 'toggleCollapsed', context: 'node', label: '收合／展開', defaults: ['Mod+Slash'] },
   { action: 'toggleAllCollapsed', context: 'node', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
+  { action: 'toggleNoteShown', context: 'node', label: '顯示／隱藏備註', defaults: [] },
+  { action: 'showSubtreeNotes', context: 'node', label: '展開子節點備註', defaults: [] },
+  { action: 'hideSubtreeNotes', context: 'node', label: '收起子節點備註', defaults: [] },
+  { action: 'showAllNotes', context: 'node', label: '全部展開備註', defaults: [] },
+  { action: 'hideAllNotes', context: 'node', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', label: '復原', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', label: '重做', defaults: ['Mod+Shift+Z'] },
   { action: 'search', context: 'node', label: '搜尋', defaults: ['Mod+F'] },
@@ -66,13 +84,16 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editAddSibling', context: 'editing', label: '新增同層節點', defaults: [] },
   { action: 'editMoveUp', context: 'editing', label: '上移', defaults: [] },
   { action: 'editMoveDown', context: 'editing', label: '下移', defaults: [] },
+  { action: 'editDeleteNode', context: 'editing', label: '刪除節點', defaults: [] },
   { action: 'addFormula', context: 'formula', label: '加入公式', defaults: ['Mod+Enter'] },
+  { action: 'confirmTarget', context: 'target', label: '確認目標', defaults: ['Enter'] },
 ]
 
 export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
   formula: '公式小視窗',
+  target: '選擇目標（搬到…、統一寬度之後）',
 }
 
 /** 使用者的設定：只存改過的動作，其餘使用預設 */
@@ -173,7 +194,7 @@ export function checkBinding(settings: ShortcutSettings, action: ShortcutAction,
   const key = combo.split('+').pop()!
   if (RESERVED.has(combo) || key === 'Escape') return { ok: false, reason: 'reserved' }
   const hasModifier = combo.startsWith('Mod+') || combo.includes('Alt+')
-  if (context !== 'node' && !hasModifier && !NON_CHARACTER.test(key)) return { ok: false, reason: 'typing' }
+  if ((context === 'editing' || context === 'formula') && !hasModifier && !NON_CHARACTER.test(key)) return { ok: false, reason: 'typing' }
   const other = matchAction(settings, context, combo)
   if (other) return { ok: false, reason: 'conflict', action: other }
   return { ok: true }

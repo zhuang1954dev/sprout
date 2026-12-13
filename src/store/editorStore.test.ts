@@ -3,6 +3,7 @@ import { addChild, createFile, replaceCanvas } from '../core/operations'
 import type { ClipNode } from '../core/clipboardTree'
 import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 import { relationsOf } from '../core/relations'
+import { defaultTagTypeId, GENERAL_TAG_TYPE_ID, tagTypesOf } from '../core/tagTypes'
 
 function setup() {
   const base = createFile('主題')
@@ -82,6 +83,15 @@ describe('editorStore', () => {
     store.deleteSelected()
     expect(store.getState().selectedId).toBe(a)
     store.deleteSelected()
+    expect(store.getState().selectedId).toBe(root)
+  })
+
+  it('deleteSelected(true) 刪除後選取上一個，沒有就選父節點', () => {
+    const { store, root, a, b } = setup()
+    store.select(b)
+    store.deleteSelected(true)
+    expect(store.getState().selectedId).toBe(a)
+    store.deleteSelected(true)
     expect(store.getState().selectedId).toBe(root)
   })
 
@@ -450,6 +460,90 @@ describe('editorStore', () => {
     expect(store.getState().selectedId).toBe(b)
   })
 
+  describe('備註樣式', () => {
+    it('修改選取節點的備註樣式，算一步；預覽不新增紀錄，之後設定以預覽前為基準', () => {
+      const { store, a } = setup()
+      store.setNote({ kind: 'node', id: a }, [{ type: 'text', text: '甲' }])
+      store.select(a)
+      const before = store.getState().history
+      store.previewNoteStyle({ background: '#ffffff' })
+      expect(file(store).nodes[a].noteStyle).toEqual({ background: '#ffffff' })
+      store.setNoteStyle({ background: '#eeeeee' })
+      expect(file(store).nodes[a].noteStyle).toEqual({ background: '#eeeeee' })
+      store.undo()
+      expect(store.getState().history.present).toBe(before.present)
+      expect('noteStyle' in file(store).nodes[a]).toBe(false)
+    })
+
+    it('選取關聯線時修改線的備註樣式；沒有備註時不動', () => {
+      const { store, a, b } = setup()
+      store.select(a)
+      store.startConnecting()
+      store.connectTo(b)
+      const relationId = store.getState().selectedRelationId!
+      const before = store.getState().history
+      store.setNoteStyle({ fontSize: 16 })
+      expect(store.getState().history).toBe(before)
+      store.setNote({ kind: 'relation', id: relationId }, [{ type: 'text', text: '依據' }])
+      store.setNoteStyle({ fontSize: 16 })
+      expect(relationsOf(file(store))[relationId].noteStyle).toEqual({ fontSize: 16 })
+    })
+  })
+
+  describe('備註顯示', () => {
+    const settings = { untyped: { expanded: false, style: {} }, types: [], updatedAt: 1 }
+    function noted() {
+      const ctx = setup()
+      const store = createEditorStore(currentFile(ctx.store.getState()), { noteTypes: () => settings })
+      for (const id of [ctx.a, ctx.a1, ctx.b]) store.setNote({ kind: 'node', id }, [{ type: 'text', text: id }])
+      return { ...ctx, store }
+    }
+
+    it('切換選取節點的備註，算一步，選取不變；沒有備註時不動', () => {
+      const { store, a, root } = noted()
+      store.select(a)
+      store.toggleNoteShown()
+      expect(file(store).nodes[a].noteDisplay).toBe('shown')
+      expect(store.getState().selectedId).toBe(a)
+      store.toggleNoteShown()
+      expect('noteDisplay' in file(store).nodes[a]).toBe(false)
+      store.undo()
+      expect(file(store).nodes[a].noteDisplay).toBe('shown')
+      store.select(root)
+      const before = store.getState().history
+      store.toggleNoteShown()
+      expect(store.getState().history).toBe(before)
+    })
+
+    it('切換選取關聯線的備註，選取的線不變', () => {
+      const { store, a, b } = noted()
+      store.select(a)
+      store.startConnecting()
+      store.connectTo(b)
+      const relationId = store.getState().selectedRelationId!
+      store.setNote({ kind: 'relation', id: relationId }, [{ type: 'text', text: '線' }])
+      store.toggleNoteShown()
+      expect(relationsOf(file(store))[relationId].noteDisplay).toBe('shown')
+      expect(store.getState().selectedRelationId).toBe(relationId)
+    })
+
+    it('子節點與全部：一次算一步', () => {
+      const { store, a, a1, b } = noted()
+      store.select(a)
+      store.setSubtreeNoteShown(true)
+      expect(file(store).nodes[a].noteDisplay).toBe('shown')
+      expect(file(store).nodes[a1].noteDisplay).toBe('shown')
+      expect(file(store).nodes[b].noteDisplay).toBeUndefined()
+      store.setAllNoteShown(true)
+      expect(file(store).nodes[b].noteDisplay).toBe('shown')
+      store.undo()
+      expect(file(store).nodes[b].noteDisplay).toBeUndefined()
+      expect(file(store).nodes[a1].noteDisplay).toBe('shown')
+      store.setAllNoteShown(false)
+      expect([a, a1, b].map((id) => file(store).nodes[id].noteDisplay)).toEqual([undefined, undefined, undefined])
+    })
+  })
+
   describe('setNote', () => {
     it('保存備註算一步，保留選取與編輯狀態；復原後回到原狀', () => {
       const { store, a, b } = setup()
@@ -463,6 +557,22 @@ describe('editorStore', () => {
       expect(file(store).nodes[a].note).toBeUndefined()
       store.redo()
       expect(file(store).nodes[a].note).toEqual([{ type: 'text', text: '備註' }])
+    })
+
+    it('設定備註類型算一步，可以復原；沒有改變時不新增復原紀錄', () => {
+      const { store, a } = setup()
+      const target = { kind: 'node', id: a } as const
+      store.setNote(target, [{ type: 'text', text: '備註' }])
+      store.setNoteType(target, 't1')
+      expect(file(store).nodes[a].noteType).toBe('t1')
+      const before = store.getState().history
+      store.setNoteType(target, 't1')
+      expect(store.getState().history).toBe(before)
+      store.undo()
+      expect(file(store).nodes[a].noteType).toBeUndefined()
+      expect(file(store).nodes[a].note).toEqual([{ type: 'text', text: '備註' }])
+      store.redo()
+      expect(file(store).nodes[a].noteType).toBe('t1')
     })
 
     it('內容沒有改變時不新增復原紀錄', () => {
@@ -582,6 +692,46 @@ describe('editorStore', () => {
       const { store, a } = setup()
       store.addTag(a, '待 辦', '#e53e3e')
       expect(store.getState().history.past).toHaveLength(0)
+    })
+  })
+
+  describe('標籤類型', () => {
+    const file = (store: ReturnType<typeof setup>['store']) => currentFile(store.getState())
+    const tagsOfNode = (store: ReturnType<typeof setup>['store'], id: string) => currentCanvas(store.getState()).nodes[id].tags ?? []
+    const typeIdNamed = (store: ReturnType<typeof setup>['store'], name: string) => Object.values(tagTypesOf(file(store))).find((t) => t.name === name)!.id
+
+    it('新增、改名、改樣式、指定預設、改變標籤的類型、刪除各算一步，可以復原', () => {
+      const { store, a } = setup()
+      store.addTag(a, '待辦', '#e53e3e')
+      const tagId = tagsOfNode(store, a)[0]
+      const steps = store.getState().history.past.length
+      expect(store.addTagType('狀態')).toBe(true)
+      const id = typeIdNamed(store, '狀態')
+      expect(store.renameTagType(id, '進度')).toBe(true)
+      store.setTagTypeStyle(id, { placement: 'outside-right' })
+      store.setDefaultTagType(id)
+      store.setTagType(tagId, GENERAL_TAG_TYPE_ID)
+      store.setDefaultTagType(GENERAL_TAG_TYPE_ID)
+      store.deleteTagType(id)
+      expect(store.getState().history.past.length - steps).toBe(7)
+      expect(tagTypesOf(file(store))[id]).toBeUndefined()
+      store.undo()
+      expect(tagTypesOf(file(store))[id]).toMatchObject({ name: '進度', style: { placement: 'outside-right' } })
+      store.undo()
+      expect(defaultTagTypeId(file(store))).toBe(id)
+      store.undo()
+      expect(file(store).tags![tagId].typeId).toBeUndefined()
+    })
+
+    it('名稱空白或重複時不新增、不改名，也不新增紀錄；預設類型不能刪除', () => {
+      const { store } = setup()
+      expect(store.addTagType(' ')).toBe(false)
+      expect(store.addTagType('一般')).toBe(false)
+      store.addTagType('狀態')
+      const steps = store.getState().history.past.length
+      expect(store.renameTagType(typeIdNamed(store, '狀態'), '一般')).toBe(false)
+      store.deleteTagType(GENERAL_TAG_TYPE_ID)
+      expect(store.getState().history.past.length).toBe(steps)
     })
   })
 
@@ -800,5 +950,112 @@ describe('節點上限（#150）', () => {
     expect(onNodeLimit).toHaveBeenCalledTimes(1)
     expect(store.replaceTree(tree(Array.from({ length: 1499 }, () => tree())))).toBe(true)
     expect(size()).toBe(1500)
+  })
+})
+
+describe('搬到…', () => {
+  it('選擇目標後成為目標的最後一個子節點，一步復原', () => {
+    const { store, root, a, b, a1 } = setup()
+    store.select(b)
+    store.startMoving()
+    expect(store.getState().moving).toBe(true)
+    expect(store.moveTo(a)).toBe(true)
+    expect(file(store).nodes[a].children).toEqual([a1, b])
+    expect(store.getState().moving).toBe(false)
+    expect(store.getState().selectedId).toBe(b)
+    store.undo()
+    expect(file(store).nodes[root].children).toEqual([a, b])
+  })
+
+  it('目標是自己或自己的分支時不移動，仍在選擇目標', () => {
+    const { store, a, a1 } = setup()
+    store.select(a)
+    store.startMoving()
+    const before = file(store)
+    expect(store.moveTo(a1)).toBe(false)
+    expect(store.moveTo(a)).toBe(false)
+    expect(file(store)).toBe(before)
+    expect(store.getState().moving).toBe(true)
+  })
+
+  it('根節點不能進入；取消後離開', () => {
+    const { store, root, a, b } = setup()
+    store.select(root)
+    store.startMoving()
+    expect(store.getState().moving).toBe(false)
+    store.select(a)
+    store.startMoving()
+    store.setMoveTarget(b)
+    expect(store.getState().moveTargetId).toBe(b)
+    store.cancelMoving()
+    expect(store.getState()).toMatchObject({ moving: false, moveTargetId: null })
+  })
+
+  it('目標收合時展開', () => {
+    const { store, a, b, a1 } = setup()
+    store.setCollapsed(a, true)
+    store.select(b)
+    store.startMoving()
+    store.moveTo(a)
+    expect(file(store).nodes[a].collapsed).toBeFalsy()
+    expect(file(store).nodes[a].children).toEqual([a1, b])
+  })
+})
+
+describe('統一寬度', () => {
+  it('點選其他節點後完成：全部設定寬度，一步復原', () => {
+    const { store, a, b, a1 } = setup()
+    store.select(a)
+    store.startUnifyWidth()
+    expect(store.getState().widthPicks).toEqual([])
+    store.toggleWidthPick(a)
+    store.toggleWidthPick(b)
+    store.toggleWidthPick(a1)
+    store.toggleWidthPick(a1)
+    expect(store.getState().widthPicks).toEqual([b])
+    store.finishUnifyWidth(200)
+    expect([file(store).nodes[a].width, file(store).nodes[b].width, file(store).nodes[a1].width]).toEqual([200, 200, undefined])
+    expect(store.getState().widthPicks).toBeNull()
+    store.undo()
+    expect(file(store).nodes[a].width).toBeUndefined()
+  })
+
+  it('沒有點選其他節點時完成沒有作用；取消離開且寬度不變', () => {
+    const { store, a } = setup()
+    store.select(a)
+    store.startUnifyWidth()
+    const before = file(store)
+    store.finishUnifyWidth(200)
+    expect(file(store)).toBe(before)
+    expect(store.getState().widthPicks).toEqual([])
+    store.cancelUnifyWidth()
+    expect(store.getState().widthPicks).toBeNull()
+  })
+
+  it('沒有選取時不能進入；改選其他節點或進入編輯時離開', () => {
+    const { store, a, b } = setup()
+    store.select(null)
+    store.startUnifyWidth()
+    expect(store.getState().widthPicks).toBeNull()
+    store.select(a)
+    store.startUnifyWidth()
+    store.select(b)
+    expect(store.getState().widthPicks).toBeNull()
+    store.startUnifyWidth()
+    store.startEditing(b)
+    expect(store.getState().widthPicks).toBeNull()
+  })
+
+  it('恢復自動寬度清除選取節點的寬度，算一步', () => {
+    const { store, a, b } = setup()
+    store.select(a)
+    store.startUnifyWidth()
+    store.toggleWidthPick(b)
+    store.finishUnifyWidth(150)
+    store.resetWidth()
+    expect(file(store).nodes[a].width).toBeUndefined()
+    expect(file(store).nodes[b].width).toBe(150)
+    store.undo()
+    expect(file(store).nodes[a].width).toBe(150)
   })
 })

@@ -28,11 +28,14 @@ const PATHS = {
   paste: 'M9 4h6v3H9z M7 5H5v16h14V5h-2',
   moveUp: 'M12 19V5 M6 11l6-6 6 6',
   moveDown: 'M12 5v14 M6 13l6 6 6-6',
+  moveTo: 'M5 4v7a4 4 0 0 0 4 4h11 M16 11l4 4-4 4',
   zoomOut: 'M5 12h14',
   close: 'M6 6l12 12 M18 6L6 18',
   center: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
   relation: 'M5 19C5 11 10 6 19 6 M15 3l4 3-4 3 M3 19h4',
   note: 'M6 3h9l4 4v14H6z M9 10h7 M9 14h7 M9 18h4',
+  noteShow: 'M6 3h9l4 4v14H6z M9 11l3.5 3.5L16 11',
+  noteHide: 'M6 3h9l4 4v14H6z M9 14.5l3.5-3.5 3.5 3.5',
   tag: 'M3 12V3h9l9 9-9 9z M7.5 7.5h.01',
   layout: 'M4 12h5 M9 12C12 12 12 6 15 6h5 M9 12C12 12 12 18 15 18h5',
   source: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16',
@@ -46,6 +49,9 @@ const PATHS = {
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  filter: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
+  folderScope: 'M3 6h6l2 2h10v11H3z M13 13.5a1 1 0 1 1-2 0a1 1 0 1 1 2 0',
+  select: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M8 12.5l3 3 5-6',
 } as const
 
 export type IconName = keyof typeof PATHS

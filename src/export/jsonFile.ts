@@ -1,9 +1,12 @@
 import { isNoteField, isSegment } from '../core/content'
 import { remapCanvasLinks } from '../core/linkSyntax'
-import type { Canvas, MindFile, MindNode, Relation, Segment } from '../core/model'
-import { sanitizeStyle } from '../core/nodeStyle'
+import type { Canvas, MindFile, MindNode, NodeStyle, Relation, Segment } from '../core/model'
+import { parseNodeWidth, parseNoteStyle, sanitizeStyle } from '../core/nodeStyle'
+import type { NoteDisplay } from '../core/noteDisplay'
+import { parseNoteDisplay } from '../core/noteDisplay'
 import { isRelation, relationsOf, sanitizeRelation } from '../core/relations'
 import { normalizeTagName, sanitizeTags } from '../core/tags'
+import { normalizeTagTypeName, sanitizeTagTypes } from '../core/tagTypes'
 
 export const EXPORT_FORMAT = 'sprout'
 export const EXPORT_VERSION = 2
@@ -94,10 +97,32 @@ function isTagList(value: unknown): boolean {
           typeof tag.name === 'string' &&
           normalizeTagName(tag.name) === tag.name &&
           typeof tag.color === 'string' &&
+          (tag.typeId === undefined || (typeof tag.typeId === 'string' && isSafeId(tag.typeId))) &&
           typeof tag.updatedAt === 'number',
       ))
   )
 }
+
+/** 類型清單：ID 不是程式保留名稱、與鍵相同，名稱合法；樣式只檢查是物件（不合法的欄位由 sanitizeTagTypes 改回「一般」） */
+function isTagTypeList(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (isObject(value) &&
+      Object.entries(value).every(
+        ([id, type]) =>
+          isSafeId(id) &&
+          isObject(type) &&
+          type.id === id &&
+          typeof type.name === 'string' &&
+          normalizeTagTypeName(type.name) === type.name &&
+          isObject(type.style) &&
+          typeof type.updatedAt === 'number',
+      ))
+  )
+}
+
+const isDefaultTagType = (value: unknown) =>
+  value === undefined || (isObject(value) && typeof value.id === 'string' && typeof value.updatedAt === 'number')
 
 /** 每個節點都從根節點走得到、只出現一次，且父子關係一致 */
 function isTree(nodes: Record<string, MindNode>, rootId: string): boolean {
@@ -143,6 +168,8 @@ export function isMindFile(value: unknown): value is MindFile {
     typeof value.updatedAt === 'number' &&
     value.canvases.every(isCanvas) &&
     isTagList(value.tags) &&
+    isTagTypeList(value.tagTypes) &&
+    isDefaultTagType(value.defaultTagType) &&
     new Set(ids).size === ids.length
   )
 }
@@ -179,8 +206,22 @@ function renewSegment(segment: Segment, ids: IdMaps): Segment {
   return segment
 }
 
+/** 備註類型不在帳號的類型清單中（或沒有備註）時改為無類型；展開狀態與樣式只保留合法值 */
+function keepNoteType(
+  item: { note?: Segment[]; noteType?: string; noteDisplay?: NoteDisplay; noteStyle?: NodeStyle },
+  noteTypeIds: ReadonlySet<string>,
+) {
+  if (!item.note || typeof item.noteType !== 'string' || !noteTypeIds.has(item.noteType)) delete item.noteType
+  const noteDisplay = item.note ? parseNoteDisplay(item.noteDisplay) : undefined
+  if (noteDisplay) item.noteDisplay = noteDisplay
+  else delete item.noteDisplay
+  const noteStyle = item.note ? parseNoteStyle(item.noteStyle) : undefined
+  if (noteStyle) item.noteStyle = noteStyle
+  else delete item.noteStyle
+}
+
 /** 畫布、節點與關聯線換新 ID，父子關係、關聯線兩端、圖片 ID 與畫布連結一併換掉 */
-function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string): Canvas {
+function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string, noteTypeIds: ReadonlySet<string>): Canvas {
   const nodes: Record<string, MindNode> = {}
   for (const node of Object.values(canvas.nodes)) {
     const id = ids.nodes.get(node.id)!
@@ -193,6 +234,10 @@ function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string): Canva
       style: sanitizeStyle(node.style),
     }
     if (node.note) nodes[id].note = node.note.map((segment) => renewSegment(segment, ids))
+    const width = parseNodeWidth(node.width)
+    if (width === undefined) delete nodes[id].width
+    else nodes[id].width = width
+    keepNoteType(nodes[id], noteTypeIds)
   }
   const renewed: Canvas = { ...canvas, id: ids.canvases.get(canvas.id)!, rootId: ids.nodes.get(canvas.rootId)!, nodes }
   delete renewed.relations
@@ -204,14 +249,23 @@ function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string): Canva
       targetId: ids.nodes.get(relation.targetId)!,
     }
     if (relation.note) renewedRelation.note = relation.note.map((segment) => renewSegment(segment, ids))
+    keepNoteType(renewedRelation, noteTypeIds)
     return renewedRelation
   })
   if (relations.length > 0) renewed.relations = Object.fromEntries(relations.map((relation) => [relation.id, relation]))
   return renewed
 }
 
-/** 匯入為新檔案：檔案、畫布、節點與圖片換新 ID，內容不變；不帶入所屬資料夾與釘選 */
-export function prepareImport(data: ExportedFile, createId: () => string, now: number = Date.now()): ImportedFile {
+/**
+ * 匯入為新檔案：檔案、畫布、節點與圖片換新 ID，內容不變；不帶入所屬資料夾與釘選；
+ * 備註類型不在 noteTypeIds（帳號的類型清單）中時改為無類型
+ */
+export function prepareImport(
+  data: ExportedFile,
+  createId: () => string,
+  now: number = Date.now(),
+  noteTypeIds: ReadonlySet<string> = new Set(),
+): ImportedFile {
   const assetIds = new Map<string, string>()
   const assets: ImportedFile['assets'] = []
   for (const [oldId, dataUrl] of Object.entries(data.assets)) {
@@ -224,8 +278,8 @@ export function prepareImport(data: ExportedFile, createId: () => string, now: n
     nodes: new Map(data.file.canvases.flatMap((canvas) => Object.keys(canvas.nodes).map((id) => [id, createId()]))),
     assets: assetIds,
   }
-  const canvases = data.file.canvases.map((canvas) => renewCanvas(canvas, ids, createId))
-  const file = sanitizeTags({ ...data.file, id: createId(), canvases, updatedAt: now })
+  const canvases = data.file.canvases.map((canvas) => renewCanvas(canvas, ids, createId, noteTypeIds))
+  const file = sanitizeTagTypes(sanitizeTags({ ...data.file, id: createId(), canvases, updatedAt: now }))
   // 匯入的檔案不放資料夾、不釘選（資料夾 zip 匯入時另外設定）
   delete file.folderId
   delete file.pinned

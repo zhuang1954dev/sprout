@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeStyle } from './nodeStyle'
+import { mergeStyle, parseNodeWidth, parseNoteStyle, sanitizeStyle } from './nodeStyle'
 
 describe('sanitizeStyle', () => {
   it('保留合法欄位', () => {
     const style = { background: '#FED7D7', color: '#1a202c', fontSize: 20, shape: 'ellipse' }
     expect(sanitizeStyle(style)).toEqual(style)
+  })
+
+  it('對齊只接受靠左、置中、靠右', () => {
+    expect(sanitizeStyle({ align: 'right' })).toEqual({ align: 'right' })
+    expect(sanitizeStyle({ align: 'justify' })).toEqual({})
   })
 
   it('捨棄含 CSS url() 或非 #rrggbb 的顏色', () => {
@@ -49,5 +54,33 @@ describe('sanitizeStyle', () => {
     expect(sanitizeStyle(border)).toEqual(border)
     expect(sanitizeStyle({ borderColor: 'abc', borderWidth: 4, borderStyle: 'double' })).toEqual({})
     expect(sanitizeStyle({ borderWidth: '2' })).toEqual({})
+  })
+})
+
+describe('mergeStyle', () => {
+  it('合併修改，undefined 的項目移除；沒有變化時回傳原物件', () => {
+    const style = { background: '#fff', fontSize: 14 }
+    expect(mergeStyle(style, { fontSize: undefined, color: '#000' })).toEqual({ background: '#fff', color: '#000' })
+    expect(mergeStyle(style, { fontSize: 14 })).toBe(style)
+    expect(mergeStyle(style, { shape: undefined })).toBe(style)
+  })
+})
+
+describe('parseNoteStyle', () => {
+  it('只保留合法欄位，沒有欄位時為 undefined', () => {
+    expect(parseNoteStyle({ background: '#ffffff', fontSize: 13 })).toEqual({ background: '#ffffff' })
+    expect(parseNoteStyle({ fontSize: 13 })).toBeUndefined()
+    expect(parseNoteStyle('x')).toBeUndefined()
+  })
+})
+
+describe('parseNodeWidth', () => {
+  it('1～4000 的數字取整數，其他為 undefined', () => {
+    expect(parseNodeWidth(120.4)).toBe(120)
+    expect(parseNodeWidth(4000)).toBe(4000)
+    expect(parseNodeWidth(0)).toBeUndefined()
+    expect(parseNodeWidth(4001)).toBeUndefined()
+    expect(parseNodeWidth('120')).toBeUndefined()
+    expect(parseNodeWidth(Number.POSITIVE_INFINITY)).toBeUndefined()
   })
 })

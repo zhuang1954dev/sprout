@@ -2,7 +2,8 @@ import { isColor } from './color'
 import { isNoteField } from './content'
 import { createId } from './id'
 import type { ArrowDirection, BorderStyle, Canvas, Point, Relation, RelationStyle } from './model'
-import { BORDER_STYLES } from './nodeStyle'
+import { parseNoteDisplay } from './noteDisplay'
+import { BORDER_STYLES, parseNoteStyle } from './nodeStyle'
 
 const EMPTY: Record<string, Relation> = {}
 
@@ -126,5 +127,10 @@ export function sanitizeRelation(relation: Relation): Relation {
   const { id, sourceId, targetId, updatedAt } = relation
   const result: Relation = { id, sourceId, targetId, updatedAt, ...parseRelationBody(relation)! }
   if (relation.note) result.note = relation.note
+  if (typeof relation.noteType === 'string') result.noteType = relation.noteType
+  const noteDisplay = parseNoteDisplay(relation.noteDisplay)
+  if (noteDisplay) result.noteDisplay = noteDisplay
+  const noteStyle = parseNoteStyle(relation.noteStyle)
+  if (noteStyle) result.noteStyle = noteStyle
   return result
 }

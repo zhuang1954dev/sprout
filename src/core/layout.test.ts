@@ -140,3 +140,24 @@ describe('循環資料（#140）', () => {
     expect(Object.keys(computeLayout(cyclic(), () => ({ width: 100, height: 20 })))).toHaveLength(3)
   })
 })
+
+describe('節點外的標籤', () => {
+  const MARGIN = { top: 10, right: 30, bottom: 6, left: 0 }
+  const withMargin = (marked: Set<string>): Measure => (node) =>
+    marked.has(node.id) ? { width: W, height: H, margin: MARGIN } : { width: W, height: H }
+
+  it('外距算進版面：子節點往外推，同層節點不重疊', () => {
+    const base = createCanvas('畫布 1', '主題', 0)
+    const r = withChildren({ ...base, layout: 'logic' }, base.rootId, 2)
+    let canvas = r.file
+    const [a, b] = r.ids
+    const c = addChild(canvas, a, 0)
+    canvas = c.canvas
+    const boxes = computeLayout(canvas, withMargin(new Set([a])), opts)
+    const root = boxes[canvas.rootId]
+    expect(boxes[a].x).toBe(root.x + W + opts.hGap + MARGIN.left)
+    expect(boxes[c.nodeId!].x).toBe(boxes[a].x + W + MARGIN.right + opts.hGap)
+    expect(boxes[b].y).toBeGreaterThanOrEqual(boxes[a].y + H + MARGIN.bottom + opts.vGap)
+    expect(boxes[a].width).toBe(W)
+  })
+})

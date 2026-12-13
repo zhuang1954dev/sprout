@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Viewport } from './viewport'
-import { MAX_SCALE, MIN_SCALE, centerAt, centerOn, easeViewport, ensureVisible, pinch, viewCenter, viewportAt, zoomAt } from './viewport'
+import { MAX_SCALE, MIN_SCALE, centerAt, centerOn, easeViewport, ensureVisible, focusViewport, pinch, viewCenter, viewportAt, zoomAt } from './viewport'
 
 const toScreen = (v: Viewport, world: Point): Point => ({
   x: v.x + world.x * v.scale,
@@ -181,5 +181,49 @@ describe('easeViewport', () => {
 
   it('先快後慢：進度一半時已超過一半距離', () => {
     expect(easeViewport(from, to, 0.5).x).toBeGreaterThan(50)
+  })
+})
+
+describe('focusViewport', () => {
+  const size = { width: 400, height: 300 }
+  const margin = 20
+  const v: Viewport = { x: 200, y: 150, scale: 1 }
+  const inside = { x: 50, y: 20, width: 100, height: 20 }
+  const outside = { x: 0, y: 200, width: 100, height: 20 }
+
+  it('center：節點中心落在畫面中央', () => {
+    const next = focusViewport(v, inside, size, { move: 'center', margin })
+    expect(toScreen(next, { x: 100, y: 30 })).toEqual({ x: 200, y: 150 })
+  })
+
+  it('visible：完全在畫面內時不動', () => {
+    expect(focusViewport(v, inside, size, { move: 'visible', margin })).toBe(v)
+  })
+
+  it('visible：超出畫面時只移到剛好看得到，不置中', () => {
+    expect(focusViewport(v, outside, size, { move: 'visible', margin })).toEqual({ x: 200, y: 60, scale: 1 })
+  })
+
+  it('none：超出畫面也不平移', () => {
+    expect(focusViewport(v, outside, size, { move: 'none', margin })).toBe(v)
+  })
+
+  it('指定縮放：節點中心在畫面上的位置不變', () => {
+    const next = focusViewport(v, inside, size, { move: 'none', margin, scale: 2 })
+    expect(next.scale).toBe(2)
+    expect(toScreen(next, { x: 100, y: 30 })).toEqual(toScreen(v, { x: 100, y: 30 }))
+  })
+
+  it('指定縮放後再依 move 移動', () => {
+    const centered = focusViewport(v, outside, size, { move: 'center', margin, scale: 0.5 })
+    expect(centered.scale).toBe(0.5)
+    expect(toScreen(centered, { x: 50, y: 210 })).toEqual({ x: 200, y: 150 })
+    const shown = focusViewport(v, outside, size, { move: 'visible', margin, scale: 2 })
+    const bottom = toScreen(shown, { x: 0, y: 220 }).y
+    expect(bottom).toBeLessThanOrEqual(size.height - margin)
+  })
+
+  it('縮放比例限制在範圍內', () => {
+    expect(focusViewport(v, inside, size, { move: 'none', margin, scale: 10 }).scale).toBe(MAX_SCALE)
   })
 })

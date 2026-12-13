@@ -1,6 +1,7 @@
 import { removeDanglingRelations } from './relations'
 import { contentEquals, normalizeContent, textContent } from './content'
 import { createId } from './id'
+import { mergeStyle, parseNodeWidth } from './nodeStyle'
 import type { Canvas, Layout, MindFile, MindNode, NodeStyle, Segment } from './model'
 
 export interface AddResult {
@@ -28,7 +29,8 @@ function withNodes(
   return { ...canvas, nodes, updatedAt: now }
 }
 
-function isDescendantOrSelf(canvas: Canvas, nodeId: string, ancestorId: string): boolean {
+/** nodeId 是 ancestorId 本身或它的子孫 */
+export function isDescendantOrSelf(canvas: Canvas, nodeId: string, ancestorId: string): boolean {
   let current: string | null = nodeId
   while (current !== null) {
     if (current === ancestorId) return true
@@ -261,6 +263,22 @@ export function setLayout(canvas: Canvas, layout: Layout, now: number = Date.now
 }
 
 /** 套用樣式；值為 undefined 的欄位還原為預設 */
+/** 設定多個節點的固定寬度（width 為 undefined 時恢復自動寬度）；不存在或沒有變化的節點略過，都沒變時回傳原畫布 */
+export function setNodeWidth(canvas: Canvas, nodeIds: readonly string[], width: number | undefined, now: number = Date.now()): Canvas {
+  const value = parseNodeWidth(width)
+  let nodes: Record<string, MindNode> | null = null
+  for (const id of nodeIds) {
+    const node = canvas.nodes[id]
+    if (!node || node.width === value) continue
+    const next = { ...node, updatedAt: now }
+    if (value === undefined) delete next.width
+    else next.width = value
+    nodes ??= { ...canvas.nodes }
+    nodes[id] = next
+  }
+  return nodes ? withNodes(canvas, nodes, now) : canvas
+}
+
 export function setStyle(
   canvas: Canvas,
   nodeId: string,
@@ -269,18 +287,11 @@ export function setStyle(
 ): Canvas {
   const node = canvas.nodes[nodeId]
   if (!node) return canvas
-  const style: Record<string, unknown> = { ...node.style }
-  let changed = false
-  for (const [key, value] of Object.entries(patch)) {
-    if (style[key] === value) continue
-    changed = true
-    if (value === undefined) delete style[key]
-    else style[key] = value
-  }
-  if (!changed) return canvas
+  const style = mergeStyle(node.style, patch)
+  if (style === node.style) return canvas
   return withNodes(
     canvas,
-    { ...canvas.nodes, [nodeId]: { ...node, style: style as NodeStyle, updatedAt: now } },
+    { ...canvas.nodes, [nodeId]: { ...node, style, updatedAt: now } },
     now,
   )
 }

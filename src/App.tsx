@@ -8,9 +8,10 @@ import { SignInScreen } from './components/SignInScreen'
 import { FilePicker } from './components/FilePicker'
 import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
-import { ShortcutSettingsDialog } from './components/ShortcutSettingsDialog'
-import { PaletteSettingsDialog } from './components/PaletteSettingsDialog'
+import { SettingsDialog } from './components/SettingsDialog'
+import { AnimationStoreContext } from './components/animationContext'
 import { PaletteStoreContext } from './components/paletteContext'
+import { NoteTypeStoreContext } from './components/noteTypeContext'
 import { Sidebar } from './components/Sidebar'
 import { EditPanel } from './components/EditPanel'
 import { commitEditing, focusNodeEditor } from './components/editorBridge'
@@ -40,6 +41,8 @@ import { createGuestModeStorage } from './storage/guestMode'
 import { firestore, signIn, signOutUser, watchUser } from './sync/firebase'
 import {
   createFirestoreFolderRemote,
+  createFirestoreNoteTypesRemote,
+  createFirestoreAnimationRemote,
   createFirestorePaletteRemote,
   createFirestoreRemote,
   createFirestoreShortcutRemote,
@@ -47,7 +50,11 @@ import {
 import { createFolderSync } from './sync/folderSync'
 import { createFolderSession } from './store/folderSession'
 import { connectSettingsSync } from './sync/settingsSync'
+import { parseAnimation } from './core/animation'
 import { parsePalette } from './core/palette'
+import { parseNoteTypeSettings } from './core/noteTypes'
+import { createNoteTypeStore } from './store/noteTypeStore'
+import { createAnimationStore } from './store/animationStore'
 import { createPaletteStore } from './store/paletteStore'
 import { newTagColors } from './core/tags'
 import { connectShortcutSync } from './sync/shortcutSync'
@@ -66,10 +73,13 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const dbName = `sprout-${uid ?? 'guest'}`
   const [local] = useState(() => createIndexedDbStorage(indexedDB, dbName))
   const [palette] = useState(() => createPaletteStore(local))
+  const [noteTypes] = useState(() => createNoteTypeStore(local))
+  const [animation] = useState(() => createAnimationStore(local))
   const [store] = useState(() =>
     createEditorStore(newFile(), {
       onNodeLimit: () => showToast(NODE_LIMIT_TEXT),
       tagColors: () => newTagColors(palette.getState()),
+      noteTypes: () => noteTypes.getState(),
     }),
   )
   const [engine] = useState(() =>
@@ -92,8 +102,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [markdownOpen, setMarkdownOpen] = useState(false)
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [panel, setPanelState] = useState<Panel | null>(null)
   const [noteOpen, setNoteOpenState] = useState(false)
   /** 手機一次只顯示一個面板：開啟備註時關閉其他面板，反之亦然 */
@@ -110,8 +119,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const openNote = useCallback(() => setNoteOpen(true), [setNoteOpen])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
   const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
-  const closeShortcuts = useCallback(() => setShortcutsOpen(false), [])
-  const closePalette = useCallback(() => setPaletteOpen(false), [])
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const editorState = useEditorState(store)
   const fileId = currentFile(editorState).id
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
@@ -195,6 +203,29 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [palette, uid])
 
   useEffect(() => {
+    const apply = () => {
+      const { enabled, delayMs, durationMs } = animation.getState()
+      const root = document.documentElement.style
+      root.setProperty('--motion-duration', enabled ? `${durationMs}ms` : '0ms')
+      root.setProperty('--motion-delay', enabled ? `${delayMs}ms` : '0ms')
+    }
+    apply()
+    return animation.subscribe(apply)
+  }, [animation])
+
+  useEffect(() => {
+    void animation.load().catch(() => undefined)
+    if (!uid) return
+    return connectSettingsSync(animation, createFirestoreAnimationRemote(firestore, uid), parseAnimation)
+  }, [animation, uid])
+
+  useEffect(() => {
+    void noteTypes.load().catch(() => undefined)
+    if (!uid) return
+    return connectSettingsSync(noteTypes, createFirestoreNoteTypesRemote(firestore, uid), parseNoteTypeSettings)
+  }, [noteTypes, uid])
+
+  useEffect(() => {
     const notice = noticeRef.current
     if (status !== 'ready' || !notice) return
     noticeRef.current = null
@@ -246,7 +277,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
 
   return status === 'ready' ? (
     <ShortcutStoreContext value={shortcuts}>
+      <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
+      <NoteTypeStoreContext value={noteTypes}>
         <Sidebar
           store={store}
           session={session}
@@ -257,8 +290,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
           onOpenMarkdown={() => setMarkdownOpen(true)}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
           accountAction={accountAction}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
@@ -325,14 +357,15 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           </header>
         </div>
         {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
-        {shortcutsOpen && <ShortcutSettingsDialog onClose={closeShortcuts} />}
-        {paletteOpen && <PaletteSettingsDialog onClose={closePalette} />}
+        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      </NoteTypeStoreContext>
       </PaletteStoreContext>
+      </AnimationStoreContext>
     </ShortcutStoreContext>
   ) : status === 'picking' ? (
     <>
       <ToastHost />
-      <FilePicker session={session} onOpened={() => setStatus('ready')} />
+      <FilePicker session={session} folders={folders} onOpened={() => setStatus('ready')} />
     </>
   ) : (
     <p className="m-auto p-4 text-center text-muted">

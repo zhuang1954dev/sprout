@@ -14,6 +14,8 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import type { Folder, MindFile } from '../core/model'
+import type { NoteTypeSettings } from '../core/noteTypes'
+import type { AnimationSettings } from '../core/animation'
 import type { Palette } from '../core/palette'
 import type { ShortcutSettings } from '../core/shortcuts'
 import type { FolderChange, FolderRemote, RemoteChange, RemoteStore, SettingsRemote, ShortcutRemote } from './remote'
@@ -130,4 +132,14 @@ export function createFirestoreShortcutRemote(db: Firestore, uid: string): Short
 /** 色票放在 users/{uid}/settings/palette */
 export function createFirestorePaletteRemote(db: Firestore, uid: string): SettingsRemote<Palette> {
   return createFirestoreSettingsRemote<Palette>(db, uid, 'palette')
+}
+
+/** 備註類型設定放在 users/{uid}/settings/noteTypes */
+export function createFirestoreNoteTypesRemote(db: Firestore, uid: string): SettingsRemote<NoteTypeSettings> {
+  return createFirestoreSettingsRemote<NoteTypeSettings>(db, uid, 'noteTypes')
+}
+
+/** 動畫設定放在 users/{uid}/settings/animation */
+export function createFirestoreAnimationRemote(db: Firestore, uid: string): SettingsRemote<AnimationSettings> {
+  return createFirestoreSettingsRemote<AnimationSettings>(db, uid, 'animation')
 }

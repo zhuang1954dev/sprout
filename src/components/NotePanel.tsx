@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { plainText, removeSegment, resizeImage } from '../core/content'
 import type { Segment } from '../core/model'
-import { noteOf } from '../core/note'
+import { noteOf, noteTypeIdOf } from '../core/note'
+import { noteTypeOf } from '../core/noteTypes'
 import { relationsOf } from '../core/relations'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
@@ -18,6 +19,7 @@ import { clickedImage } from './clickedImage'
 import { NodeContent } from './NodeContent'
 import { ModeSwitch } from './ModeSwitch'
 import { NoteEditor } from './NoteEditor'
+import { useNoteTypes } from './noteTypeContext'
 import { noteTargetOf } from './panelContent'
 import { SidePanel } from './SidePanel'
 import { usePanelMode } from './usePanelMode'
@@ -42,6 +44,9 @@ export function NotePanel({ store, session, onClose, closable = true, tabs }: Pr
   const canvas = currentCanvas(state)
   const target = noteTargetOf(state)
   const note = (target && noteOf(canvas, target)) ?? EMPTY
+  const noteTypes = useNoteTypes()
+  /** 類型已被刪除時顯示為無類型 */
+  const typeId = target ? noteTypeOf(noteTypes, noteTypeIdOf(canvas, target))?.id : undefined
   const canvasId = canvas.id
   const kind = target?.kind
   const id = target?.id
@@ -78,7 +83,24 @@ export function NotePanel({ store, session, onClose, closable = true, tabs }: Pr
         <p className="m-0 px-4 py-3 text-12 text-subtle">請先選取節點或關聯線</p>
       ) : (
         <div className="flex h-full flex-col">
-          <p className="m-0 flex-none truncate px-4 pt-2 text-12 text-subtle">{subject}</p>
+          <div className="flex flex-none items-center gap-2 px-4 pt-2">
+            <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">{subject}</p>
+            <select
+              aria-label="備註類型"
+              className="max-w-[50%] flex-none cursor-pointer rounded-sm border border-line bg-white px-1.5 py-0.5 font-family-inherit text-12 text-ink outline-none focus:border-accent mobile:min-h-8 mobile:text-14"
+              value={typeId ?? ''}
+              onChange={(e) => {
+                if (kind && id) store.setNoteType({ kind, id }, e.target.value || undefined, canvasId)
+              }}
+            >
+              <option value="">無類型</option>
+              {noteTypes.types.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="min-h-0 flex-1">
             <NoteBody
               key={`${canvasId}:${target.kind}:${target.id}`}

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { setNote } from '../core/note'
-import { addCanvas, addChild, createFile, replaceCanvas, updateContent } from '../core/operations'
+import { setNote, setNoteType } from '../core/note'
+import { addCanvas, addChild, createFile, replaceCanvas, setNodeWidth, updateContent } from '../core/operations'
 import { addRelation, relationsOf, updateRelation } from '../core/relations'
+import type { MindFile } from '../core/model'
 import { DEFAULT_TAG_COLOR } from '../core/tags'
+import { GENERAL_TAG_STYLE, GENERAL_TAG_TYPE } from '../core/tagTypes'
 import { exportFileName } from './fileName'
 import { blobToDataUrl, buildExport, dataUrlToBlob, imageAssetIds, parseExport, prepareImport } from './jsonFile'
 
@@ -266,6 +268,73 @@ describe('JSON 備註', () => {
   })
 })
 
+describe('JSON 備註類型', () => {
+  it('匯出包含備註類型；匯入時不在類型清單中的類型改為無類型', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    let canvas = setNoteType(setNote(first, { kind: 'node', id: first.rootId }, [{ type: 'text', text: '根' }], 100), { kind: 'node', id: first.rootId }, 'known', 100)
+    canvas = setNoteType(setNote(canvas, { kind: 'node', id: child }, [{ type: 'text', text: '子' }], 100), { kind: 'node', id: child }, 'gone', 100)
+    const added = addRelation(canvas, canvas.rootId, child, 100)
+    const relation = { kind: 'relation', id: added.relationId! } as const
+    canvas = setNoteType(setNote(added.canvas, relation, [{ type: 'text', text: '線' }], 100), relation, 'gone', 100)
+    const exported = await buildExport(replaceCanvas(file, canvas), async () => new Blob(['x'], { type: 'image/png' }), 500)
+    expect(exported.file.canvases[0].nodes[child].noteType).toBe('gone')
+    const data = parseExport(JSON.stringify(exported))!
+    const imported = prepareImport(data, () => crypto.randomUUID(), 900, new Set(['known'])).file.canvases[0]
+    expect(imported.nodes[imported.rootId].noteType).toBe('known')
+    expect('noteType' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
+    expect('noteType' in Object.values(relationsOf(imported))[0]).toBe(false)
+    const none = prepareImport(data, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect('noteType' in none.nodes[none.rootId]).toBe(false)
+  })
+})
+
+describe('JSON 備註展開狀態', () => {
+  it('匯出包含展開狀態；匯入時只保留合法值，沒有備註時移除', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    let canvas = setNote(first, { kind: 'node', id: first.rootId }, [{ type: 'text', text: '根' }], 100)
+    canvas = setNote(canvas, { kind: 'node', id: child }, [{ type: 'text', text: '子' }], 100)
+    canvas = {
+      ...canvas,
+      nodes: {
+        ...canvas.nodes,
+        [canvas.rootId]: { ...canvas.nodes[canvas.rootId], noteDisplay: 'shown' },
+        [child]: { ...canvas.nodes[child], noteDisplay: 'open' as never },
+      },
+    }
+    const exported = await buildExport(replaceCanvas(file, canvas), async () => new Blob(['x'], { type: 'image/png' }), 500)
+    expect(exported.file.canvases[0].nodes[canvas.rootId].noteDisplay).toBe('shown')
+    const imported = prepareImport(parseExport(JSON.stringify(exported))!, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect(imported.nodes[imported.rootId].noteDisplay).toBe('shown')
+    expect('noteDisplay' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
+  })
+})
+
+describe('JSON 備註樣式', () => {
+  it('匯出包含備註樣式；匯入時只保留合法欄位', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    let canvas = setNote(first, { kind: 'node', id: first.rootId }, [{ type: 'text', text: '根' }], 100)
+    canvas = setNote(canvas, { kind: 'node', id: child }, [{ type: 'text', text: '子' }], 100)
+    canvas = {
+      ...canvas,
+      nodes: {
+        ...canvas.nodes,
+        [canvas.rootId]: { ...canvas.nodes[canvas.rootId], noteStyle: { background: '#ffffff', shape: 'star' as never } },
+        [child]: { ...canvas.nodes[child], noteStyle: { fontSize: 13 } as never },
+      },
+    }
+    const exported = await buildExport(replaceCanvas(file, canvas), async () => new Blob(['x'], { type: 'image/png' }), 500)
+    const imported = prepareImport(parseExport(JSON.stringify(exported))!, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect(imported.nodes[imported.rootId].noteStyle).toEqual({ background: '#ffffff' })
+    expect('noteStyle' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
+  })
+})
+
 describe('JSON 標籤', () => {
   const tagged = () => {
     const file = sampleFile()
@@ -300,5 +369,49 @@ describe('JSON 標籤', () => {
     const data = await buildExport(tagged(), async () => undefined, 500)
     const parsed = parseExport(JSON.stringify(data).replace('"color":"#e53e3e"', '"color":"abc"'))!
     expect(prepareImport(parsed, () => 'x', 600).file.tags?.t1.color).toBe(DEFAULT_TAG_COLOR)
+  })
+})
+
+describe('JSON 標籤類型', () => {
+  const typed = (): MindFile => ({
+    ...sampleFile(),
+    tagTypes: {
+      general: GENERAL_TAG_TYPE,
+      x: { id: 'x', name: '狀態', style: { ...GENERAL_TAG_STYLE, placement: 'outside-right' }, updatedAt: 100 },
+    },
+    defaultTagType: { id: 'x', updatedAt: 100 },
+    tags: { t1: { id: 't1', name: '待辦', color: '#e53e3e', typeId: 'x', updatedAt: 100 } },
+  })
+
+  it('匯出再匯入保留類型清單、預設類型與標籤的類型', async () => {
+    const data = await buildExport(typed(), async () => undefined, 500)
+    const imported = prepareImport(parseExport(JSON.stringify(data))!, () => crypto.randomUUID(), 600).file
+    expect(imported.tagTypes).toEqual(typed().tagTypes)
+    expect(imported.defaultTagType).toEqual(typed().defaultTagType)
+    expect(imported.tags!.t1.typeId).toBe('x')
+  })
+
+  it('類型名稱空白或 ID 是保留名稱時格式不正確；不合法的樣式改回「一般」，不存在的類型改用預設', async () => {
+    const json = JSON.stringify(await buildExport(typed(), async () => undefined, 500))
+    expect(parseExport(json.replace('"name":"狀態"', '"name":" "'))).toBeNull()
+    expect(parseExport(json.replace('"x":{"id":"x"', '"__proto__":{"id":"__proto__"'))).toBeNull()
+    const fixed = prepareImport(parseExport(json.replace('"placement":"outside-right"', '"placement":"nowhere"').replace('"typeId":"x"', '"typeId":"gone"'))!, () => 'y', 600).file
+    expect(fixed.tagTypes!.x.style.placement).toBe(GENERAL_TAG_STYLE.placement)
+    expect(fixed.tags!.t1.typeId).toBeUndefined()
+  })
+})
+
+describe('JSON 節點寬度', () => {
+  it('匯出入保留固定寬度；不合法的寬度移除', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    const widened = replaceCanvas(file, setNodeWidth(first, [first.rootId], 160, 100))
+    const exported = await buildExport(widened, async () => new Blob(['x'], { type: 'image/png' }), 500)
+    exported.file.canvases[0].nodes[child] = { ...exported.file.canvases[0].nodes[child], width: 'wide' as unknown as number }
+    const data = parseExport(JSON.stringify(exported))!
+    const imported = prepareImport(data, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect(imported.nodes[imported.rootId].width).toBe(160)
+    expect('width' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
   })
 })

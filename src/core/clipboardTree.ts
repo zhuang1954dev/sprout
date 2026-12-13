@@ -2,7 +2,9 @@ import { isNoteField, isSegment, normalizeContent } from './content'
 import { createId } from './id'
 import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
 import { normalizeNote } from './note'
-import { sanitizeStyle } from './nodeStyle'
+import type { NoteDisplay } from './noteDisplay'
+import { parseNoteDisplay } from './noteDisplay'
+import { parseNodeWidth, parseNoteStyle, sanitizeStyle } from './nodeStyle'
 import type { RelationBody } from './relations'
 import { parseRelationBody, relationsOf } from './relations'
 import type { ClipTag } from './tags'
@@ -16,8 +18,16 @@ export interface ClipNode {
   children: ClipNode[]
   /** 備註；沒有時省略 */
   note?: Segment[]
+  /** 備註的類型 ID；無類型時省略 */
+  noteType?: string
+  /** 備註手動設定的展開狀態；依類型預設時省略 */
+  noteDisplay?: NoteDisplay
+  /** 備註自己的樣式；沒有時省略 */
+  noteStyle?: NodeStyle
   /** 標籤（依名稱對應）；沒有時省略 */
   tags?: ClipTag[]
+  /** 固定寬度；自動寬度時省略 */
+  width?: number
   /** 原本的節點 ID，只用來對應同一次複製中的關聯線兩端 */
   ref?: string
 }
@@ -27,6 +37,9 @@ export interface ClipRelation extends RelationBody {
   sourceRef: string
   targetRef: string
   note?: Segment[]
+  noteType?: string
+  noteDisplay?: NoteDisplay
+  noteStyle?: NodeStyle
 }
 
 /** 本工具剪貼簿格式：節點分支或編輯中選取的內容 */
@@ -34,15 +47,19 @@ export type ClipPayload =
   | { kind: 'nodes'; fileId: string; trees: ClipNode[]; relations?: ClipRelation[] }
   | { kind: 'content'; fileId: string; content: Segment[] }
 
-/** 複製分支；tags 為檔案的標籤清單，用來帶入節點標籤的名稱與顏色 */
-export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string, Tag>): ClipNode | null {
+/** 複製分支；tags 為檔案的標籤清單，用來帶入節點標籤的名稱與顏色；typeName 回傳標籤所屬類型的名稱 */
+export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string, Tag>, typeName?: (tag: Tag) => string): ClipNode | null {
   const clip = (id: string): ClipNode | null => {
     const node = canvas.nodes[id]
     if (!node) return null
     const clip: ClipNode = { content: node.content, style: node.style, collapsed: node.collapsed, children: [], ref: id }
     if (node.note) clip.note = node.note
-    const clipTags = clipTagsOf(tags, node)
+    if (node.note && node.noteType) clip.noteType = node.noteType
+    if (node.note && node.noteDisplay) clip.noteDisplay = node.noteDisplay
+    if (node.note && node.noteStyle) clip.noteStyle = node.noteStyle
+    const clipTags = clipTagsOf(tags, node, typeName)
     if (clipTags.length > 0) clip.tags = clipTags
+    if (node.width !== undefined) clip.width = node.width
     return clip
   }
   const root = clip(nodeId)
@@ -73,7 +90,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
   }
   return Object.values(relationsOf(canvas))
     .filter((relation) => refs.has(relation.sourceId) && refs.has(relation.targetId))
-    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note }) => ({
+    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note, noteType, noteDisplay, noteStyle }) => ({
       sourceRef: sourceId,
       targetRef: targetId,
       label,
@@ -82,6 +99,9 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
       ...(targetControl && { targetControl }),
       ...(labelPosition !== undefined && { labelPosition }),
       ...(note && { note }),
+      ...(note && noteType && { noteType }),
+      ...(note && noteDisplay && { noteDisplay }),
+      ...(note && noteStyle && { noteStyle }),
     }))
 }
 
@@ -97,9 +117,27 @@ export function collectTags(trees: ClipNode[]): ClipTag[] {
   return tags
 }
 
+/** 貼上的備註類型：有備註且類型在 noteTypeIds 中才保留，其餘為無類型；展開狀態與樣式只保留合法值 */
+function keptNoteType(
+  note: Segment[] | undefined,
+  clip: { noteType?: unknown; noteDisplay?: unknown; noteStyle?: unknown },
+  noteTypeIds: ReadonlySet<string>,
+): { noteType?: string; noteDisplay?: NoteDisplay; noteStyle?: NodeStyle } {
+  if (!note) return {}
+  const { noteType } = clip
+  const noteDisplay = parseNoteDisplay(clip.noteDisplay)
+  const noteStyle = parseNoteStyle(clip.noteStyle)
+  return {
+    ...(typeof noteType === 'string' && noteTypeIds.has(noteType) && { noteType }),
+    ...(noteDisplay && { noteDisplay }),
+    ...(noteStyle && { noteStyle }),
+  }
+}
+
 /**
  * 把分支加到 parentId 最後面（展開 parent），回傳新檔案與新增的頂層節點 ID；
- * 兩端都在貼上內容中的關聯線改連到新節點；標籤以 tagIdOf 依名稱轉為 ID
+ * 兩端都在貼上內容中的關聯線改連到新節點；標籤以 tagIdOf 依名稱轉為 ID；
+ * 備註類型不在 noteTypeIds（帳號的類型清單）中時改為無類型
  */
 export function insertTrees(
   canvas: Canvas,
@@ -108,6 +146,7 @@ export function insertTrees(
   now: number = Date.now(),
   relations: ClipRelation[] = [],
   tagIdOf: (name: string) => string | undefined = () => undefined,
+  noteTypeIds: ReadonlySet<string> = new Set(),
 ): { canvas: Canvas; ids: string[] } {
   const parent = canvas.nodes[parentId]
   if (!parent || trees.length === 0) return { canvas, ids: [] }
@@ -129,8 +168,11 @@ export function insertTrees(
     }
     const note = tree.note && normalizeNote(tree.note)
     if (note) node.note = note
+    Object.assign(node, keptNoteType(note, tree, noteTypeIds))
     const tags = clipTagIds(tree.tags, tagIdOf)
     if (tags.length > 0) node.tags = tags
+    const width = parseNodeWidth(tree.width)
+    if (width !== undefined) node.width = width
     nodes[id] = node
     if (tree.ref !== undefined && !refs.has(tree.ref)) refs.set(tree.ref, id)
     siblings.push(id)
@@ -146,7 +188,7 @@ export function insertTrees(
     const body = parseRelationBody(clip)
     if (!body) return []
     const note = clip.note && normalizeNote(clip.note)
-    return [{ ...body, ...(note && { note }), id: createId(), sourceId, targetId, updatedAt: now }]
+    return [{ ...body, ...(note && { note }), ...keptNoteType(note, clip, noteTypeIds), id: createId(), sourceId, targetId, updatedAt: now }]
   })
   const next: Canvas = { ...canvas, nodes, updatedAt: now }
   if (added.length > 0) next.relations = { ...relationsOf(canvas), ...Object.fromEntries(added.map((r) => [r.id, r])) }
@@ -220,7 +262,13 @@ function isClipRelation(value: unknown): value is ClipRelation {
 const isClipTags = (value: unknown) =>
   value === undefined ||
   (Array.isArray(value) &&
-    value.every((tag) => isObject(tag) && typeof tag.name === 'string' && (tag.color === undefined || typeof tag.color === 'string')))
+    value.every(
+      (tag) =>
+        isObject(tag) &&
+        typeof tag.name === 'string' &&
+        (tag.color === undefined || typeof tag.color === 'string') &&
+        (tag.type === undefined || typeof tag.type === 'string'),
+    ))
 
 function isClipNode(value: unknown): value is ClipNode {
   const stack = [value]
