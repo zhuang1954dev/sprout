@@ -1,5 +1,5 @@
-/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗 */
-export type ShortcutContext = 'node' | 'editing' | 'formula'
+/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、選擇目標（搬到…之後） */
+export type ShortcutContext = 'node' | 'editing' | 'formula' | 'target'
 
 export type ShortcutAction =
   | 'startEditing'
@@ -12,6 +12,9 @@ export type ShortcutAction =
   | 'selectDown'
   | 'selectLeft'
   | 'selectRight'
+  | 'extendUp'
+  | 'extendDown'
+  | 'moveTo'
   | 'toggleCollapsed'
   | 'toggleAllCollapsed'
   | 'addRelation'
@@ -34,6 +37,7 @@ export type ShortcutAction =
   | 'editMoveDown'
   | 'editDeleteNode'
   | 'addFormula'
+  | 'confirmTarget'
 
 export interface ShortcutDefinition {
   action: ShortcutAction
@@ -57,6 +61,9 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'selectDown', context: 'node', label: '選取下方節點', defaults: ['ArrowDown'] },
   { action: 'selectLeft', context: 'node', label: '選取左方節點', defaults: ['ArrowLeft'] },
   { action: 'selectRight', context: 'node', label: '選取右方節點', defaults: ['ArrowRight'] },
+  { action: 'extendUp', context: 'node', label: '加選上方同層節點', defaults: ['Shift+ArrowUp'] },
+  { action: 'extendDown', context: 'node', label: '加選下方同層節點', defaults: ['Shift+ArrowDown'] },
+  { action: 'moveTo', context: 'node', label: '搬到…', defaults: ['Alt+M'] },
   { action: 'toggleCollapsed', context: 'node', label: '收合／展開', defaults: ['Mod+Slash'] },
   { action: 'toggleAllCollapsed', context: 'node', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
@@ -79,12 +86,14 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editMoveDown', context: 'editing', label: '下移', defaults: [] },
   { action: 'editDeleteNode', context: 'editing', label: '刪除節點', defaults: [] },
   { action: 'addFormula', context: 'formula', label: '加入公式', defaults: ['Mod+Enter'] },
+  { action: 'confirmTarget', context: 'target', label: '確認目標', defaults: ['Enter'] },
 ]
 
 export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
   formula: '公式小視窗',
+  target: '選擇目標（搬到…之後）',
 }
 
 /** 使用者的設定：只存改過的動作，其餘使用預設 */
@@ -185,7 +194,7 @@ export function checkBinding(settings: ShortcutSettings, action: ShortcutAction,
   const key = combo.split('+').pop()!
   if (RESERVED.has(combo) || key === 'Escape') return { ok: false, reason: 'reserved' }
   const hasModifier = combo.startsWith('Mod+') || combo.includes('Alt+')
-  if (context !== 'node' && !hasModifier && !NON_CHARACTER.test(key)) return { ok: false, reason: 'typing' }
+  if ((context === 'editing' || context === 'formula') && !hasModifier && !NON_CHARACTER.test(key)) return { ok: false, reason: 'typing' }
   const other = matchAction(settings, context, combo)
   if (other) return { ok: false, reason: 'conflict', action: other }
   return { ok: true }

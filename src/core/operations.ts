@@ -29,7 +29,8 @@ function withNodes(
   return { ...canvas, nodes, updatedAt: now }
 }
 
-function isDescendantOrSelf(canvas: Canvas, nodeId: string, ancestorId: string): boolean {
+/** nodeId 是 ancestorId 本身或它的子孫 */
+export function isDescendantOrSelf(canvas: Canvas, nodeId: string, ancestorId: string): boolean {
   let current: string | null = nodeId
   while (current !== null) {
     if (current === ancestorId) return true
@@ -160,6 +161,11 @@ export function deleteNode(
     updatedAt: now,
   }
   return removeDanglingRelations(withNodes(canvas, nodes, now), now)
+}
+
+/** 刪除多個節點（含分支）；根節點與已不存在的略過 */
+export function deleteNodes(canvas: Canvas, nodeIds: readonly string[], now: number = Date.now()): Canvas {
+  return nodeIds.reduce((result, id) => deleteNode(result, id, now), canvas)
 }
 
 export function updateContent(

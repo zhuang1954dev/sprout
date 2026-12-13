@@ -24,7 +24,16 @@ export interface EditorState {
   history: History<MindFile>
   /** 目前顯示的畫布；切換畫布不算修改，不納入復原紀錄 */
   canvasId: string
+  /** 單選的節點；多選時為最後選取的節點（方向鍵與 Shift 加選以它為準） */
   selectedId: string | null
+  /** 多選時全部選取的節點（含 selectedId，依選取順序）；單選或沒有選取時為空陣列 */
+  selectedIds: string[]
+  /** 手機多選模式：點節點加入或移出選取 */
+  multiSelecting: boolean
+  /** 搬到…：等待選擇目標節點 */
+  moving: boolean
+  /** 搬到…時用方向鍵選到的目標 */
+  moveTargetId: string | null
   /** 選取的關聯線；和 selectedId 不會同時有值 */
   selectedRelationId: string | null
   /** 連線模式：從選取的節點連出關聯線，等待點選目標節點 */
@@ -41,12 +50,23 @@ export interface EditorStore {
   getState(): EditorState
   subscribe(listener: () => void): () => void
   select(id: string | null): void
+  /** 加入或移出選取（Ctrl/⌘+點一下、多選模式點節點）；剩一個時回到單選 */
+  toggleSelect(id: string): void
+  /** 把節點加入選取，focusId 成為最後選取的節點（Shift 加選） */
+  extendSelection(ids: string[], focusId: string): void
+  setMultiSelecting(on: boolean): void
+  /** 搬到…：單選非根節點時進入選擇目標 */
+  startMoving(): void
+  cancelMoving(): void
+  setMoveTarget(id: string): void
+  /** 選擇目標：選取的節點連同分支成為目標的最後一個子節點，算一步；目標是自己或自己的分支時不移動並回傳 false */
+  moveTo(targetId: string): boolean
   startEditing(id: string): void
   stopEditing(): void
   addChild(): void
   addSibling(): void
   /**
-   * 刪除選取的節點（含分支與連到它們的關聯線）或選取的關聯線；
+   * 刪除選取的節點（含分支與連到它們的關聯線）或選取的關聯線；多選時刪除全部（根節點略過），算一步
    * 之後改選下一個同層節點，selectPrevious 時改選上一個，都沒有就選父節點
    */
   deleteSelected(selectPrevious?: boolean): void
@@ -127,6 +147,12 @@ export function currentFile(state: EditorState): MindFile {
   return state.history.present
 }
 
+/** 選取的全部節點：多選時為 selectedIds，單選時為 selectedId */
+export function selectedNodeIds(state: EditorState): string[] {
+  if (state.selectedIds.length > 0) return state.selectedIds
+  return state.selectedId ? [state.selectedId] : []
+}
+
 export function currentCanvas(state: EditorState): Canvas {
   const file = currentFile(state)
   return ops.findCanvas(file, state.canvasId) ?? file.canvases[0]
@@ -196,6 +222,10 @@ export function createEditorStore(
     history: history.createHistory(file),
     canvasId: file.canvases[0].id,
     selectedId: file.canvases[0].rootId,
+    selectedIds: [],
+    multiSelecting: false,
+    moving: false,
+    moveTargetId: null,
     selectedRelationId: null,
     connecting: false,
     editingId: null,
@@ -203,7 +233,22 @@ export function createEditorStore(
   }
   const listeners = new Set<() => void>()
 
-  const setState = (next: EditorState) => {
+  /**
+   * 搬到…與多選只在選取節點、未編輯、未連線且同一張畫布時保留；
+   * 多選去掉已不存在的節點，不含 selectedId 或剩一個時回到單選
+   */
+  const normalize = (value: EditorState): EditorState => {
+    const movable = value.selectedId !== null && value.editingId === null && !value.connecting && value.canvasId === state.canvasId
+    const next = value.moving && !movable ? { ...value, moving: false, moveTargetId: null } : value
+    if (next.selectedIds.length === 0) return next
+    const keep = next.selectedId !== null && next.editingId === null && !next.connecting && next.canvasId === state.canvasId
+    const nodes = currentCanvas(next).nodes
+    const ids = keep ? next.selectedIds.filter((id) => nodes[id]) : []
+    return { ...next, selectedIds: ids.length > 1 && ids.includes(next.selectedId!) ? ids : [] }
+  }
+
+  const setState = (value: EditorState) => {
+    const next = normalize(value)
     if (next === state) return
     state = next
     listeners.forEach((listener) => listener())
@@ -218,9 +263,12 @@ export function createEditorStore(
   ) => {
     previewBase = null
     setState({
+      ...state,
       history: history.commit(state.history, next),
       canvasId,
       selectedId,
+      moving: false,
+      moveTargetId: null,
       selectedRelationId,
       connecting: false,
       editingId,
@@ -290,6 +338,9 @@ export function createEditorStore(
       sameCanvas && state.selectedRelationId && relationsOf(target)[state.selectedRelationId] ? state.selectedRelationId : null
     const selectedId = relationId ? null : sameCanvas ? keepSelection(target, state.selectedId) : target.rootId
     setState({
+      ...state,
+      moving: false,
+      moveTargetId: null,
       history: h,
       canvasId: target.id,
       selectedId,
@@ -307,19 +358,80 @@ export function createEditorStore(
       return () => listeners.delete(listener)
     },
     select(id) {
-      if (id === state.selectedId && state.editingId === null && state.selectedRelationId === null && !state.connecting) return
-      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, editingId: null })
+      if (
+        id === state.selectedId &&
+        state.selectedIds.length === 0 &&
+        state.editingId === null &&
+        state.selectedRelationId === null &&
+        !state.connecting &&
+        !state.moving
+      )
+        return
+      setState({ ...state, selectedId: id, selectedIds: [], selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: null })
+    },
+    toggleSelect(id) {
+      if (!canvas().nodes[id]) return
+      const ids = selectedNodeIds(state)
+      const base = { ...state, selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: null }
+      if (ids.includes(id)) {
+        const rest = ids.filter((other) => other !== id)
+        setState({ ...base, selectedId: rest[rest.length - 1] ?? null, selectedIds: rest })
+      } else {
+        setState({ ...base, selectedId: id, selectedIds: [...ids, id] })
+      }
+    },
+    extendSelection(ids, focusId) {
+      const nodes = canvas().nodes
+      if (!nodes[focusId]) return
+      const current = selectedNodeIds(state)
+      const added = [...ids, focusId].filter((id) => nodes[id] && !current.includes(id))
+      setState({
+        ...state,
+        selectedId: focusId,
+        selectedIds: [...new Set([...current, ...added])],
+        selectedRelationId: null,
+        connecting: false,
+        moving: false,
+        moveTargetId: null,
+        editingId: null,
+      })
+    },
+    setMultiSelecting(on) {
+      if (state.multiSelecting === on) return
+      setState({ ...state, multiSelecting: on, editingId: null, connecting: false, moving: false, moveTargetId: null })
+    },
+    startMoving() {
+      const node = state.selectedId ? canvas().nodes[state.selectedId] : undefined
+      if (!node || node.parentId === null || state.selectedIds.length > 0 || state.moving) return
+      setState({ ...state, moving: true, moveTargetId: null, connecting: false, editingId: null })
+    },
+    cancelMoving() {
+      if (state.moving) setState({ ...state, moving: false, moveTargetId: null })
+    },
+    setMoveTarget(id) {
+      if (state.moving && canvas().nodes[id]) setState({ ...state, moveTargetId: id })
+    },
+    moveTo(targetId) {
+      const { selectedId } = state
+      const current = canvas()
+      if (!state.moving || !selectedId || !current.nodes[targetId]) return true
+      if (ops.isDescendantOrSelf(current, targetId, selectedId)) return false
+      const expanded = ops.setCollapsed(current, targetId, false)
+      const next = ops.moveNode(expanded, selectedId, targetId, expanded.nodes[targetId].children.length)
+      if (next === expanded) setState({ ...state, moving: false, moveTargetId: null })
+      else applyCanvas(next)
+      return true
     },
     startEditing(id) {
-      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, editingId: id })
+      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: id })
     },
     selectRelation(id) {
       if (!relationsOf(canvas())[id]) return
-      setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
+      setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, moving: false, moveTargetId: null, editingId: null })
     },
     startConnecting() {
       if (!state.selectedId || state.connecting || Object.keys(currentCanvas(state).nodes).length < 2) return
-      setState({ ...state, connecting: true, editingId: null })
+      setState({ ...state, connecting: true, moving: false, moveTargetId: null, editingId: null })
     },
     cancelConnecting() {
       if (state.connecting) setState({ ...state, connecting: false })
@@ -370,6 +482,14 @@ export function createEditorStore(
       const current = canvas()
       if (selectedRelationId) {
         applyCanvas(deleteRelation(current, selectedRelationId), null)
+        return
+      }
+      if (state.selectedIds.length > 0) {
+        const next = ops.deleteNodes(current, state.selectedIds)
+        if (next === current) return
+        let after: string | null = selectedId && selectedId !== current.rootId ? nextSelectionAfterDelete(current, selectedId, selectPrevious) : selectedId
+        while (after && !next.nodes[after]) after = current.nodes[after].parentId
+        applyCanvas(next, after ?? next.rootId)
         return
       }
       if (!selectedId || selectedId === current.rootId || !current.nodes[selectedId]) return
@@ -435,7 +555,7 @@ export function createEditorStore(
       const { selectedId } = state
       const current = canvas()
       const node = selectedId ? current.nodes[selectedId] : undefined
-      if (!node || node.parentId === null) return
+      if (!node || node.parentId === null || state.selectedIds.length > 0) return
       const index = current.nodes[node.parentId].children.indexOf(node.id) + offset
       if (index < 0) return
       const next = ops.moveNode(current, node.id, node.parentId, index)
@@ -544,6 +664,7 @@ export function createEditorStore(
       if (expanded === target) setState({ ...state, canvasId, selectedId: focusId, selectedRelationId: null, connecting: false, editingId: null, focusId })
       else {
         setState({
+          ...state,
           history: history.commit(state.history, ops.replaceCanvas(currentFile(state), expanded)),
           canvasId,
           selectedId: focusId,
@@ -569,6 +690,7 @@ export function createEditorStore(
       }
       previewBase = null
       setState({
+        ...state,
         history: history.commit(state.history, ops.replaceCanvas(currentFile(state), expanded)),
         canvasId: state.canvasId,
         selectedId,
@@ -594,6 +716,10 @@ export function createEditorStore(
         history: history.createHistory(next),
         canvasId: first.id,
         selectedId: first.rootId,
+        selectedIds: [],
+        multiSelecting: false,
+        moving: false,
+        moveTargetId: null,
         selectedRelationId: null,
         connecting: false,
         editingId: null,
@@ -605,6 +731,9 @@ export function createEditorStore(
       const selectedId = state.selectedId && target.nodes[state.selectedId] ? state.selectedId : target.rootId
       previewBase = null
       setState({
+        ...state,
+        moving: false,
+        moveTargetId: null,
         history: history.createHistory(next),
         canvasId: target.id,
         selectedId,

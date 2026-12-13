@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { addChild, createFile, replaceCanvas } from '../core/operations'
 import type { ClipNode } from '../core/clipboardTree'
-import { createEditorStore, currentCanvas, currentFile } from './editorStore'
+import { createEditorStore, currentCanvas, currentFile, selectedNodeIds } from './editorStore'
 import { relationsOf } from '../core/relations'
 
 function setup() {
@@ -909,5 +909,120 @@ describe('節點上限（#150）', () => {
     expect(onNodeLimit).toHaveBeenCalledTimes(1)
     expect(store.replaceTree(tree(Array.from({ length: 1499 }, () => tree())))).toBe(true)
     expect(size()).toBe(1500)
+  })
+})
+
+describe('多選', () => {
+  it('toggleSelect 加入與移出選取；剩一個時回到單選，全部移出時沒有選取', () => {
+    const { store, a, b } = setup()
+    store.select(a)
+    store.toggleSelect(b)
+    expect(store.getState().selectedIds).toEqual([a, b])
+    expect(store.getState().selectedId).toBe(b)
+    expect(selectedNodeIds(store.getState())).toEqual([a, b])
+    store.toggleSelect(b)
+    expect(store.getState().selectedIds).toEqual([])
+    expect(store.getState().selectedId).toBe(a)
+    store.toggleSelect(a)
+    expect(store.getState().selectedId).toBeNull()
+  })
+
+  it('extendSelection 加入節點並改變最後選取的節點；select 回到單選', () => {
+    const { store, a, b, a1 } = setup()
+    store.select(a)
+    store.extendSelection([b], b)
+    expect(store.getState().selectedIds).toEqual([a, b])
+    store.extendSelection([], a1)
+    expect(store.getState().selectedIds).toEqual([a, b, a1])
+    expect(store.getState().selectedId).toBe(a1)
+    store.select(a)
+    expect(store.getState().selectedIds).toEqual([])
+  })
+
+  it('多選刪除全部選取的節點與分支，根節點略過，一步復原', () => {
+    const { store, root, a, b, a1 } = setup()
+    store.select(root)
+    store.toggleSelect(a1)
+    store.toggleSelect(b)
+    store.deleteSelected()
+    expect(file(store).nodes[a1]).toBeUndefined()
+    expect(file(store).nodes[b]).toBeUndefined()
+    expect(file(store).nodes[a]).toBeDefined()
+    expect(store.getState().selectedIds).toEqual([])
+    expect(store.getState().selectedId).toBe(a)
+    store.undo()
+    expect(Object.keys(file(store).nodes)).toHaveLength(4)
+  })
+
+  it('多選時上移／下移沒有作用；進入編輯回到單選', () => {
+    const { store, a, b } = setup()
+    store.select(a)
+    store.toggleSelect(b)
+    const before = file(store)
+    store.moveSelected(-1)
+    expect(file(store)).toBe(before)
+    store.startEditing(b)
+    expect(store.getState().selectedIds).toEqual([])
+  })
+
+  it('setMultiSelecting 切換手機多選模式', () => {
+    const { store } = setup()
+    store.setMultiSelecting(true)
+    expect(store.getState().multiSelecting).toBe(true)
+    store.setMultiSelecting(false)
+    expect(store.getState().multiSelecting).toBe(false)
+  })
+})
+
+describe('搬到…', () => {
+  it('選擇目標後成為目標的最後一個子節點，一步復原', () => {
+    const { store, root, a, b, a1 } = setup()
+    store.select(b)
+    store.startMoving()
+    expect(store.getState().moving).toBe(true)
+    expect(store.moveTo(a)).toBe(true)
+    expect(file(store).nodes[a].children).toEqual([a1, b])
+    expect(store.getState().moving).toBe(false)
+    expect(store.getState().selectedId).toBe(b)
+    store.undo()
+    expect(file(store).nodes[root].children).toEqual([a, b])
+  })
+
+  it('目標是自己或自己的分支時不移動，仍在選擇目標', () => {
+    const { store, a, a1 } = setup()
+    store.select(a)
+    store.startMoving()
+    const before = file(store)
+    expect(store.moveTo(a1)).toBe(false)
+    expect(store.moveTo(a)).toBe(false)
+    expect(file(store)).toBe(before)
+    expect(store.getState().moving).toBe(true)
+  })
+
+  it('根節點、多選時不能進入；取消後離開', () => {
+    const { store, root, a, b } = setup()
+    store.select(root)
+    store.startMoving()
+    expect(store.getState().moving).toBe(false)
+    store.select(a)
+    store.toggleSelect(b)
+    store.startMoving()
+    expect(store.getState().moving).toBe(false)
+    store.select(a)
+    store.startMoving()
+    store.setMoveTarget(b)
+    expect(store.getState().moveTargetId).toBe(b)
+    store.cancelMoving()
+    expect(store.getState()).toMatchObject({ moving: false, moveTargetId: null })
+  })
+
+  it('目標收合時展開', () => {
+    const { store, a, b, a1 } = setup()
+    store.setCollapsed(a, true)
+    store.select(b)
+    store.startMoving()
+    store.moveTo(a)
+    expect(file(store).nodes[a].collapsed).toBeFalsy()
+    expect(file(store).nodes[a].children).toEqual([a1, b])
   })
 })
