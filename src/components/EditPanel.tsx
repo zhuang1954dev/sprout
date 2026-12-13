@@ -21,8 +21,10 @@ import {
   inputEditor,
   isInEditPanel,
   publishDraft,
+  registerFocusTarget,
   runEditingAction,
   subscribeDraft,
+  toggleEditFocus,
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import { EditToolbar } from './EditToolbar'
@@ -178,6 +180,8 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       release = focusEditor(actions)
     }
     el.addEventListener('focus', onFocus)
+    // 桌面才在節點與面板之間交換焦點（手機只在面板輸入）
+    const unregisterFocus = isMobile() ? undefined : registerFocusTarget('panel', actions)
     // 手機在面板輸入：開啟時游標放在內容最後（先放好選取範圍，取得焦點時才不會跑到開頭）
     if (isMobile()) {
       const end = document.createRange()
@@ -190,6 +194,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     return () => {
       document.removeEventListener('selectionchange', actions.saveSelection)
       el.removeEventListener('focus', onFocus)
+      unregisterFocus?.()
       release?.()
       clearFormulaHighlight(el)
     }
@@ -232,6 +237,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         break
       case 'insertLink':
         actions.openLink()
+        break
+      case 'toggleEditFocus':
+        toggleEditFocus('panel')
         break
       default:
         runEditingAction(action)

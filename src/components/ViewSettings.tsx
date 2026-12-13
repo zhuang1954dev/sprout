@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { FocusMove } from '../core/animation'
+import type { EditFocus, FocusMove } from '../core/animation'
 import {
+  EDIT_FOCUSES,
   FOCUS_MOVES,
   MAX_ANIMATION_MS,
   MAX_EDIT_SCALE_PERCENT,
@@ -14,6 +15,14 @@ const FOCUS_MOVE_LABELS: Record<FocusMove, string> = {
   visible: '超出畫面才移動',
   none: '不移動',
 }
+
+const EDIT_FOCUS_LABELS: Record<EditFocus, string> = {
+  panel: '編輯面板',
+  node: '節點',
+}
+
+const radioButton =
+  'flex-1 cursor-pointer rounded-sm border border-line bg-white px-2 py-1 font-family-inherit text-13 text-ink aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:font-semibold mobile:min-h-10'
 
 const numberInput =
   'box-border w-24 rounded-sm border border-line px-2 py-1 font-family-inherit text-14 text-ink outline-none focus:border-accent disabled:cursor-not-allowed disabled:bg-surface disabled:text-faint mobile:min-h-10 mobile:text-16'
@@ -64,7 +73,7 @@ function NumberField({
   )
 }
 
-/** 設定視窗的「畫面」頁籤：動畫開關、延遲與時間，以及聚焦節點的畫面移動與編輯縮放，修改立即生效 */
+/** 設定視窗的「畫面」頁籤：動畫開關、延遲與時間，以及聚焦節點的畫面移動、編輯縮放與編輯焦點，修改立即生效 */
 export function ViewSettings({ onClose }: { onClose: () => void }) {
   const store = useAnimationStore()
   const settings = useAnimation()
@@ -128,7 +137,7 @@ export function ViewSettings({ onClose }: { onClose: () => void }) {
                 type="button"
                 role="radio"
                 aria-checked={settings.focusMove === value}
-                className="flex-1 cursor-pointer rounded-sm border border-line bg-white px-2 py-1 font-family-inherit text-13 text-ink aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:font-semibold mobile:min-h-10"
+                className={radioButton}
                 onClick={() => store.update({ focusMove: value })}
               >
                 {FOCUS_MOVE_LABELS[value]}
@@ -157,6 +166,25 @@ export function ViewSettings({ onClose }: { onClose: () => void }) {
           disabled={!settings.editScaleEnabled}
           onChange={(editScalePercent) => store.update({ editScalePercent })}
         />
+        <div className="py-2 text-14 mobile:hidden">
+          <div id="edit-focus-label" className="mb-1.5">
+            進入編輯時的焦點
+          </div>
+          <div role="radiogroup" aria-labelledby="edit-focus-label" className="flex gap-1">
+            {EDIT_FOCUSES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={settings.editFocus === value}
+                className={radioButton}
+                onClick={() => store.update({ editFocus: value })}
+              >
+                {EDIT_FOCUS_LABELS[value]}
+              </button>
+            ))}
+          </div>
+        </div>
         <p className="mt-1 mb-0 text-12 text-muted">
           縮放比例範圍 {MIN_EDIT_SCALE_PERCENT}～{MAX_EDIT_SCALE_PERCENT}%；關閉後進入編輯不調整縮放。以上設定登入時跨裝置同步。
         </p>

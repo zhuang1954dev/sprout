@@ -3,12 +3,15 @@ import {
   commitEditing,
   currentDraft,
   focusEditor,
+  focusPanelOnStart,
   indentEditing,
   openLinkEditing,
   publishDraft,
   registerEditor,
+  registerFocusTarget,
   runEditingAction,
   subscribeDraft,
+  toggleEditFocus,
 } from './editorBridge'
 
 describe('editorBridge', () => {
@@ -95,5 +98,55 @@ describe('編輯面板與節點', () => {
     unregister()
     expect(currentDraft()).toBeNull()
     unsubscribe()
+  })
+
+  const target = (selection: [number, number]) => ({ selection: () => selection, focusAt: vi.fn() })
+
+  it('focusPanelOnStart：面板已出現時，畫面更新完成後交出焦點，游標範圍不變', async () => {
+    const node = target([2, 5])
+    const panel = target([0, 0])
+    const off = [registerFocusTarget('node', node), registerFocusTarget('panel', panel)]
+    focusPanelOnStart()
+    expect(panel.focusAt).not.toHaveBeenCalled()
+    await Promise.resolve()
+    expect(panel.focusAt).toHaveBeenCalledWith(2, 5)
+    off.forEach((f) => f())
+  })
+
+  it('focusPanelOnStart：面板還沒出現時等它註冊；結束編輯後不再交出', async () => {
+    const editor = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
+    const unregister = registerEditor(editor)
+    const node = target([3, 3])
+    const offNode = registerFocusTarget('node', node)
+    focusPanelOnStart()
+    await Promise.resolve()
+    const panel = target([0, 0])
+    const offPanel = registerFocusTarget('panel', panel)
+    await Promise.resolve()
+    expect(panel.focusAt).toHaveBeenCalledWith(3, 3)
+    offPanel()
+    focusPanelOnStart()
+    unregister()
+    const later = target([0, 0])
+    const offLater = registerFocusTarget('panel', later)
+    await Promise.resolve()
+    expect(later.focusAt).not.toHaveBeenCalled()
+    offLater()
+    offNode()
+  })
+
+  it('toggleEditFocus：在節點與面板之間移動，另一邊沒有輸入區時不動', () => {
+    const node = target([1, 1])
+    const panel = target([4, 6])
+    const offNode = registerFocusTarget('node', node)
+    toggleEditFocus('node')
+    expect(node.focusAt).not.toHaveBeenCalled()
+    const offPanel = registerFocusTarget('panel', panel)
+    toggleEditFocus('panel')
+    expect(node.focusAt).toHaveBeenCalledWith(4, 6)
+    toggleEditFocus('node')
+    expect(panel.focusAt).toHaveBeenCalledWith(1, 1)
+    offPanel()
+    offNode()
   })
 })

@@ -197,6 +197,19 @@ export function createActions(
       root().focus({ preventScroll: true })
       placeCaretAt(currentRange())
     },
+    /** 目前（或上次）的選取範圍，以編輯器單位表示 */
+    selection(): [number, number] {
+      const range = currentRange()
+      return [unitsAt(root(), range.startContainer, range.startOffset), unitsAt(root(), range.endContainer, range.endOffset)]
+    },
+    /** 取得焦點並選取指定範圍（編輯器單位） */
+    focusAt(start: number, end: number) {
+      root().focus({ preventScroll: true })
+      const range = rangeAtUnits(root(), start)
+      const until = rangeAtUnits(root(), end)
+      range.setEnd(until.startContainer, until.startOffset)
+      placeCaretAt(range)
+    },
     /** 在游標位置插入內容（例如工具列加入的公式、圖片）；焦點先回到編輯器 */
     insertContent(content: Segment[]) {
       if (done) return

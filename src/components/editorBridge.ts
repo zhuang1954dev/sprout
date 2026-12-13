@@ -21,6 +21,18 @@ export interface ActiveEditor extends InputEditor {
 let active: ActiveEditor | null = null
 let focused: InputEditor | null = null
 
+/** 節點與編輯面板之間交換焦點的輸入區；範圍以編輯器單位表示（兩邊內容相同，位置可以直接對應） */
+export interface FocusTarget {
+  selection(): [number, number]
+  focusAt(start: number, end: number): void
+}
+
+export type FocusSide = 'node' | 'panel'
+
+const focusTargets: Record<FocusSide, FocusTarget | null> = { node: null, panel: null }
+/** 進入編輯時要把焦點交給面板，但面板的輸入區還沒出現 */
+let pendingPanelFocus = false
+
 /** 頂端列加入、等進入編輯後插入的內容 */
 let pendingInsert: Segment[] | null = null
 let pendingFormula = false
@@ -34,9 +46,44 @@ export function registerEditor(editor: ActiveEditor): () => void {
     if (active !== editor) return
     active = null
     focused = null
+    pendingPanelFocus = false
     pendingInsert = null
     pendingFormula = false
   }
+}
+
+function moveFocus(from: FocusSide, to: FocusSide) {
+  const source = focusTargets[from]
+  const target = focusTargets[to]
+  if (!source || !target) return false
+  const [start, end] = source.selection()
+  target.focusAt(start, end)
+  return true
+}
+
+/** 等這次畫面更新完成（節點與面板的內容都已放好）才交出焦點 */
+function flushPanelFocus() {
+  if (pendingPanelFocus && moveFocus('node', 'panel')) pendingPanelFocus = false
+}
+
+/** 節點或面板的輸入區出現時註冊；面板等著接收進入編輯時的焦點時交給它 */
+export function registerFocusTarget(side: FocusSide, target: FocusTarget): () => void {
+  focusTargets[side] = target
+  if (side === 'panel' && pendingPanelFocus) queueMicrotask(flushPanelFocus)
+  return () => {
+    if (focusTargets[side] === target) focusTargets[side] = null
+  }
+}
+
+/** 進入編輯時把焦點從節點交給面板，游標位置不變；面板還沒出現時等它註冊 */
+export function focusPanelOnStart() {
+  pendingPanelFocus = true
+  queueMicrotask(flushPanelFocus)
+}
+
+/** 編輯中的「切換焦點」：從 from 移到另一邊，游標位置不變；另一邊沒有輸入區時不動 */
+export function toggleEditFocus(from: FocusSide) {
+  moveFocus(from, from === 'node' ? 'panel' : 'node')
 }
 
 /** 編輯器取得焦點時呼叫；回傳的函式在卸載時解除 */

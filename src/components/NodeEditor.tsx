@@ -13,7 +13,17 @@ import { contentToHtml } from './contentDom'
 import type { LinkTarget, SaveImage } from './contentEditor'
 import { createActions, hydrateImages, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
-import { focusEditor, isInEditPanel, publishDraft, registerEditor, subscribeDraft } from './editorBridge'
+import { useAnimationStore } from './animationContext'
+import {
+  focusEditor,
+  focusPanelOnStart,
+  isInEditPanel,
+  publishDraft,
+  registerEditor,
+  registerFocusTarget,
+  subscribeDraft,
+  toggleEditFocus,
+} from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import type { LoadImage } from './imageUrl'
 import { LinkDialog } from './LinkDialog'
@@ -40,6 +50,7 @@ const ENTER_GUARD_MS = 600
 
 export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect }: Props) {
   const shortcuts = useShortcutStore()
+  const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const initial = useRef({ content: node.content, caretPos, loadImage })
   const [draft, setDraft] = useState(() => formulaToText(node.content))
@@ -79,13 +90,17 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     actions.saveSelection()
     document.addEventListener('selectionchange', actions.saveSelection)
     const unregister = registerEditor({ ...actions, run: (action) => runRef.current(action) })
+    const unregisterFocus = registerFocusTarget('node', actions)
     publishDraft(content, self)
+    // 桌面依設定把輸入焦點交給編輯面板，游標位置不變
+    if (!isMobile() && animation.getState().editFocus === 'panel') focusPanelOnStart()
     return () => {
       document.removeEventListener('selectionchange', actions.saveSelection)
+      unregisterFocus()
       unregister()
       clearFormulaHighlight(el)
     }
-  }, [actions, self])
+  }, [actions, self, animation])
 
   /** 在編輯面板輸入時，節點跟著更新 */
   useEffect(
@@ -138,6 +153,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         if (node.parentId === null) break
         actions.commit()
         store.deleteSelected(true)
+        break
+      case 'toggleEditFocus':
+        if (!isMobile()) toggleEditFocus('node')
         break
     }
   }

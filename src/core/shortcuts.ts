@@ -36,6 +36,7 @@ export type ShortcutAction =
   | 'editMoveUp'
   | 'editMoveDown'
   | 'editDeleteNode'
+  | 'toggleEditFocus'
   | 'addFormula'
   | 'confirmTarget'
 
@@ -85,6 +86,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editMoveUp', context: 'editing', label: '上移', defaults: [] },
   { action: 'editMoveDown', context: 'editing', label: '下移', defaults: [] },
   { action: 'editDeleteNode', context: 'editing', label: '刪除節點', defaults: [] },
+  { action: 'toggleEditFocus', context: 'editing', label: '切換焦點', defaults: ['F6'] },
   { action: 'addFormula', context: 'formula', label: '加入公式', defaults: ['Mod+Enter'] },
   { action: 'confirmTarget', context: 'target', label: '確認目標', defaults: ['Enter'] },
 ]
