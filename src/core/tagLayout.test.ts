@@ -73,12 +73,18 @@ describe('arrangeTags', () => {
     expect(frame.size.width).toBe(200)
   })
 
-  it('備註框在節點內、內容與節點內下方膠囊的下方 4px，水平置中；節點寬高包含備註框', () => {
+  it('備註框在節點內、內容與節點內下方膠囊的下方 4px；比內容寬時撐寬節點，節點寬高包含備註框', () => {
     const frame = arrangeTags(CONTENT, CHROME, [group('inside-bottom', 40)], undefined, { width: 160, height: 30 })
     expect(frame.size).toEqual({ width: 160 + 26, height: 14 + 20 + TAG_GAP + 18 + TAG_GAP + 30 })
     expect(frame.note).toEqual({ x: 13, y: 7 + 20 + TAG_GAP + 18 + TAG_GAP, width: 160, height: 30 })
     expect(frame.content.x).toBe(13 + 30)
     expect(frame.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+  })
+
+  it('備註框比內容窄時寬度撐滿節點內部（節點寬度扣掉內距與框線）', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [], undefined, { width: 40, height: 30 })
+    expect(frame.size.width).toBe(126)
+    expect(frame.note).toEqual({ x: 13, y: 7 + 20 + TAG_GAP, width: 100, height: 30 })
   })
 
   it('沒有展開備註時沒有 note', () => {
