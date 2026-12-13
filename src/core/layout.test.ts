@@ -189,3 +189,31 @@ describe('備註框', () => {
     expect(computeLayout(file, withNote(new Set()), opts)).toEqual(computeLayout(file, fixed, opts))
   })
 })
+
+describe('節點外的標籤', () => {
+  const MARGIN = { top: 10, right: 30, bottom: 6, left: 0 }
+  const withMargin = (marked: Set<string>): Measure => (node) =>
+    marked.has(node.id) ? { width: W, height: H, margin: MARGIN } : { width: W, height: H }
+
+  it('外距算進版面：子節點往外推，同層節點不重疊', () => {
+    const base = createCanvas('畫布 1', '主題', 0)
+    const r = withChildren({ ...base, layout: 'logic' }, base.rootId, 2)
+    let canvas = r.file
+    const [a, b] = r.ids
+    const c = addChild(canvas, a, 0)
+    canvas = c.canvas
+    const boxes = computeLayout(canvas, withMargin(new Set([a])), opts)
+    const root = boxes[canvas.rootId]
+    expect(boxes[a].x).toBe(root.x + W + opts.hGap + MARGIN.left)
+    expect(boxes[c.nodeId!].x).toBe(boxes[a].x + W + MARGIN.right + opts.hGap)
+    expect(boxes[b].y).toBeGreaterThanOrEqual(boxes[a].y + H + MARGIN.bottom + opts.vGap)
+    expect(boxes[a].width).toBe(W)
+  })
+
+  it('有備註框時，備註框在節點外的標籤下方', () => {
+    const file = createCanvas('畫布 1', '主題', 0)
+    const measure: Measure = () => ({ width: W, height: H, margin: MARGIN, note: { width: 40, height: 30 } })
+    const root = computeLayout(file, measure, opts)[file.rootId]
+    expect(root.note!.y).toBe(root.y + H + MARGIN.bottom + NOTE_GAP)
+  })
+})

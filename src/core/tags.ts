@@ -1,9 +1,10 @@
 import { isColor } from './color'
 import { createId } from './id'
-import type { Canvas, MindFile, MindNode, Tag } from './model'
+import type { Canvas, MindFile, MindNode, Tag, TagTypeStyle } from './model'
 import type { Palette } from './palette'
 import { DEFAULT_PALETTE } from './palette'
-import { findTagTypeByName } from './tagTypes'
+import type { TagSource } from './tagTypes'
+import { findTagTypeByName, typeOfTag } from './tagTypes'
 
 export const MAX_TAG_NAME_LENGTH = 20
 export const MAX_NODE_TAGS = 10
@@ -56,6 +57,11 @@ export function nextTagColor(file: MindFile, colors: readonly string[]): string 
 /** 節點貼著的標籤（依加入順序）；清單中已不存在的略過 */
 export function nodeTags(all: Record<string, Tag> | undefined, node: MindNode): Tag[] {
   return (node.tags ?? []).flatMap((id) => (all?.[id] ? [all[id]] : []))
+}
+
+/** 節點的標籤與所屬類型的樣式（依加入順序） */
+export function styledNodeTags(file: TagSource, node: MindNode): { tag: Tag; style: TagTypeStyle }[] {
+  return nodeTags(file.tags, node).map((tag) => ({ tag, style: typeOfTag(file, tag).style }))
 }
 
 /** 節點的標籤改以名稱、顏色與類型名稱表示（複製用）；typeName 回傳標籤所屬類型的名稱 */

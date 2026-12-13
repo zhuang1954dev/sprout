@@ -1,6 +1,9 @@
 import type { CSSProperties } from 'react'
 import type { Size } from '../core/layout'
-import type { MindNode, NodeStyle, Segment } from '../core/model'
+import { isLightColor } from '../core/color'
+import type { MindNode, NodeShape, NodeStyle, Segment, Tag, TagAlign, TagPlacement, TagTypeStyle } from '../core/model'
+import type { TagFrame, TagGroupSize } from '../core/tagLayout'
+import { arrangeTags, contentWrapWidth, TAG_GAP } from '../core/tagLayout'
 import { parseNodeWidth } from '../core/nodeStyle'
 import { contentToHtml } from './contentDom'
 
@@ -11,6 +14,12 @@ export const PADDING_Y = 6
 /** 預設框線粗細（px） */
 export const BORDER = 1
 export const MIN_TEXT_WIDTH = 24
+
+/** 節點的一個標籤與所屬類型的樣式 */
+export interface StyledTag {
+  tag: Tag
+  style: TagTypeStyle
+}
 
 export function fontSizeOf(node: MindNode): number {
   return node.style.fontSize ?? (node.parentId === null ? 20 : 14)
@@ -86,43 +95,82 @@ export function clearMeasureCache() {
   tagCache.clear()
 }
 
-/** 標籤膠囊列與膠囊的樣式（節點與量測共用） */
-export const TAG_ROW_CLASS = 'mind-tags mt-1 flex justify-center gap-1 whitespace-nowrap'
-export const TAG_CHIP_CLASS = 'rounded-full px-1.5 text-12 leading-4.5'
+/** 標籤膠囊的行內樣式（節點與量測共用）：位置、形狀、框線、填色、字級依類型；形狀「跟節點相同」用 nodeShape */
+export function tagChipStyle(color: string, style: TagTypeStyle, nodeShape: NodeShape): Record<string, string> {
+  const shape = style.shape === 'node' ? nodeShape : style.shape
+  const lineHeight = Math.round(style.fontSize * 1.5)
+  const paddingX = Math.round(style.fontSize / 2) * (shape === 'ellipse' ? 2 : 1)
+  const css: Record<string, string> = {
+    display: 'inline-block',
+    boxSizing: 'border-box',
+    whiteSpace: 'nowrap',
+    fontSize: `${style.fontSize}px`,
+    lineHeight: `${lineHeight}px`,
+    padding: `0 ${paddingX}px`,
+    borderRadius: shape === 'rounded' ? '9999px' : shape === 'ellipse' ? '50%' : '0',
+    background: style.fill && shape !== 'underline' ? color : 'transparent',
+    color: style.fill && shape !== 'underline' ? (isLightColor(color) ? '#1a202c' : '#ffffff') : color,
+  }
+  const width = shape === 'underline' ? Math.max(style.borderWidth, 1) : style.borderWidth
+  if (width > 0) {
+    const side = shape === 'underline' ? 'borderBottom' : 'border'
+    css[side] = `${width}px ${style.borderStyle} ${color}`
+  }
+  return css
+}
+
+/** 同一位置的膠囊群組：上下方橫排、左右邊直排，膠囊間距 4px */
+export function tagGroupStyle(placement: TagPlacement): Record<string, string> {
+  const column = placement.endsWith('left') || placement.endsWith('right')
+  return {
+    display: 'flex',
+    flexDirection: column ? 'column' : 'row',
+    alignItems: column ? (placement.endsWith('left') ? 'flex-end' : 'flex-start') : 'center',
+    gap: `${TAG_GAP}px`,
+    whiteSpace: 'nowrap',
+  }
+}
+
+/** 節點的標籤依位置分組（依加入順序）；群組的對齊用第一個膠囊所屬類型的對齊 */
+export function groupTags(tags: readonly StyledTag[]): { placement: TagPlacement; align: TagAlign; tags: StyledTag[] }[] {
+  const groups = new Map<TagPlacement, { placement: TagPlacement; align: TagAlign; tags: StyledTag[] }>()
+  for (const item of tags) {
+    const { placement, align } = item.style
+    const group = groups.get(placement)
+    if (group) group.tags.push(item)
+    else groups.set(placement, { placement, align, tags: [item] })
+  }
+  return [...groups.values()]
+}
 
 const tagCache = new Map<string, Size>()
 let tagProbe: HTMLDivElement | null = null
 
-/** 標籤膠囊列的大小（含與內容之間的間距）；沒有標籤時為 0 */
-export function measureTags(names: readonly string[]): Size {
-  if (names.length === 0) return { width: 0, height: 0 }
-  const key = JSON.stringify(names)
+/** 一個膠囊群組的大小 */
+function measureTagGroup(placement: TagPlacement, tags: readonly StyledTag[], nodeShape: NodeShape): Size {
+  const key = JSON.stringify([placement, nodeShape, tags.map(({ tag, style }) => [tag.name, style])])
   const cached = tagCache.get(key)
   if (cached) return cached
   if (!tagProbe) {
     tagProbe = document.createElement('div')
-    tagProbe.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;display:inline-block;font-family:${FONT_FAMILY}`
+    tagProbe.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;font-family:${FONT_FAMILY}`
     document.body.appendChild(tagProbe)
   }
-  tagProbe.className = ''
-  const row = document.createElement('div')
-  row.className = TAG_ROW_CLASS
-  row.style.display = 'inline-flex'
-  for (const name of names) {
+  const group = document.createElement('div')
+  Object.assign(group.style, tagGroupStyle(placement), { display: 'inline-flex' })
+  for (const { tag, style } of tags) {
     const chip = document.createElement('span')
-    chip.className = TAG_CHIP_CLASS
-    chip.textContent = name
-    row.append(chip)
+    Object.assign(chip.style, tagChipStyle(tag.color, style, nodeShape))
+    chip.textContent = tag.name
+    group.append(chip)
   }
-  tagProbe.replaceChildren(row)
-  const rect = row.getBoundingClientRect()
-  const marginTop = parseFloat(getComputedStyle(row).marginTop) || 0
-  const size = { width: Math.ceil(rect.width), height: Math.ceil(rect.height + marginTop) }
+  tagProbe.replaceChildren(group)
+  const rect = group.getBoundingClientRect()
+  const size = { width: Math.ceil(rect.width), height: Math.ceil(rect.height) }
   tagCache.set(key, size)
   return size
 }
 
-/** 節點大小；編輯器量測原始文字時 formatted 為 false；tagNames 為節點標籤（顯示在內容下方） */
 /** 畫布上備註框的字體大小與內距（px），對應備註框的 text-12、px-2、py-1 */
 export const NOTE_FONT_SIZE = 12
 export const NOTE_PADDING_X = 8
@@ -174,15 +222,38 @@ export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
   return { width: size.width + (padding.x + border) * 2, height: size.height + (padding.y + border) * 2 }
 }
 
-export function measureNode(node: MindNode, content: Segment[] = node.content, formatted = true, tagNames: readonly string[] = []): Size {
+/**
+ * 節點與標籤膠囊的排列；編輯器量測原始文字時 formatted 為 false；
+ * tags 為節點的標籤與類型樣式，依類型位置放在內容的上下左右、節點外或框線上
+ */
+export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], content: Segment[] = node.content, formatted = true): TagFrame {
   const padding = paddingOf(node)
   const border = borderWidthOf(node)
-  const chrome = (padding.x + border) * 2
+  const chrome = { x: padding.x + border, y: padding.y + border }
+  const shape = node.style.shape ?? 'rounded'
+  const groups: TagGroupSize[] = groupTags(tags).map((group) => ({
+    placement: group.placement,
+    align: group.align,
+    ...measureTagGroup(group.placement, group.tags, shape),
+  }))
   const width = parseNodeWidth(node.width)
-  const size = measureContent(content, fontSizeOf(node), formatted, width === undefined ? undefined : Math.max(width - chrome, MIN_TEXT_WIDTH))
-  const tags = measureTags(tagNames)
-  return {
-    width: Math.max(size.width, tags.width) + chrome,
-    height: size.height + tags.height + (padding.y + border) * 2,
-  }
+  const wrap = width === undefined ? undefined : Math.max(contentWrapWidth(width, chrome.x, groups), MIN_TEXT_WIDTH)
+  return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width)
+}
+
+/** 節點大小（含節點內的標籤） */
+export function measureNode(node: MindNode, content: Segment[] = node.content, formatted = true, tags: readonly StyledTag[] = []): Size {
+  return nodeFrame(node, tags, content, formatted).size
+}
+
+/** 節點內距：讓內容剛好落在 frame 的內容區 */
+export function framePadding(node: MindNode, frame: TagFrame): string {
+  const border = borderWidthOf(node)
+  const side = (node.style.shape ?? 'rounded') === 'underline' ? 0 : border
+  const { content, size } = frame
+  const top = content.y - side
+  const left = content.x - side
+  const right = size.width - content.x - content.width - side
+  const bottom = size.height - content.y - content.height - border
+  return `${top}px ${right}px ${bottom}px ${left}px`
 }

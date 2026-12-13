@@ -37,18 +37,21 @@ export const TAG_SHAPES: readonly TagShape[] = ['node', 'rounded', 'rect', 'elli
 const BORDER_WIDTHS: readonly BorderWidth[] = [0, 1, 2, 3]
 const BORDER_STYLES: readonly BorderStyle[] = ['solid', 'dashed', 'dotted']
 
+/** 決定標籤外觀的檔案欄位 */
+export type TagSource = Pick<MindFile, 'tags' | 'tagTypes' | 'defaultTagType'>
+
 /** 檔案的類型清單；沒有時只有「一般」 */
-export function tagTypesOf(file: MindFile): Record<string, TagType> {
+export function tagTypesOf(file: TagSource): Record<string, TagType> {
   return file.tagTypes && Object.keys(file.tagTypes).length > 0 ? file.tagTypes : { [GENERAL_TAG_TYPE_ID]: GENERAL_TAG_TYPE }
 }
 
 /** 依名稱排序的類型清單 */
-export function sortedTagTypes(file: MindFile): TagType[] {
+export function sortedTagTypes(file: TagSource): TagType[] {
   return Object.values(tagTypesOf(file)).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** 預設類型的 ID：指定的類型不存在時，有「一般」用「一般」，否則用名稱排序第一個 */
-export function defaultTagTypeId(file: MindFile): string {
+export function defaultTagTypeId(file: TagSource): string {
   const types = tagTypesOf(file)
   const id = file.defaultTagType?.id
   if (id !== undefined && types[id]) return id
@@ -57,7 +60,7 @@ export function defaultTagTypeId(file: MindFile): string {
 }
 
 /** 標籤所屬的類型；沒有指定或已不存在時為預設類型 */
-export function typeOfTag(file: MindFile, tag: Tag): TagType {
+export function typeOfTag(file: TagSource, tag: Tag): TagType {
   const types = tagTypesOf(file)
   return (tag.typeId !== undefined && types[tag.typeId]) || types[defaultTagTypeId(file)]
 }

@@ -16,7 +16,7 @@ import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
-import { nodeTags, sortedTags } from '../core/tags'
+import { sortedTags, styledNodeTags } from '../core/tags'
 import { isSearchActive, searchCanvas } from '../core/search'
 import { SearchBar } from './SearchBar'
 import type { SearchState } from './searchState'
@@ -30,7 +30,7 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, noteBoxClass, noteBoxStyle, paddingOf } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
@@ -138,10 +138,12 @@ interface Props {
 export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, onOpenNote, search, onSearchChange }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
-  const fileTags = currentFile(state).tags
-  const tagsOfNode = (node: MindNode) => nodeTags(fileTags, node)
+  const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
+  const tagSource = useMemo(() => ({ tags: fileTags, tagTypes, defaultTagType }), [fileTags, tagTypes, defaultTagType])
+  const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
+  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node))
   const noteTypes = useNoteTypes()
-  const measure = useNodeMeasure(fileTags, noteTypes)
+  const measure = useNodeMeasure(tagSource, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
   const searching = isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
@@ -727,13 +729,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const node = canvas.nodes[id]
     const box = boxes[id]
     const fontSize = fontSizeOf(node)
-    const padding = paddingOf(node)
     return {
       left: x,
       top: y,
       width: box.width,
       height: box.height,
-      padding: `${padding.y}px ${padding.x}px`,
+      padding: framePadding(node, frameOf(node)),
       fontSize,
       lineHeight: `${lineHeightOf(fontSize)}px`,
       background: node.style.background,
@@ -954,7 +955,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onPointerUp={(e) => onNodePointerUp(e, id)}
             >
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
-              <TagChips tags={tagsOfNode(node)} />
+              <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
             </div>,
             node.note && box.note && (
               <div
@@ -1019,7 +1020,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           return (
             <div className={`${nodeClass(drop.nodeId)} pointer-events-none z-1 shadow-ghost`} style={nodeStyle(drop.nodeId, x, y)}>
               <NodeContent content={canvas.nodes[drop.nodeId].content} loadImage={loadImage} />
-              <TagChips tags={tagsOfNode(canvas.nodes[drop.nodeId])} />
+              <TagChips node={canvas.nodes[drop.nodeId]} tags={tagsOfNode(canvas.nodes[drop.nodeId])} frame={frameOf(canvas.nodes[drop.nodeId])} />
             </div>
           )
         })()}
@@ -1033,7 +1034,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             loadImage={loadImage}
             saveImage={saveImage}
             caretPos={editPos?.id === editingId ? editPos.pos : null}
-            tagNames={tagsOfNode(canvas.nodes[editingId]).map((tag) => tag.name)}
+            contentRect={frameOf(canvas.nodes[editingId]).content}
             startEditingAtEnd={startEditingAtEnd}
           />
         )}

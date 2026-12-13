@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import type { TagAlign, TagPlacement } from './model'
+import type { TagGroupSize } from './tagLayout'
+import { arrangeTags, BORDER_TAG_INSET, contentWrapWidth, TAG_GAP } from './tagLayout'
+
+const CONTENT = { width: 100, height: 20 }
+const CHROME = { x: 13, y: 7 }
+const group = (placement: TagPlacement, width = 40, height = 18, align: TagAlign = 'start'): TagGroupSize => ({ placement, align, width, height })
+const rectOf = (frame: ReturnType<typeof arrangeTags>, placement: TagPlacement) => frame.groups.find((g) => g.placement === placement)!.rect
+
+describe('arrangeTags', () => {
+  it('沒有標籤：節點為內容加內距與框線，沒有外距', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [])
+    expect(frame.size).toEqual({ width: 126, height: 34 })
+    expect(frame.content).toEqual({ x: 13, y: 7, width: 100, height: 20 })
+    expect(frame.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+  })
+
+  it('節點內下方：高度加上膠囊列，靠左對齊內容區；寬度取較寬者', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [group('inside-bottom', 140)])
+    expect(frame.size).toEqual({ width: 166, height: 34 + 18 + TAG_GAP })
+    expect(rectOf(frame, 'inside-bottom')).toEqual({ x: 13, y: 7 + 20 + TAG_GAP, width: 140, height: 18 })
+    expect(frame.content.x).toBe(13 + 20)
+  })
+
+  it('節點內上方、置中與靠右', () => {
+    const center = arrangeTags(CONTENT, CHROME, [group('inside-top', 40, 18, 'center')])
+    expect(rectOf(center, 'inside-top')).toEqual({ x: 13 + 30, y: 7, width: 40, height: 18 })
+    expect(center.content.y).toBe(7 + 18 + TAG_GAP)
+    const end = arrangeTags(CONTENT, CHROME, [group('inside-top', 40, 18, 'end')])
+    expect(rectOf(end, 'inside-top').x).toBe(13 + 60)
+  })
+
+  it('節點內左右：寬度加上膠囊欄，內容在中間；直排靠上、置中、靠下', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [group('inside-left', 30, 40), group('inside-right', 20, 18, 'end')])
+    expect(frame.size).toEqual({ width: 26 + 30 + TAG_GAP + 100 + TAG_GAP + 20, height: 14 + 40 })
+    expect(rectOf(frame, 'inside-left')).toEqual({ x: 13, y: 7, width: 30, height: 40 })
+    expect(frame.content).toEqual({ x: 13 + 30 + TAG_GAP, y: 7 + 10, width: 100, height: 20 })
+    expect(rectOf(frame, 'inside-right')).toEqual({ x: frame.size.width - 13 - 20, y: 7 + 22, width: 20, height: 18 })
+  })
+
+  it('節點外：在框外 4px，不改變節點大小，外距為超出的距離', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [group('outside-top'), group('outside-right', 30, 18, 'center'), group('outside-bottom', 200, 18, 'center')])
+    expect(frame.size).toEqual({ width: 126, height: 34 })
+    expect(rectOf(frame, 'outside-top')).toEqual({ x: 0, y: -TAG_GAP - 18, width: 40, height: 18 })
+    expect(rectOf(frame, 'outside-right')).toEqual({ x: 126 + TAG_GAP, y: 8, width: 30, height: 18 })
+    expect(rectOf(frame, 'outside-bottom')).toEqual({ x: -37, y: 34 + TAG_GAP, width: 200, height: 18 })
+    expect(frame.margin).toEqual({ top: 22, right: 37, bottom: 22, left: 37 })
+  })
+
+  it('節點外左邊：外距為膠囊寬度加間距', () => {
+    expect(arrangeTags(CONTENT, CHROME, [group('outside-left', 50)]).margin).toEqual({ top: 0, right: 0, bottom: 0, left: 50 + TAG_GAP })
+  })
+
+  it('框線上：膠囊中線對齊上、下框線，靠左時離邊緣 8px；改字級（高度）後仍對齊', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [group('border-top', 40, 18), group('border-bottom', 40, 24, 'end')])
+    const top = rectOf(frame, 'border-top')
+    const bottom = rectOf(frame, 'border-bottom')
+    expect(top).toEqual({ x: BORDER_TAG_INSET, y: -9, width: 40, height: 18 })
+    expect(top.y + top.height / 2).toBe(0)
+    expect(bottom.y + bottom.height / 2).toBe(frame.size.height)
+    expect(bottom.x).toBe(126 - BORDER_TAG_INSET - 40)
+    expect(frame.margin).toEqual({ top: 9, right: 0, bottom: 12, left: 0 })
+  })
+
+  it('固定寬度：節點寬度固定，內容換行寬度扣掉節點內左右的膠囊', () => {
+    const groups = [group('inside-left', 30)]
+    expect(contentWrapWidth(200, CHROME.x, groups)).toBe(200 - 26 - 30 - TAG_GAP)
+    const frame = arrangeTags({ width: 200 - 26 - 30 - TAG_GAP, height: 40 }, CHROME, groups, 200)
+    expect(frame.size.width).toBe(200)
+  })
+})
