@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
-import { computeLayout } from '../core/layout'
+import { computeLayout, NOTE_GAP } from '../core/layout'
+import { isNoteShown } from '../core/noteDisplay'
 import type { BorderStyle, MindNode } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -76,6 +77,8 @@ const GHOST_LIFT = 24
 const DOUBLE_CLICK_GUARD_MS = 600
 /** 關聯線箭頭大小（畫布座標） */
 const ARROW_SIZE = 9
+/** 關聯線標籤的高度（px），對應標籤的 leading-5 */
+const RELATION_LABEL_HEIGHT = 20
 /** 關聯線可點選的寬度（畫布座標） */
 const RELATION_HIT_WIDTH = 14
 /** 關聯線圖層超出節點範圍的留白，讓往外彎的線也能點選 */
@@ -790,7 +793,24 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {shapes.map(({ relation, curve }) => {
         if ((!relation.label && !relation.note) || relation.id === labelEditId) return null
         const at = pointAt(curve, relation.labelPosition ?? 0.5)
-        return (
+        const noteShown = relation.note !== undefined && isNoteShown(relation, noteTypes)
+        const noteBox = noteShown && (
+          <div
+            key={`${relation.id}-note-box`}
+            className="mind-note-box absolute box-border -translate-x-1/2 cursor-pointer rounded-md border border-line bg-tile px-2 py-1 text-left text-12 whitespace-pre text-muted"
+            style={{
+              left: at.x,
+              // 標籤正下方；沒有標籤時放在標籤（備註圖示）的位置
+              top: relation.label ? at.y + RELATION_LABEL_HEIGHT / 2 + NOTE_GAP : at.y - RELATION_LABEL_HEIGHT / 2,
+              lineHeight: `${lineHeightOf(NOTE_FONT_SIZE)}px`,
+            }}
+            onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
+          >
+            <NodeContent content={relation.note!} loadImage={loadImage} />
+          </div>
+        )
+        if (!relation.label && noteShown) return noteBox
+        return [
           <div
             key={relation.id}
             data-relation-id={relation.id}
@@ -803,7 +823,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             }}
           >
             {relation.label}
-            {relation.note && (
+            {relation.note && !noteShown && (
               <NoteIcon
                 className="ml-0.5 border-none bg-transparent align-middle"
                 onOpen={() => {
@@ -813,8 +833,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 }}
               />
             )}
-          </div>
-        )
+          </div>,
+          noteBox,
+        ]
       })}
       {selectedShape && labelEditId === null && (
         <svg {...layerProps}>
