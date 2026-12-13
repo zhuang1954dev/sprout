@@ -179,8 +179,13 @@ function renewSegment(segment: Segment, ids: IdMaps): Segment {
   return segment
 }
 
+/** 備註類型不在帳號的類型清單中（或沒有備註）時改為無類型 */
+function keepNoteType(item: { note?: Segment[]; noteType?: string }, noteTypeIds: ReadonlySet<string>) {
+  if (!item.note || typeof item.noteType !== 'string' || !noteTypeIds.has(item.noteType)) delete item.noteType
+}
+
 /** 畫布、節點與關聯線換新 ID，父子關係、關聯線兩端、圖片 ID 與畫布連結一併換掉 */
-function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string): Canvas {
+function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string, noteTypeIds: ReadonlySet<string>): Canvas {
   const nodes: Record<string, MindNode> = {}
   for (const node of Object.values(canvas.nodes)) {
     const id = ids.nodes.get(node.id)!
@@ -193,6 +198,7 @@ function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string): Canva
       style: sanitizeStyle(node.style),
     }
     if (node.note) nodes[id].note = node.note.map((segment) => renewSegment(segment, ids))
+    keepNoteType(nodes[id], noteTypeIds)
   }
   const renewed: Canvas = { ...canvas, id: ids.canvases.get(canvas.id)!, rootId: ids.nodes.get(canvas.rootId)!, nodes }
   delete renewed.relations
@@ -204,14 +210,23 @@ function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string): Canva
       targetId: ids.nodes.get(relation.targetId)!,
     }
     if (relation.note) renewedRelation.note = relation.note.map((segment) => renewSegment(segment, ids))
+    keepNoteType(renewedRelation, noteTypeIds)
     return renewedRelation
   })
   if (relations.length > 0) renewed.relations = Object.fromEntries(relations.map((relation) => [relation.id, relation]))
   return renewed
 }
 
-/** 匯入為新檔案：檔案、畫布、節點與圖片換新 ID，內容不變；不帶入所屬資料夾與釘選 */
-export function prepareImport(data: ExportedFile, createId: () => string, now: number = Date.now()): ImportedFile {
+/**
+ * 匯入為新檔案：檔案、畫布、節點與圖片換新 ID，內容不變；不帶入所屬資料夾與釘選；
+ * 備註類型不在 noteTypeIds（帳號的類型清單）中時改為無類型
+ */
+export function prepareImport(
+  data: ExportedFile,
+  createId: () => string,
+  now: number = Date.now(),
+  noteTypeIds: ReadonlySet<string> = new Set(),
+): ImportedFile {
   const assetIds = new Map<string, string>()
   const assets: ImportedFile['assets'] = []
   for (const [oldId, dataUrl] of Object.entries(data.assets)) {
@@ -224,7 +239,7 @@ export function prepareImport(data: ExportedFile, createId: () => string, now: n
     nodes: new Map(data.file.canvases.flatMap((canvas) => Object.keys(canvas.nodes).map((id) => [id, createId()]))),
     assets: assetIds,
   }
-  const canvases = data.file.canvases.map((canvas) => renewCanvas(canvas, ids, createId))
+  const canvases = data.file.canvases.map((canvas) => renewCanvas(canvas, ids, createId, noteTypeIds))
   const file = sanitizeTags({ ...data.file, id: createId(), canvases, updatedAt: now })
   // 匯入的檔案不放資料夾、不釘選（資料夾 zip 匯入時另外設定）
   delete file.folderId

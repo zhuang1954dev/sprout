@@ -4,6 +4,7 @@ import { extractTree } from './clipboardTree'
 import type { Canvas } from './model'
 import { addChild, createCanvas, setCollapsed, setStyle, updateContent } from './operations'
 import { addRelation, relationsOf } from './relations'
+import { setNote, setNoteType } from './note'
 import { replaceTree } from './replaceTree'
 
 const node = (label: string, children: ClipNode[] = []): ClipNode => ({
@@ -99,6 +100,18 @@ describe('replaceTree', () => {
     expect(Object.keys(next.nodes)).toHaveLength(5000)
     expect(next.nodes[last].content).toEqual([{ type: 'text', text: '改' }])
     expect(next.nodes.n4998).toBe(canvas.nodes.n4998)
+  })
+})
+
+describe('備註類型', () => {
+  it('套用時有備註的節點保留原本的備註類型', () => {
+    const { file, a } = sample()
+    const target = { kind: 'node', id: a } as const
+    const typed = setNoteType(setNote(file, target, [{ type: 'text', text: '備註' }], 100), target, 't1', 100)
+    const next = replaceTree(typed, node('根', [{ ...node('甲改', [node('甲一')]), note: [{ type: 'text', text: '新備註' }] }, node('乙')]), 200)
+    expect(next.nodes[a].noteType).toBe('t1')
+    const cleared = replaceTree(typed, node('根', [node('甲改', [node('甲一')]), node('乙')]), 200)
+    expect('noteType' in cleared.nodes[a]).toBe(false)
   })
 })
 

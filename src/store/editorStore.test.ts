@@ -465,6 +465,22 @@ describe('editorStore', () => {
       expect(file(store).nodes[a].note).toEqual([{ type: 'text', text: '備註' }])
     })
 
+    it('設定備註類型算一步，可以復原；沒有改變時不新增復原紀錄', () => {
+      const { store, a } = setup()
+      const target = { kind: 'node', id: a } as const
+      store.setNote(target, [{ type: 'text', text: '備註' }])
+      store.setNoteType(target, 't1')
+      expect(file(store).nodes[a].noteType).toBe('t1')
+      const before = store.getState().history
+      store.setNoteType(target, 't1')
+      expect(store.getState().history).toBe(before)
+      store.undo()
+      expect(file(store).nodes[a].noteType).toBeUndefined()
+      expect(file(store).nodes[a].note).toEqual([{ type: 'text', text: '備註' }])
+      store.redo()
+      expect(file(store).nodes[a].noteType).toBe('t1')
+    })
+
     it('內容沒有改變時不新增復原紀錄', () => {
       const { store, a } = setup()
       const before = store.getState().history

@@ -1,6 +1,7 @@
 import { sameFolder } from '../core/folders'
 import { sameFile } from '../core/mergeFile'
 import type { Folder, MindFile } from '../core/model'
+import type { NoteTypeSettings } from '../core/noteTypes'
 import type { Palette } from '../core/palette'
 import type { ShortcutSettings } from '../core/shortcuts'
 import type {
@@ -12,6 +13,7 @@ import type {
   LastSession,
   LastSessionStorage,
   MindStorage,
+  NoteTypeStorage,
   PaletteStorage,
   ShortcutSettingsStorage,
   SyncRecord,
@@ -31,6 +33,7 @@ const META = 'meta'
 const LAST_SESSION = 'lastSession'
 const SHORTCUTS = 'shortcuts'
 const PALETTE = 'palette'
+const NOTE_TYPES = 'noteTypes'
 
 function result<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -87,7 +90,7 @@ function removeFile(t: IDBTransaction, id: string) {
 export function createIndexedDbStorage(
   factory: IDBFactory = indexedDB,
   name: string = DB_NAME,
-): MindStorage & FolderStorage & FolderSyncStorage & SyncStorage & LastSessionStorage & ShortcutSettingsStorage & PaletteStorage {
+): MindStorage & FolderStorage & FolderSyncStorage & SyncStorage & LastSessionStorage & ShortcutSettingsStorage & PaletteStorage & NoteTypeStorage {
   let database: Promise<IDBDatabase> | null = null
   const db = () => (database ??= openDatabase(factory, name))
 
@@ -198,5 +201,7 @@ export function createIndexedDbStorage(
     saveShortcutSettings: (settings) => write([META], (t) => t.objectStore(META).put(settings, SHORTCUTS)),
     getPalette: () => read<Palette | undefined>(META, (s) => s.get(PALETTE)),
     savePalette: (palette) => write([META], (t) => t.objectStore(META).put(palette, PALETTE)),
+    getNoteTypes: () => read<NoteTypeSettings | undefined>(META, (s) => s.get(NOTE_TYPES)),
+    saveNoteTypes: (settings) => write([META], (t) => t.objectStore(META).put(settings, NOTE_TYPES)),
   }
 }

@@ -21,18 +21,37 @@ export function noteOf(canvas: Canvas, target: NoteTarget): Segment[] | undefine
   return target.kind === 'node' ? canvas.nodes[target.id]?.note : relationsOf(canvas)[target.id]?.note
 }
 
-/** 保存備註；內容沒有改變或目標不存在時回傳原畫布；清空即刪除備註 */
+/** 備註的類型 ID；無類型時為 undefined */
+export function noteTypeIdOf(canvas: Canvas, target: NoteTarget): string | undefined {
+  return target.kind === 'node' ? canvas.nodes[target.id]?.noteType : relationsOf(canvas)[target.id]?.noteType
+}
+
+/** 設定備註的類型（undefined 為無類型）；沒有改變或目標不存在時回傳原畫布 */
+export function setNoteType(canvas: Canvas, target: NoteTarget, typeId: string | undefined, now: number = Date.now()): Canvas {
+  if (target.kind === 'relation') return updateRelation(canvas, target.id, { noteType: typeId }, now)
+  const node = canvas.nodes[target.id]
+  if (!node || node.noteType === typeId) return canvas
+  const updated = { ...node, updatedAt: now }
+  if (typeId === undefined) delete updated.noteType
+  else updated.noteType = typeId
+  return { ...canvas, nodes: { ...canvas.nodes, [node.id]: updated }, updatedAt: now }
+}
+
+/** 保存備註；內容沒有改變或目標不存在時回傳原畫布；清空即刪除備註（連同類型） */
 export function setNote(canvas: Canvas, target: NoteTarget, note: Segment[], now: number = Date.now()): Canvas {
   const next = normalizeNote(note)
   if (target.kind === 'relation') {
     const relation = relationsOf(canvas)[target.id]
     if (!relation || noteEquals(relation.note, next)) return canvas
-    return updateRelation(canvas, target.id, { note: next }, now)
+    return updateRelation(canvas, target.id, next ? { note: next } : { note: undefined, noteType: undefined }, now)
   }
   const node = canvas.nodes[target.id]
   if (!node || noteEquals(node.note, next)) return canvas
   const updated = { ...node, updatedAt: now }
   if (next) updated.note = next
-  else delete updated.note
+  else {
+    delete updated.note
+    delete updated.noteType
+  }
   return { ...canvas, nodes: { ...canvas.nodes, [node.id]: updated }, updatedAt: now }
 }

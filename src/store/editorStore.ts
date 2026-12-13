@@ -10,7 +10,7 @@ import * as history from './history'
 import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
-import { setNote } from '../core/note'
+import { setNote, setNoteType } from '../core/note'
 import * as tags from '../core/tags'
 import { DEFAULT_PALETTE } from '../core/palette'
 
@@ -61,6 +61,8 @@ export interface EditorStore {
   updateContent(id: string, content: Segment[]): void
   /** 保存節點或關聯線的備註（預設為目前畫布）；內容有改變才算一步，保留選取與編輯狀態；清空即刪除備註 */
   setNote(target: NoteTarget, note: Segment[], canvasId?: string): void
+  /** 設定備註的類型（undefined 為無類型），算一步 */
+  setNoteType(target: NoteTarget, typeId: string | undefined, canvasId?: string): void
   /** 以名稱替目前畫布的節點加上標籤（同名沿用，否則以 color 新增）；以下標籤操作有改變才算一步，保留選取 */
   addTag(nodeId: string, name: string, color: string): void
   /** 替目前畫布的節點貼上或撕下標籤 */
@@ -165,11 +167,13 @@ export interface EditorStoreOptions {
   onNodeLimit?: () => void
   /** 貼上或套用 Markdown 時新增標籤所用的顏色（依序使用）；預設為預設色票的第 2～7 色 */
   tagColors?: () => readonly string[]
+  /** 帳號備註類型清單中的類型 ID；貼上時不在其中的類型改為無類型 */
+  noteTypeIds?: () => ReadonlySet<string>
 }
 
 export function createEditorStore(
   file: MindFile,
-  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE) }: EditorStoreOptions = {},
+  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE), noteTypeIds = () => new Set() }: EditorStoreOptions = {},
 ): EditorStore {
   let state: EditorState = {
     history: history.createHistory(file),
@@ -340,7 +344,7 @@ export function createEditorStore(
     pasteChildren(parentId, trees, relations = []) {
       const now = Date.now()
       const { file: base, idOf } = resolveClipTags(trees, now)
-      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf)
+      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf, noteTypeIds())
       if (ids.length > 0) applyCanvas(next, ids[0], null, base)
     },
     replaceTree(root) {
@@ -361,6 +365,14 @@ export function createEditorStore(
       const current = ops.findCanvas(currentFile(state), canvasId)
       if (!current) return
       const next = setNote(current, target, note)
+      if (next === current) return
+      previewBase = null
+      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+    },
+    setNoteType(target, typeId, canvasId = state.canvasId) {
+      const current = ops.findCanvas(currentFile(state), canvasId)
+      if (!current) return
+      const next = setNoteType(current, target, typeId)
       if (next === current) return
       previewBase = null
       setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })

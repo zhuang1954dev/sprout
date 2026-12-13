@@ -15,6 +15,9 @@ describe('settingsTab', () => {
   })
 
   it('記住上次的頁籤', () => {
+    const notes = memoryStorage()
+    createSettingsTabStorage(notes).set('noteTypes')
+    expect(createSettingsTabStorage(notes).get()).toBe('noteTypes')
     const backing = memoryStorage()
     createSettingsTabStorage(backing).set('palette')
     expect(createSettingsTabStorage(backing).get()).toBe('palette')
