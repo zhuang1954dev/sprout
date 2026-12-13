@@ -4,7 +4,7 @@ import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
 import { normalizeNote } from './note'
 import type { NoteDisplay } from './noteDisplay'
 import { parseNoteDisplay } from './noteDisplay'
-import { sanitizeStyle } from './nodeStyle'
+import { parseNoteStyle, sanitizeStyle } from './nodeStyle'
 import type { RelationBody } from './relations'
 import { parseRelationBody, relationsOf } from './relations'
 import type { ClipTag } from './tags'
@@ -22,6 +22,8 @@ export interface ClipNode {
   noteType?: string
   /** 備註手動設定的展開狀態；依類型預設時省略 */
   noteDisplay?: NoteDisplay
+  /** 備註自己的樣式；沒有時省略 */
+  noteStyle?: NodeStyle
   /** 標籤（依名稱對應）；沒有時省略 */
   tags?: ClipTag[]
   /** 原本的節點 ID，只用來對應同一次複製中的關聯線兩端 */
@@ -35,6 +37,7 @@ export interface ClipRelation extends RelationBody {
   note?: Segment[]
   noteType?: string
   noteDisplay?: NoteDisplay
+  noteStyle?: NodeStyle
 }
 
 /** 本工具剪貼簿格式：節點分支或編輯中選取的內容 */
@@ -51,6 +54,7 @@ export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string
     if (node.note) clip.note = node.note
     if (node.note && node.noteType) clip.noteType = node.noteType
     if (node.note && node.noteDisplay) clip.noteDisplay = node.noteDisplay
+    if (node.note && node.noteStyle) clip.noteStyle = node.noteStyle
     const clipTags = clipTagsOf(tags, node)
     if (clipTags.length > 0) clip.tags = clipTags
     return clip
@@ -83,7 +87,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
   }
   return Object.values(relationsOf(canvas))
     .filter((relation) => refs.has(relation.sourceId) && refs.has(relation.targetId))
-    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note, noteType, noteDisplay }) => ({
+    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note, noteType, noteDisplay, noteStyle }) => ({
       sourceRef: sourceId,
       targetRef: targetId,
       label,
@@ -94,6 +98,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
       ...(note && { note }),
       ...(note && noteType && { noteType }),
       ...(note && noteDisplay && { noteDisplay }),
+      ...(note && noteStyle && { noteStyle }),
     }))
 }
 
@@ -109,18 +114,20 @@ export function collectTags(trees: ClipNode[]): ClipTag[] {
   return tags
 }
 
-/** 貼上的備註類型：有備註且類型在 noteTypeIds 中才保留，其餘為無類型；展開狀態只保留合法值 */
+/** 貼上的備註類型：有備註且類型在 noteTypeIds 中才保留，其餘為無類型；展開狀態與樣式只保留合法值 */
 function keptNoteType(
   note: Segment[] | undefined,
-  clip: { noteType?: unknown; noteDisplay?: unknown },
+  clip: { noteType?: unknown; noteDisplay?: unknown; noteStyle?: unknown },
   noteTypeIds: ReadonlySet<string>,
-): { noteType?: string; noteDisplay?: NoteDisplay } {
+): { noteType?: string; noteDisplay?: NoteDisplay; noteStyle?: NodeStyle } {
   if (!note) return {}
   const { noteType } = clip
   const noteDisplay = parseNoteDisplay(clip.noteDisplay)
+  const noteStyle = parseNoteStyle(clip.noteStyle)
   return {
     ...(typeof noteType === 'string' && noteTypeIds.has(noteType) && { noteType }),
     ...(noteDisplay && { noteDisplay }),
+    ...(noteStyle && { noteStyle }),
   }
 }
 

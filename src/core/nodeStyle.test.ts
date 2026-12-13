@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeStyle } from './nodeStyle'
+import { mergeStyle, parseNoteStyle, sanitizeStyle } from './nodeStyle'
 
 describe('sanitizeStyle', () => {
   it('保留合法欄位', () => {
@@ -49,5 +49,22 @@ describe('sanitizeStyle', () => {
     expect(sanitizeStyle(border)).toEqual(border)
     expect(sanitizeStyle({ borderColor: 'abc', borderWidth: 4, borderStyle: 'double' })).toEqual({})
     expect(sanitizeStyle({ borderWidth: '2' })).toEqual({})
+  })
+})
+
+describe('mergeStyle', () => {
+  it('合併修改，undefined 的項目移除；沒有變化時回傳原物件', () => {
+    const style = { background: '#fff', fontSize: 14 }
+    expect(mergeStyle(style, { fontSize: undefined, color: '#000' })).toEqual({ background: '#fff', color: '#000' })
+    expect(mergeStyle(style, { fontSize: 14 })).toBe(style)
+    expect(mergeStyle(style, { shape: undefined })).toBe(style)
+  })
+})
+
+describe('parseNoteStyle', () => {
+  it('只保留合法欄位，沒有欄位時為 undefined', () => {
+    expect(parseNoteStyle({ background: '#ffffff', fontSize: 13 })).toEqual({ background: '#ffffff' })
+    expect(parseNoteStyle({ fontSize: 13 })).toBeUndefined()
+    expect(parseNoteStyle('x')).toBeUndefined()
   })
 })

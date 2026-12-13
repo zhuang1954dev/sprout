@@ -10,7 +10,7 @@ import * as history from './history'
 import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
-import { setNote, setNoteType } from '../core/note'
+import { setNote, setNoteStyle, setNoteType } from '../core/note'
 import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
@@ -92,6 +92,10 @@ export interface EditorStore {
   setStyle(patch: Partial<NodeStyle>): void
   /** 預覽選取節點的樣式：畫面立即更新，不新增復原紀錄（例如拖曳透明度滑桿時） */
   previewStyle(patch: Partial<NodeStyle>): void
+  /** 修改選取節點或關聯線的備註樣式（undefined 的項目回到類型樣式）；有預覽時以預覽前為基準，算一步；編輯中時仍在編輯中 */
+  setNoteStyle(patch: Partial<NodeStyle>): void
+  /** 預覽備註樣式：畫面立即更新，不新增復原紀錄 */
+  previewNoteStyle(patch: Partial<NodeStyle>): void
   /** 切換到另一個畫布並選取其根節點 */
   switchCanvas(canvasId: string): void
   /** 在最後新增畫布並切換過去 */
@@ -227,6 +231,14 @@ export function createEditorStore(
 
   /** 套用目前畫布的修改（base 為修改前已更新的檔案，例如新增了標籤）；都沒變時不新增紀錄 */
   /** 備註顯示：只改畫布，選取與編輯狀態不變 */
+  /** 選取的關聯線或節點 */
+  const selectedTarget = (): NoteTarget | null =>
+    state.selectedRelationId
+      ? { kind: 'relation', id: state.selectedRelationId }
+      : state.selectedId
+        ? { kind: 'node', id: state.selectedId }
+        : null
+
   const commitNoteShown = (targets: NoteTarget[], shown: boolean) => {
     const current = canvas()
     const next = setNoteShown(current, targets, shown, noteTypes())
@@ -435,12 +447,7 @@ export function createEditorStore(
       applyCanvas(next, selectedId && !isVisible(next, selectedId) ? firstLevelAncestor(next, selectedId) : selectedId)
     },
     toggleNoteShown() {
-      const { selectedId, selectedRelationId } = state
-      const target: NoteTarget | null = selectedRelationId
-        ? { kind: 'relation', id: selectedRelationId }
-        : selectedId
-          ? { kind: 'node', id: selectedId }
-          : null
+      const target = selectedTarget()
       if (!target) return
       const item = target.kind === 'node' ? canvas().nodes[target.id] : relationsOf(canvas())[target.id]
       if (!item?.note) return
@@ -473,6 +480,28 @@ export function createEditorStore(
       const current = ops.findCanvas(base, state.canvasId)
       if (!current) return
       const present = ops.replaceCanvas(base, ops.setStyle(current, selectedId, patch))
+      setState({ ...state, history: { ...previewBase, present } })
+    },
+    setNoteStyle(patch) {
+      if (previewBase) {
+        setState({ ...state, history: previewBase })
+        previewBase = null
+      }
+      const target = selectedTarget()
+      if (!target) return
+      const current = canvas()
+      const next = setNoteStyle(current, target, patch)
+      if (next === current) return
+      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+    },
+    previewNoteStyle(patch) {
+      const target = selectedTarget()
+      if (!target) return
+      previewBase ??= state.history
+      const base = previewBase.present
+      const current = ops.findCanvas(base, state.canvasId)
+      if (!current) return
+      const present = ops.replaceCanvas(base, setNoteStyle(current, target, patch))
       setState({ ...state, history: { ...previewBase, present } })
     },
     switchCanvas(canvasId) {

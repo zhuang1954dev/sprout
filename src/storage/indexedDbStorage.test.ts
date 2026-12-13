@@ -185,7 +185,7 @@ describe('同步紀錄', () => {
     expect(await storage.getNoteTypes()).toBeUndefined()
     const palette = { ...DEFAULT_PALETTE, updatedAt: 20 }
     await storage.savePalette(palette)
-    const settings = { untyped: { expanded: true }, types: [{ id: 't1', name: '說明', expanded: false }], updatedAt: 30 }
+    const settings = { untyped: { expanded: true, style: {} }, types: [{ id: 't1', name: '說明', expanded: false, style: {} }], updatedAt: 30 }
     await storage.saveNoteTypes(settings)
     expect(await storage.getNoteTypes()).toEqual(settings)
     expect(await storage.getPalette()).toEqual(palette)

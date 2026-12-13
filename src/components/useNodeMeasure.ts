@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Measure } from '../core/layout'
 import type { MindNode, Tag } from '../core/model'
+import { resolveNoteStyle } from '../core/note'
 import { isNoteShown } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { nodeTags } from '../core/tags'
@@ -27,7 +28,7 @@ export function useNodeMeasure(tags: Record<string, Tag> | undefined, noteTypes:
   return useMemo(
     () => (node: MindNode) => {
       const size = measure(node, nodeTags(tags, node).map((tag) => tag.name))
-      return node.note && isNoteShown(node, noteTypes) ? { ...size, note: measureNoteBox(node.note) } : size
+      return node.note && isNoteShown(node, noteTypes) ? { ...size, note: measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) } : size
     },
     [measure, tags, noteTypes],
   )
