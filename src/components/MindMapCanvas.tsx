@@ -11,7 +11,7 @@ import type { Rect, RelationCurve } from '../core/relationPath'
 import { arrowPath, controlFrom, curvePath, nearestT, pointAt, relationCurve } from '../core/relationPath'
 import type { NodeBox } from '../core/layout'
 import type { Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
-import { centerAt, centerOn, easeViewport, ensureVisible, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
 import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
 import type { EditorStore } from '../store/editorStore'
@@ -346,7 +346,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomInset) }
   const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean } | null>(null)
 
-  // 選取或編輯的節點改變、可見區域改變時置中（進入編輯時縮放設為 100%）；掛載時只記下目前狀態，保留還原的畫面位置
+  // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
   const currentId = editingId ?? (moving ? moveTargetId : null) ?? selectedId
   const currentBox = currentId ? boxes[currentId] : undefined
   const currentKey =
@@ -385,9 +385,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const motion = animationStore.getState()
     const run = () => {
       const from = viewportRef.current
-      const to = centerRequest.editing
-        ? centerOn(centerRequest.box, centerRequest.visible, 1)
-        : centerAt(from, centerRequest.box, centerRequest.visible)
+      const to = focusViewport(from, centerRequest.box, centerRequest.visible, {
+        move: motion.focusMove,
+        margin: VISIBLE_MARGIN,
+        scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
+      })
       if (!motion.enabled || motion.durationMs === 0) {
         setViewport(to)
         return
