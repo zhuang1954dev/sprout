@@ -119,6 +119,35 @@ export function centerAt(viewport: Viewport, box: Rect, size: ViewSize): Viewpor
   }
 }
 
+/** 聚焦節點時的畫面移動方式：置中、超出畫面才移動（移到剛好看得到）、不移動 */
+export type FocusViewMove = 'center' | 'visible' | 'none'
+
+/**
+ * 聚焦節點後的畫面位置。指定 scale 時先以節點中心為準縮放（節點在畫面上的位置不變），再依 move 移動：
+ * center 置中；visible 完全在 size 內不動，否則平移到距邊緣 margin 處；none 不平移
+ */
+export function focusViewport(
+  from: Viewport,
+  box: Rect,
+  size: ViewSize,
+  options: { move: FocusViewMove; margin: number; scale?: number },
+): Viewport {
+  let next = from
+  if (options.scale !== undefined) {
+    const scale = clampScale(options.scale)
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+    next = {
+      scale,
+      x: from.x + cx * from.scale - cx * scale,
+      y: from.y + cy * from.scale - cy * scale,
+    }
+  }
+  if (options.move === 'center') return centerAt(next, box, size)
+  if (options.move === 'visible') return ensureVisible(next, box, size, options.margin)
+  return next
+}
+
 /** 動畫進度 progress（0～1，超出範圍時取端點）對應的畫面位置，先快後慢 */
 export function easeViewport(from: Viewport, to: Viewport, progress: number): Viewport {
   const p = Math.min(1, Math.max(0, progress))

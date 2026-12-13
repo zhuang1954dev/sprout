@@ -1,9 +1,9 @@
 const KEY = 'sprout-settings-tab'
 
 /** 設定視窗的頁籤 */
-export type SettingsTab = 'shortcuts' | 'palette' | 'noteTypes' | 'animation'
+export type SettingsTab = 'shortcuts' | 'palette' | 'noteTypes' | 'view'
 
-export const SETTINGS_TABS: readonly SettingsTab[] = ['shortcuts', 'palette', 'noteTypes', 'animation']
+export const SETTINGS_TABS: readonly SettingsTab[] = ['shortcuts', 'palette', 'noteTypes', 'view']
 const DEFAULT_TAB: SettingsTab = 'shortcuts'
 
 /** 記住這台裝置上次使用的設定頁籤（不跨裝置同步） */

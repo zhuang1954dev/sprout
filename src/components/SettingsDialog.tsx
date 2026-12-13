@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { SettingsTab } from '../storage/settingsTab'
 import { createSettingsTabStorage, SETTINGS_TABS } from '../storage/settingsTab'
-import { AnimationSettings } from './AnimationSettings'
 import { NoteTypeSettings } from './NoteTypeSettings'
 import { PaletteSettings } from './PaletteSettings'
 import { ShortcutSettings } from './ShortcutSettings'
+import { ViewSettings } from './ViewSettings'
 import { panelBackdrop, panelHeader, panelHeading } from './ui'
 
 const tabStorage = createSettingsTabStorage()
@@ -13,7 +13,7 @@ const TAB_LABELS: Record<SettingsTab, string> = {
   shortcuts: '快捷鍵',
   palette: '色票',
   noteTypes: '備註類型',
-  animation: '動畫',
+  view: '畫面',
 }
 
 /** 設定：以頁籤切換各項設定，開啟時停在這台裝置上次使用的頁籤 */
@@ -53,7 +53,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         {tab === 'shortcuts' && <ShortcutSettings onClose={onClose} />}
         {tab === 'palette' && <PaletteSettings onClose={onClose} />}
         {tab === 'noteTypes' && <NoteTypeSettings onClose={onClose} />}
-        {tab === 'animation' && <AnimationSettings onClose={onClose} />}
+        {tab === 'view' && <ViewSettings onClose={onClose} />}
       </div>
     </>
   )
