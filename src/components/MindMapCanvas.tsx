@@ -28,7 +28,9 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, paddingOf } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, NOTE_FONT_SIZE, paddingOf } from './nodeAppearance'
+import { useNoteTypes } from './noteTypeContext'
+import type { NoteTarget } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { useNodeMeasure } from './useNodeMeasure'
@@ -133,7 +135,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const canvas = currentCanvas(state)
   const fileTags = currentFile(state).tags
   const tagsOfNode = (node: MindNode) => nodeTags(fileTags, node)
-  const measure = useNodeMeasure(fileTags)
+  const noteTypes = useNoteTypes()
+  const measure = useNodeMeasure(fileTags, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
   const searching = isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
@@ -453,7 +456,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const target = e.target as Element
-    if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon')) return
+    if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon, .mind-note-box')) return
     suppressClickRef.current = false
     const pointers = pointersRef.current
     const handle = target.closest<SVGElement>('.mind-relation-handle')
@@ -647,6 +650,20 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         else if (href) followLink(store, href)
       }, PREVIEW_DELAY_MS)
     }
+  }
+
+  /** 點備註框：點連結直接跳轉；其他地方選取該節點或線並開啟備註面板 */
+  const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
+    e.stopPropagation()
+    const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
+    if (href) {
+      followLink(store, href)
+      return
+    }
+    commitEditing()
+    if (target.kind === 'node') store.select(target.id)
+    else store.selectRelation(target.id)
+    onOpenNote?.()
   }
 
   const nodeClass = (id: string) => {
@@ -888,7 +905,17 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
               <TagChips tags={tagsOfNode(node)} />
             </div>,
-            node.note && id !== editingId && (
+            node.note && box.note && (
+              <div
+                key={`${id}-note-box`}
+                className="mind-note-box absolute box-border cursor-pointer rounded-md border border-line bg-tile px-2 py-1 text-left text-12 whitespace-pre text-muted"
+                style={{ left: box.note.x, top: box.note.y, width: box.note.width, height: box.note.height, lineHeight: `${lineHeightOf(NOTE_FONT_SIZE)}px` }}
+                onClick={(e) => openNoteBox(e, { kind: 'node', id })}
+              >
+                <NodeContent content={node.note} loadImage={loadImage} />
+              </div>
+            ),
+            node.note && !box.note && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"
