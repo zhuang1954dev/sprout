@@ -15,6 +15,11 @@ export type ShortcutAction =
   | 'toggleCollapsed'
   | 'toggleAllCollapsed'
   | 'addRelation'
+  | 'toggleNoteShown'
+  | 'showSubtreeNotes'
+  | 'hideSubtreeNotes'
+  | 'showAllNotes'
+  | 'hideAllNotes'
   | 'undo'
   | 'redo'
   | 'search'
@@ -54,6 +59,11 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleCollapsed', context: 'node', label: '收合／展開', defaults: ['Mod+Slash'] },
   { action: 'toggleAllCollapsed', context: 'node', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
+  { action: 'toggleNoteShown', context: 'node', label: '顯示／隱藏備註', defaults: [] },
+  { action: 'showSubtreeNotes', context: 'node', label: '展開子節點備註', defaults: [] },
+  { action: 'hideSubtreeNotes', context: 'node', label: '收起子節點備註', defaults: [] },
+  { action: 'showAllNotes', context: 'node', label: '全部展開備註', defaults: [] },
+  { action: 'hideAllNotes', context: 'node', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', label: '復原', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', label: '重做', defaults: ['Mod+Shift+Z'] },
   { action: 'search', context: 'node', label: '搜尋', defaults: ['Mod+F'] },

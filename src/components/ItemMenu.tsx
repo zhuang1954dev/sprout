@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 
 export interface MenuItem {
   label: string
@@ -9,8 +9,23 @@ export interface MenuItem {
   danger?: boolean
 }
 
-/** 「⋯」按鈕與下拉選單；點選單外或按 Esc 關閉 */
-export function ItemMenu({ label, items }: { label: string; items: MenuItem[] }) {
+const MORE_BUTTON =
+  'flex size-8 flex-none cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 text-subtle hover:bg-sidebar-active mobile:size-10'
+
+/** 「⋯」按鈕與下拉選單；點選單外或按 Esc 關閉。icon、buttonClassName 可換成其他按鈕 */
+export function ItemMenu({
+  label,
+  items,
+  icon = 'more',
+  buttonClassName = MORE_BUTTON,
+  disabled,
+}: {
+  label: string
+  items: MenuItem[]
+  icon?: IconName
+  buttonClassName?: string
+  disabled?: boolean
+}) {
   const button = useRef<HTMLButtonElement>(null)
   const [position, setPosition] = useState<CSSProperties | null>(null)
 
@@ -43,14 +58,16 @@ export function ItemMenu({ label, items }: { label: string; items: MenuItem[] })
         title={label}
         aria-haspopup="menu"
         aria-expanded={position !== null}
-        className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 text-subtle hover:bg-sidebar-active mobile:size-10"
+        disabled={disabled}
+        className={buttonClassName}
+        onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation()
           if (position) setPosition(null)
           else open()
         }}
       >
-        <Icon name="more" />
+        <Icon name={icon} />
       </button>
       {position && (
         <>

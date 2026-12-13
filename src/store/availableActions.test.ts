@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addChild, createFile, replaceCanvas } from '../core/operations'
-import { getAvailableActions } from './availableActions'
-import { createEditorStore } from './editorStore'
+import { getAvailableActions, getNoteDisplayActions } from './availableActions'
+import { createEditorStore, currentFile } from './editorStore'
 
 function setup() {
   const base = createFile('主題')
@@ -117,5 +117,36 @@ describe('getAvailableActions', () => {
     expect(actions(store)).toMatchObject({ expandAll: false, collapseAll: true })
     store.setAllCollapsed(true)
     expect(actions(store)).toMatchObject({ expandAll: true, collapseAll: false })
+  })
+})
+
+describe('getNoteDisplayActions', () => {
+  const settings = { untyped: { expanded: false }, types: [], updatedAt: 1 }
+
+  it('沒有備註時全部停用', () => {
+    const { store, a } = setup()
+    store.select(a)
+    expect(getNoteDisplayActions(store.getState(), settings)).toEqual({
+      toggle: false,
+      shown: false,
+      showSubtree: false,
+      hideSubtree: false,
+      showAll: false,
+      hideAll: false,
+    })
+  })
+
+  it('依選取項目與子節點的備註狀態啟用', () => {
+    const { store: base, a, a1, root } = setup()
+    const store = createEditorStore(currentFile(base.getState()), { noteTypes: () => settings })
+    store.setNote({ kind: 'node', id: a1 }, [{ type: 'text', text: '說明' }])
+    store.select(a)
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: false, showSubtree: true, hideSubtree: false, showAll: true })
+    store.setSubtreeNoteShown(true)
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ showSubtree: false, hideSubtree: true, hideAll: true })
+    store.select(a1)
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: true, shown: true })
+    store.select(root)
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: false, hideSubtree: true })
   })
 })
