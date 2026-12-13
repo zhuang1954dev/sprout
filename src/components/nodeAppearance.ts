@@ -224,9 +224,10 @@ export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
 
 /**
  * 節點與標籤膠囊的排列；編輯器量測原始文字時 formatted 為 false；
- * tags 為節點的標籤與類型樣式，依類型位置放在內容的上下左右、節點外或框線上
+ * tags 為節點的標籤與類型樣式，依類型位置放在內容的上下左右、節點外或框線上；
+ * note 為展開的備註框大小，放在節點內、內容與節點內下方膠囊的下方
  */
-export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], content: Segment[] = node.content, formatted = true): TagFrame {
+export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], content: Segment[] = node.content, formatted = true, note?: Size): TagFrame {
   const padding = paddingOf(node)
   const border = borderWidthOf(node)
   const chrome = { x: padding.x + border, y: padding.y + border }
@@ -238,7 +239,7 @@ export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], conte
   }))
   const width = parseNodeWidth(node.width)
   const wrap = width === undefined ? undefined : Math.max(contentWrapWidth(width, chrome.x, groups), MIN_TEXT_WIDTH)
-  return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width)
+  return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width, note)
 }
 
 /** 節點大小（含節點內的標籤） */

@@ -72,4 +72,16 @@ describe('arrangeTags', () => {
     const frame = arrangeTags({ width: 200 - 26 - 30 - TAG_GAP, height: 40 }, CHROME, groups, 200)
     expect(frame.size.width).toBe(200)
   })
+
+  it('備註框在節點內、內容與節點內下方膠囊的下方 4px，水平置中；節點寬高包含備註框', () => {
+    const frame = arrangeTags(CONTENT, CHROME, [group('inside-bottom', 40)], undefined, { width: 160, height: 30 })
+    expect(frame.size).toEqual({ width: 160 + 26, height: 14 + 20 + TAG_GAP + 18 + TAG_GAP + 30 })
+    expect(frame.note).toEqual({ x: 13, y: 7 + 20 + TAG_GAP + 18 + TAG_GAP, width: 160, height: 30 })
+    expect(frame.content.x).toBe(13 + 30)
+    expect(frame.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+  })
+
+  it('沒有展開備註時沒有 note', () => {
+    expect(arrangeTags(CONTENT, CHROME, []).note).toBeUndefined()
+  })
 })

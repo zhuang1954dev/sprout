@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Measure } from '../core/layout'
+import type { Measure, Size } from '../core/layout'
 import type { MindNode } from '../core/model'
 import { resolveNoteStyle } from '../core/note'
 import { isNoteShown } from '../core/noteDisplay'
@@ -9,10 +9,10 @@ import type { TagSource } from '../core/tagTypes'
 import type { StyledTag } from './nodeAppearance'
 import { clearMeasureCache, measureNoteBox, nodeFrame } from './nodeAppearance'
 
-const createMeasure = () => (node: MindNode, tags: readonly StyledTag[]) => nodeFrame(node, tags)
+const createMeasure = () => (node: MindNode, tags: readonly StyledTag[], note?: Size) => nodeFrame(node, tags, node.content, true, note)
 
 /**
- * 回傳節點量測函式（含標籤膠囊、節點外標籤佔的空間與展開的備註框）；
+ * 回傳節點量測函式（含標籤膠囊、節點外標籤佔的空間與節點內展開的備註框）；
  * 字型載入完成、標籤清單或備註類型設定改變時換成新的函式，讓版面重新量測
  */
 export function useNodeMeasure(tags: TagSource, noteTypes: NoteTypeSettings): Measure {
@@ -29,9 +29,9 @@ export function useNodeMeasure(tags: TagSource, noteTypes: NoteTypeSettings): Me
   }, [])
   return useMemo(
     () => (node: MindNode) => {
-      const frame = measure(node, styledNodeTags(tags, node))
-      const size = { ...frame.size, margin: frame.margin }
-      return node.note && isNoteShown(node, noteTypes) ? { ...size, note: measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) } : size
+      const note = node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined
+      const frame = measure(node, styledNodeTags(tags, node), note)
+      return { ...frame.size, margin: frame.margin }
     },
     [measure, tags, noteTypes],
   )
