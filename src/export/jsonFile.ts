@@ -1,7 +1,7 @@
 import { isNoteField, isSegment } from '../core/content'
 import { remapCanvasLinks } from '../core/linkSyntax'
 import type { Canvas, MindFile, MindNode, NodeStyle, Relation, Segment } from '../core/model'
-import { parseNoteStyle, sanitizeStyle } from '../core/nodeStyle'
+import { parseNodeWidth, parseNoteStyle, sanitizeStyle } from '../core/nodeStyle'
 import type { NoteDisplay } from '../core/noteDisplay'
 import { parseNoteDisplay } from '../core/noteDisplay'
 import { isRelation, relationsOf, sanitizeRelation } from '../core/relations'
@@ -209,6 +209,9 @@ function renewCanvas(canvas: Canvas, ids: IdMaps, createId: () => string, noteTy
       style: sanitizeStyle(node.style),
     }
     if (node.note) nodes[id].note = node.note.map((segment) => renewSegment(segment, ids))
+    const width = parseNodeWidth(node.width)
+    if (width === undefined) delete nodes[id].width
+    else nodes[id].width = width
     keepNoteType(nodes[id], noteTypeIds)
   }
   const renewed: Canvas = { ...canvas, id: ids.canvases.get(canvas.id)!, rootId: ids.nodes.get(canvas.rootId)!, nodes }

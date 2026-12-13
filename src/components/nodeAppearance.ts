@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Size } from '../core/layout'
 import type { MindNode, NodeStyle, Segment } from '../core/model'
+import { parseNodeWidth } from '../core/nodeStyle'
 import { contentToHtml } from './contentDom'
 
 export const FONT_FAMILY =
@@ -50,9 +51,12 @@ export function lineHeightOf(fontSize: number): number {
 const cache = new Map<string, Size>()
 let probe: HTMLDivElement | null = null
 
-/** 以隱藏元素實際排版量測內容大小（不含留白），結果快取；formatted 時依行內 Markdown 顯示量測 */
-export function measureContent(content: Segment[], fontSize: number, formatted = true): Size {
-  const key = `${fontSize}|${formatted}|${JSON.stringify(content)}`
+/**
+ * 以隱藏元素實際排版量測內容大小（不含留白），結果快取；formatted 時依行內 Markdown 顯示量測；
+ * 有 wrapWidth 時寬度固定為它，文字超過時換行
+ */
+export function measureContent(content: Segment[], fontSize: number, formatted = true, wrapWidth?: number): Size {
+  const key = `${fontSize}|${formatted}|${wrapWidth ?? ''}|${JSON.stringify(content)}`
   const cached = cache.get(key)
   if (cached) return cached
   if (!probe) {
@@ -61,12 +65,15 @@ export function measureContent(content: Segment[], fontSize: number, formatted =
     probe.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;display:inline-block;white-space:pre;font-family:${FONT_FAMILY}`
     document.body.appendChild(probe)
   }
+  probe.style.width = wrapWidth === undefined ? '' : `${wrapWidth}px`
+  probe.style.whiteSpace = wrapWidth === undefined ? 'pre' : 'pre-wrap'
+  probe.style.overflowWrap = wrapWidth === undefined ? '' : 'anywhere'
   probe.style.fontSize = `${fontSize}px`
   probe.style.lineHeight = `${lineHeightOf(fontSize)}px`
   probe.innerHTML = contentToHtml(content, { filler: true, formatted })
   const rect = probe.getBoundingClientRect()
   const size = {
-    width: Math.max(Math.ceil(rect.width), MIN_TEXT_WIDTH),
+    width: wrapWidth ?? Math.max(Math.ceil(rect.width), MIN_TEXT_WIDTH),
     height: Math.max(Math.ceil(rect.height), lineHeightOf(fontSize)),
   }
   cache.set(key, size)
@@ -170,10 +177,12 @@ export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
 export function measureNode(node: MindNode, content: Segment[] = node.content, formatted = true, tagNames: readonly string[] = []): Size {
   const padding = paddingOf(node)
   const border = borderWidthOf(node)
-  const size = measureContent(content, fontSizeOf(node), formatted)
+  const chrome = (padding.x + border) * 2
+  const width = parseNodeWidth(node.width)
+  const size = measureContent(content, fontSizeOf(node), formatted, width === undefined ? undefined : Math.max(width - chrome, MIN_TEXT_WIDTH))
   const tags = measureTags(tagNames)
   return {
-    width: Math.max(size.width, tags.width) + (padding.x + border) * 2,
+    width: Math.max(size.width, tags.width) + chrome,
     height: size.height + tags.height + (padding.y + border) * 2,
   }
 }

@@ -191,7 +191,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     <>
     <div
       ref={ref}
-      className="mind-editor absolute m-0 box-border cursor-text overflow-hidden rounded-md border border-accent bg-white text-center font-family-inherit whitespace-pre text-ink outline-none select-text"
+      className={`mind-editor absolute m-0 box-border cursor-text overflow-hidden rounded-md border border-accent bg-white text-center font-family-inherit text-ink outline-none select-text ${node.width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'}`}
       contentEditable
       suppressContentEditableWarning
       spellCheck={false}

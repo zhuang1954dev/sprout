@@ -11,6 +11,7 @@ import { ColorPicker } from './ColorPicker'
 import { usePalette } from './paletteContext'
 import { SidePanel } from './SidePanel'
 import { toolbarButtonBase } from './ui'
+import { useShortcutKeys, withKey } from './shortcutKeys'
 import { FONT_SIZES } from '../core/nodeStyle'
 import type { StyleFallbacks } from './nodeAppearance'
 import { NOTE_STYLE_FALLBACKS } from './nodeAppearance'
@@ -111,8 +112,49 @@ export function StylePanel({ store, onClose, onCoverChange }: Props) {
   return (
     <SidePanel ref={ref} title="樣式" onClose={onClose}>
       {tabs}
-      {noteFields || <NodeStyleFields store={store} node={node} optionClass={optionClass} keepEditing={false} />}
+      {noteFields || (
+        <>
+          <NodeStyleFields store={store} node={node} optionClass={optionClass} keepEditing={false} />
+          <WidthFields store={store} node={node} optionClass={optionClass} />
+        </>
+      )}
     </SidePanel>
+  )
+}
+
+/** 「寬度」區：統一寬度（進入點選模式）、恢復自動寬度 */
+function WidthFields({ store, node, optionClass }: { store: EditorStore; node: MindNode | undefined; optionClass: string }) {
+  const keys = useShortcutKeys()
+  const run = (action: () => void) => () => {
+    commitEditing()
+    action()
+  }
+  return (
+    <div className="flex flex-col gap-1 px-4 pb-3">
+      <div className="text-12 text-muted">寬度</div>
+      <div className="flex flex-wrap items-center gap-1">
+        <button
+          type="button"
+          title={withKey('點選其他節點，統一成最寬的寬度', keys, 'unifyWidth')}
+          className={optionClass}
+          disabled={!node}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={run(store.startUnifyWidth)}
+        >
+          統一寬度
+        </button>
+        <button
+          type="button"
+          title={withKey('恢復自動寬度', keys, 'resetWidth')}
+          className={optionClass}
+          disabled={node?.width === undefined}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={run(store.resetWidth)}
+        >
+          恢復自動寬度
+        </button>
+      </div>
+    </div>
   )
 }
 

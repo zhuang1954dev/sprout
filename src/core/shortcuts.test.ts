@@ -38,7 +38,7 @@ describe('快捷鍵', () => {
   it('選擇目標情境：確認目標預設 Enter，可以設定字元鍵，不和未編輯情境衝突', () => {
     expect(matchAction(defaults, 'target', 'Enter')).toBe('confirmTarget')
     expect(matchAction(defaults, 'node', 'Alt+M')).toBe('moveTo')
-    expect(matchAction(defaults, 'node', 'Shift+ArrowUp')).toBe('extendUp')
+    expect(matchAction(defaults, 'node', 'Alt+W')).toBe('unifyWidth')
     expect(checkBinding(defaults, 'confirmTarget', 'A')).toEqual({ ok: true })
   })
 

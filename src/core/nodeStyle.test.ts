@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeStyle, parseNoteStyle, sanitizeStyle } from './nodeStyle'
+import { mergeStyle, parseNodeWidth, parseNoteStyle, sanitizeStyle } from './nodeStyle'
 
 describe('sanitizeStyle', () => {
   it('保留合法欄位', () => {
@@ -66,5 +66,16 @@ describe('parseNoteStyle', () => {
     expect(parseNoteStyle({ background: '#ffffff', fontSize: 13 })).toEqual({ background: '#ffffff' })
     expect(parseNoteStyle({ fontSize: 13 })).toBeUndefined()
     expect(parseNoteStyle('x')).toBeUndefined()
+  })
+})
+
+describe('parseNodeWidth', () => {
+  it('1～4000 的數字取整數，其他為 undefined', () => {
+    expect(parseNodeWidth(120.4)).toBe(120)
+    expect(parseNodeWidth(4000)).toBe(4000)
+    expect(parseNodeWidth(0)).toBeUndefined()
+    expect(parseNodeWidth(4001)).toBeUndefined()
+    expect(parseNodeWidth('120')).toBeUndefined()
+    expect(parseNodeWidth(Number.POSITIVE_INFINITY)).toBeUndefined()
   })
 })

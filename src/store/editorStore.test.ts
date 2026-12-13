@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { addChild, createFile, replaceCanvas } from '../core/operations'
 import type { ClipNode } from '../core/clipboardTree'
-import { createEditorStore, currentCanvas, currentFile, selectedNodeIds } from './editorStore'
+import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 import { relationsOf } from '../core/relations'
 
 function setup() {
@@ -912,68 +912,6 @@ describe('節點上限（#150）', () => {
   })
 })
 
-describe('多選', () => {
-  it('toggleSelect 加入與移出選取；剩一個時回到單選，全部移出時沒有選取', () => {
-    const { store, a, b } = setup()
-    store.select(a)
-    store.toggleSelect(b)
-    expect(store.getState().selectedIds).toEqual([a, b])
-    expect(store.getState().selectedId).toBe(b)
-    expect(selectedNodeIds(store.getState())).toEqual([a, b])
-    store.toggleSelect(b)
-    expect(store.getState().selectedIds).toEqual([])
-    expect(store.getState().selectedId).toBe(a)
-    store.toggleSelect(a)
-    expect(store.getState().selectedId).toBeNull()
-  })
-
-  it('extendSelection 加入節點並改變最後選取的節點；select 回到單選', () => {
-    const { store, a, b, a1 } = setup()
-    store.select(a)
-    store.extendSelection([b], b)
-    expect(store.getState().selectedIds).toEqual([a, b])
-    store.extendSelection([], a1)
-    expect(store.getState().selectedIds).toEqual([a, b, a1])
-    expect(store.getState().selectedId).toBe(a1)
-    store.select(a)
-    expect(store.getState().selectedIds).toEqual([])
-  })
-
-  it('多選刪除全部選取的節點與分支，根節點略過，一步復原', () => {
-    const { store, root, a, b, a1 } = setup()
-    store.select(root)
-    store.toggleSelect(a1)
-    store.toggleSelect(b)
-    store.deleteSelected()
-    expect(file(store).nodes[a1]).toBeUndefined()
-    expect(file(store).nodes[b]).toBeUndefined()
-    expect(file(store).nodes[a]).toBeDefined()
-    expect(store.getState().selectedIds).toEqual([])
-    expect(store.getState().selectedId).toBe(a)
-    store.undo()
-    expect(Object.keys(file(store).nodes)).toHaveLength(4)
-  })
-
-  it('多選時上移／下移沒有作用；進入編輯回到單選', () => {
-    const { store, a, b } = setup()
-    store.select(a)
-    store.toggleSelect(b)
-    const before = file(store)
-    store.moveSelected(-1)
-    expect(file(store)).toBe(before)
-    store.startEditing(b)
-    expect(store.getState().selectedIds).toEqual([])
-  })
-
-  it('setMultiSelecting 切換手機多選模式', () => {
-    const { store } = setup()
-    store.setMultiSelecting(true)
-    expect(store.getState().multiSelecting).toBe(true)
-    store.setMultiSelecting(false)
-    expect(store.getState().multiSelecting).toBe(false)
-  })
-})
-
 describe('搬到…', () => {
   it('選擇目標後成為目標的最後一個子節點，一步復原', () => {
     const { store, root, a, b, a1 } = setup()
@@ -999,13 +937,9 @@ describe('搬到…', () => {
     expect(store.getState().moving).toBe(true)
   })
 
-  it('根節點、多選時不能進入；取消後離開', () => {
+  it('根節點不能進入；取消後離開', () => {
     const { store, root, a, b } = setup()
     store.select(root)
-    store.startMoving()
-    expect(store.getState().moving).toBe(false)
-    store.select(a)
-    store.toggleSelect(b)
     store.startMoving()
     expect(store.getState().moving).toBe(false)
     store.select(a)
@@ -1024,5 +958,63 @@ describe('搬到…', () => {
     store.moveTo(a)
     expect(file(store).nodes[a].collapsed).toBeFalsy()
     expect(file(store).nodes[a].children).toEqual([a1, b])
+  })
+})
+
+describe('統一寬度', () => {
+  it('點選其他節點後完成：全部設定寬度，一步復原', () => {
+    const { store, a, b, a1 } = setup()
+    store.select(a)
+    store.startUnifyWidth()
+    expect(store.getState().widthPicks).toEqual([])
+    store.toggleWidthPick(a)
+    store.toggleWidthPick(b)
+    store.toggleWidthPick(a1)
+    store.toggleWidthPick(a1)
+    expect(store.getState().widthPicks).toEqual([b])
+    store.finishUnifyWidth(200)
+    expect([file(store).nodes[a].width, file(store).nodes[b].width, file(store).nodes[a1].width]).toEqual([200, 200, undefined])
+    expect(store.getState().widthPicks).toBeNull()
+    store.undo()
+    expect(file(store).nodes[a].width).toBeUndefined()
+  })
+
+  it('沒有點選其他節點時完成沒有作用；取消離開且寬度不變', () => {
+    const { store, a } = setup()
+    store.select(a)
+    store.startUnifyWidth()
+    const before = file(store)
+    store.finishUnifyWidth(200)
+    expect(file(store)).toBe(before)
+    expect(store.getState().widthPicks).toEqual([])
+    store.cancelUnifyWidth()
+    expect(store.getState().widthPicks).toBeNull()
+  })
+
+  it('沒有選取時不能進入；改選其他節點或進入編輯時離開', () => {
+    const { store, a, b } = setup()
+    store.select(null)
+    store.startUnifyWidth()
+    expect(store.getState().widthPicks).toBeNull()
+    store.select(a)
+    store.startUnifyWidth()
+    store.select(b)
+    expect(store.getState().widthPicks).toBeNull()
+    store.startUnifyWidth()
+    store.startEditing(b)
+    expect(store.getState().widthPicks).toBeNull()
+  })
+
+  it('恢復自動寬度清除選取節點的寬度，算一步', () => {
+    const { store, a, b } = setup()
+    store.select(a)
+    store.startUnifyWidth()
+    store.toggleWidthPick(b)
+    store.finishUnifyWidth(150)
+    store.resetWidth()
+    expect(file(store).nodes[a].width).toBeUndefined()
+    expect(file(store).nodes[b].width).toBe(150)
+    store.undo()
+    expect(file(store).nodes[a].width).toBe(150)
   })
 })

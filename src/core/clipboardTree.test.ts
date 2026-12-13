@@ -4,7 +4,7 @@ import { collectTags, decodePayload, encodePayload, extractRelations, extractTre
 import { addRelation, relationsOf, updateRelation } from './relations'
 import type { Canvas, Segment } from './model'
 import { setNote, setNoteType } from './note'
-import { addChild, createCanvas, setStyle, updateContent } from './operations'
+import { addChild, createCanvas, setNodeWidth, setStyle, updateContent } from './operations'
 
 const T0 = 1000
 const T1 = 2000
@@ -336,5 +336,14 @@ describe('分支的標籤', () => {
     expect(decodePayload(encodePayload(payload))).toEqual(payload)
     const broken = { ...payload, trees: [{ ...tree, tags: [{ name: 1 }] }] }
     expect(decodePayload(JSON.stringify({ app: 'sprout', version: 1, ...broken }))).toBeNull()
+  })
+
+  it('複製與貼上保留固定寬度；不合法的寬度略過', () => {
+    const { file, a } = sample()
+    const tree = extractTree(setNodeWidth(file, [a], 180, T1), a)!
+    expect(tree.width).toBe(180)
+    const pasted = insertTrees(file, file.rootId, [tree, { ...tree, width: -5 }], T1)
+    expect(pasted.canvas.nodes[pasted.ids[0]].width).toBe(180)
+    expect('width' in pasted.canvas.nodes[pasted.ids[1]]).toBe(false)
   })
 })

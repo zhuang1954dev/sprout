@@ -1,4 +1,4 @@
-/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、選擇目標（搬到…之後） */
+/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、選擇目標（搬到…、統一寬度之後） */
 export type ShortcutContext = 'node' | 'editing' | 'formula' | 'target'
 
 export type ShortcutAction =
@@ -12,9 +12,9 @@ export type ShortcutAction =
   | 'selectDown'
   | 'selectLeft'
   | 'selectRight'
-  | 'extendUp'
-  | 'extendDown'
   | 'moveTo'
+  | 'unifyWidth'
+  | 'resetWidth'
   | 'toggleCollapsed'
   | 'toggleAllCollapsed'
   | 'addRelation'
@@ -61,9 +61,9 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'selectDown', context: 'node', label: '選取下方節點', defaults: ['ArrowDown'] },
   { action: 'selectLeft', context: 'node', label: '選取左方節點', defaults: ['ArrowLeft'] },
   { action: 'selectRight', context: 'node', label: '選取右方節點', defaults: ['ArrowRight'] },
-  { action: 'extendUp', context: 'node', label: '加選上方同層節點', defaults: ['Shift+ArrowUp'] },
-  { action: 'extendDown', context: 'node', label: '加選下方同層節點', defaults: ['Shift+ArrowDown'] },
   { action: 'moveTo', context: 'node', label: '搬到…', defaults: ['Alt+M'] },
+  { action: 'unifyWidth', context: 'node', label: '統一寬度', defaults: ['Alt+W'] },
+  { action: 'resetWidth', context: 'node', label: '恢復自動寬度', defaults: [] },
   { action: 'toggleCollapsed', context: 'node', label: '收合／展開', defaults: ['Mod+Slash'] },
   { action: 'toggleAllCollapsed', context: 'node', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
@@ -93,7 +93,7 @@ export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
   formula: '公式小視窗',
-  target: '選擇目標（搬到…之後）',
+  target: '選擇目標（搬到…、統一寬度之後）',
 }
 
 /** 使用者的設定：只存改過的動作，其餘使用預設 */

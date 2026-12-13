@@ -4,7 +4,6 @@ import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
 import { computeLayout, NOTE_GAP } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
-import { siblingRange } from '../core/navigation'
 import type { BorderStyle, MindNode } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -189,7 +188,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [preview, setPreview] = useState<string | null>(null)
   /** 連線模式中滑鼠的位置（畫布座標）與指到的節點，用來預覽連線 */
   const [hover, setHover] = useState<{ point: Point; nodeId: string | null } | null>(null)
-  const { selectedId, selectedIds, editingId, selectedRelationId, connecting, moving, moveTargetId, multiSelecting } = state
+  const { selectedId, editingId, selectedRelationId, connecting, moving, moveTargetId, widthPicks } = state
   if (!connecting && hover !== null) setHover(null)
   /** 拖曳把手或標籤時尚未送出的修改 */
   const [draft, setDraft] = useState<{ id: string; patch: RelationPatch } | null>(null)
@@ -286,7 +285,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     store.reveal(hits[next])
   }
 
-  useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch)
+  /** 統一寬度的「完成」：選取的節點與點選的節點固定為其中最寬的寬度 */
+  const finishUnifyWidth = useCallback(() => {
+    const { selectedId: origin, widthPicks: picks } = store.getState()
+    if (!origin || !picks || picks.length === 0) return
+    const width = Math.max(...[origin, ...picks].map((id) => boxes[id]?.width ?? 0))
+    store.finishUnifyWidth(width)
+  }, [store, boxes])
+
+  useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch, finishUnifyWidth)
   // 頂端列加入公式、圖片時以同樣方式進入編輯
   useEffect(() => registerEditAtEnd(startEditingAtEnd))
 
@@ -479,7 +486,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const current = gestureRef.current
     if (current?.kind === 'drag' && current.active) return
     const nodeElement = target.closest<HTMLElement>('.mind-node')
-    if (pointers.size === 1 && nodeElement && e.pointerType !== 'pen' && !connecting && !moving) {
+    if (pointers.size === 1 && nodeElement && e.pointerType !== 'pen' && !connecting && !moving && !widthPicks) {
       const nodeId = nodeElement.dataset.id!
       gestureRef.current = {
         kind: 'drag',
@@ -583,6 +590,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           store.cancelConnecting()
         } else if (store.getState().moving) {
           store.cancelMoving()
+        } else if (store.getState().widthPicks) {
+          // 統一寬度中點空白處沒有作用（按「取消」或 Esc 離開）
         } else {
           commitEditing()
           store.select(null)
@@ -615,7 +624,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   const onNodePointerUp = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType !== 'touch') return
-    const { connecting: linking, moving: choosing, multiSelecting: picking } = store.getState()
+    const { connecting: linking, moving: choosing, widthPicks: picking } = store.getState()
     if (linking || choosing || picking) {
       lastTapRef.current = null
       return
@@ -649,21 +658,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       moveToTarget(store, id)
       return
     }
+    if (current.widthPicks) {
+      connectClickRef.current = e.timeStamp
+      store.toggleWidthPick(id)
+      return
+    }
     if (current.editingId === id) return
     commitEditing()
     clickSelectRef.current = e.timeStamp
-    if (current.multiSelecting || e.ctrlKey || e.metaKey) {
-      cancelPreview()
-      store.toggleSelect(id)
-      return
-    }
-    if (e.shiftKey) {
-      cancelPreview()
-      const range = current.selectedId ? siblingRange(canvas, boxes, current.selectedId, id) : null
-      if (range) store.extendSelection(range, id)
-      else store.toggleSelect(id)
-      return
-    }
     store.select(id)
     const target = e.target as Element
     const assetId = target.closest<HTMLElement>('.mind-image')?.dataset.assetId
@@ -702,7 +704,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const background = underline ? 'bg-transparent' : root ? 'bg-node-root' : 'bg-white'
     const color = root ? (underline ? 'text-node-root' : 'text-white') : ''
     const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
-    return `mind-node absolute box-border cursor-default px-3 py-1.5 text-center whitespace-pre [&_.mind-image]:cursor-zoom-in ${border} ${borderColor} ${background} ${radius} ${color}`
+    const wrap = canvas.nodes[id].width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+    return `mind-node absolute box-border cursor-default px-3 py-1.5 text-center ${wrap} [&_.mind-image]:cursor-zoom-in ${border} ${borderColor} ${background} ${radius} ${color}`
   }
 
   const nodeState = (id: string) => nodeOutline(id) + (dimmed(id) && drop?.nodeId !== id ? ' opacity-30' : '')
@@ -714,9 +717,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         ? ' opacity-50 outline-2 outline-offset-2 outline-dashed outline-muted'
         : id === currentHit
           ? ' outline-3 outline-offset-2 outline-warn-line'
-          : moving && id === moveTargetId
+          : (moving && id === moveTargetId) || widthPicks?.includes(id)
             ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
-            : id === selectedId || selectedIds.includes(id)
+            : id === selectedId
               ? ' outline-2 outline-offset-2 outline-accent'
               : ''
 
@@ -945,7 +948,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onClick={(e) => onNodeClick(e, id)}
               onDoubleClick={(e) => {
                 const afterConnect = e.timeStamp - connectClickRef.current < DOUBLE_CLICK_GUARD_MS
-                const { connecting: linking, moving: choosing, multiSelecting: picking } = store.getState()
+                const { connecting: linking, moving: choosing, widthPicks: picking } = store.getState()
                 if (!linking && !choosing && !picking && !afterConnect) startEditingAt(id, e)
               }}
               onPointerUp={(e) => onNodePointerUp(e, id)}
@@ -1105,14 +1108,22 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">請選擇目標節點（點空白處或按 Esc 取消）</div>
         </div>
       )}
-      {multiSelecting && !moving && (
+      {widthPicks && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="pointer-events-auto flex items-center gap-3 rounded-lg bg-ink-soft py-1 pr-1 pl-4 text-14 text-white shadow-toast">
-            點節點加入或移出選取
+          <div className="mind-controls pointer-events-auto flex items-center gap-2 rounded-lg bg-ink-soft py-1 pr-1 pl-4 text-14 text-white shadow-toast">
+            點選要統一寬度的節點
             <button
               type="button"
-              className="mind-controls min-h-9 cursor-pointer rounded-md border-none bg-white px-3 font-family-inherit text-14 text-ink"
-              onClick={() => store.setMultiSelecting(false)}
+              className="min-h-9 cursor-pointer rounded-md border-none bg-transparent px-3 font-family-inherit text-14 text-white"
+              onClick={store.cancelUnifyWidth}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="min-h-9 cursor-pointer rounded-md border-none bg-white px-3 font-family-inherit text-14 text-ink disabled:cursor-default disabled:opacity-50"
+              disabled={widthPicks.length === 0}
+              onClick={finishUnifyWidth}
             >
               完成
             </button>

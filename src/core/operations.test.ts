@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  deleteNodes,
+  setNodeWidth,
   addCanvas,
   addChild,
   addSibling,
@@ -141,12 +141,22 @@ describe('deleteNode', () => {
   })
 })
 
-describe('deleteNodes', () => {
-  it('刪除多個節點與分支；根節點、已被上層一起刪除的略過', () => {
-    const { file, root, a, b, a1 } = sample()
-    const next = deleteNodes(file, [root, a1, a, b], T1)
-    expect(childrenOf(next, root)).toEqual([])
-    expect(Object.keys(next.nodes)).toEqual([root])
+describe('setNodeWidth', () => {
+  it('設定多個節點的固定寬度，更新時間戳記；undefined 恢復自動寬度', () => {
+    const { file, a, b } = sample()
+    const next = setNodeWidth(file, [a, b], 200, T1)
+    expect([next.nodes[a].width, next.nodes[b].width]).toEqual([200, 200])
+    expect(next.nodes[a].updatedAt).toBe(T1)
+    const reset = setNodeWidth(next, [a], undefined, T1)
+    expect('width' in reset.nodes[a]).toBe(false)
+    expect(reset.nodes[b].width).toBe(200)
+  })
+
+  it('沒有變化、節點不存在或寬度不合法時回傳原畫布', () => {
+    const { file, a } = sample()
+    expect(setNodeWidth(file, [a], undefined, T1)).toBe(file)
+    expect(setNodeWidth(file, ['missing'], 100, T1)).toBe(file)
+    expect(setNodeWidth(file, [a], Number.NaN, T1)).toBe(file)
   })
 })
 
