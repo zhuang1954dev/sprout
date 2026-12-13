@@ -80,6 +80,7 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
           saveImage={session.saveImage}
           style={{ open: styleOpen, onToggle: () => setStyleOpen((open) => !open) }}
           formulaRequests
+          onDeleteNode={() => runEditingAction('editDeleteNode')}
         />
         <div className="relative flex min-h-0 flex-1 mobile:flex-col">
           {mode !== 'render' && (

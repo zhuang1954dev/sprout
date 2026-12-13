@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import { isLightColor } from '../core/color'
 import type { Tag } from '../core/model'
-import { MAX_NODE_TAGS, MAX_TAG_NAME_LENGTH, newTagColors, nextTagColor, nodeTags, normalizeTagName, sortedTags } from '../core/tags'
+import { exceedsTagLimit, MAX_FILE_TAGS, MAX_NODE_TAGS, MAX_TAG_NAME_LENGTH, newTagColors, nextTagColor, nodeTags, normalizeTagName, sortedTags } from '../core/tags'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
 import { ColorPicker } from './ColorPicker'
 import { Icon } from './Icon'
+import { showToast } from './toast'
 import { usePalette } from './paletteContext'
 import { SidePanel } from './SidePanel'
 import { panelButton } from './ui'
@@ -46,7 +47,12 @@ export function TagPanel({ store, onClose, onCoverChange }: Props) {
 
   const add = (name: string) => {
     if (!node || !normalizeTagName(name)) return
-    store.addTag(node.id, name, nextTagColor(currentFile(store.getState()), newTagColors(palette)))
+    const file = currentFile(store.getState())
+    if (exceedsTagLimit(file, name)) {
+      showToast(`每個檔案最多 ${MAX_FILE_TAGS} 個標籤`)
+      return
+    }
+    store.addTag(node.id, name, nextTagColor(file, newTagColors(palette)))
   }
 
   /** 輸入空白視為加入：空白前的每一段各加入一個標籤，最後一段留在輸入框 */

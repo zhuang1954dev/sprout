@@ -6,7 +6,9 @@ import {
   clipTagIds,
   DEFAULT_TAG_COLOR,
   deleteTag,
+  exceedsTagLimit,
   findTagByName,
+  MAX_FILE_TAGS,
   MAX_NODE_TAGS,
   nextTagColor,
   normalizeTagName,
@@ -77,6 +79,23 @@ describe('addTagByName', () => {
     let full = file
     for (let i = 0; i < MAX_NODE_TAGS; i++) full = addTagByName(full, canvasId, rootId, `t${i}`, RED)
     expect(addTagByName(full, canvasId, rootId, '再一個', RED)).toBe(full)
+  })
+
+  it('檔案已有 300 個標籤時不新增，已存在的標籤仍可以加入', () => {
+    const { file, canvasId, rootId, childId } = setup()
+    const tags = Object.fromEntries(
+      Array.from({ length: MAX_FILE_TAGS }, (_, i) => [`id${i}`, { id: `id${i}`, name: `t${i}`, color: RED, updatedAt: 0 }]),
+    )
+    const full: MindFile = { ...file, tags }
+    expect(exceedsTagLimit(full, '新的')).toBe(true)
+    expect(exceedsTagLimit(full, 'T1')).toBe(false)
+    expect(addTagByName(full, canvasId, rootId, '新的', RED)).toBe(full)
+    const next = addTagByName(full, canvasId, childId, 'T1', RED)
+    expect(nodeTags(next, canvasId, childId)).toEqual(['id1'])
+    expect(Object.keys(tagsOf(next))).toHaveLength(MAX_FILE_TAGS)
+    const rest = { ...tags }
+    delete rest.id0
+    expect(exceedsTagLimit({ ...file, tags: rest }, '新的')).toBe(false)
   })
 })
 

@@ -19,6 +19,8 @@ interface Props {
   style?: { open: boolean; onToggle: () => void }
   /** 接收頂端列「公式」的開啟要求（節點編輯面板） */
   formulaRequests?: boolean
+  /** 手機顯示「刪除節點」：結束編輯並刪除編輯中的節點（節點編輯面板） */
+  onDeleteNode?: () => void
 }
 
 const FORMATS: { icon: IconName; label: string; marker: string }[] = [
@@ -34,7 +36,7 @@ const iconButton =
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
 /** 編輯面板的工具列：行內格式、連結、公式、圖片、縮排、樣式；插入的內容放在游標位置 */
-export function EditToolbar({ target, saveImage, style, formulaRequests = false }: Props) {
+export function EditToolbar({ target, saveImage, style, formulaRequests = false, onDeleteNode }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
   const [formulaOpen, setFormulaOpen] = useState(false)
@@ -112,6 +114,12 @@ export function EditToolbar({ target, saveImage, style, formulaRequests = false 
             {divider}
             {button('style', '樣式', style.open ? '收合節點樣式' : '展開節點樣式', style.onToggle, style.open)}
           </>
+        )}
+        {onDeleteNode && (
+          <span className="hidden items-center mobile:flex">
+            {divider}
+            {button('delete', '刪除節點', withKey('刪除節點', keys, 'editDeleteNode'), onDeleteNode)}
+          </span>
         )}
         <input ref={fileInput} type="file" accept="image/*" hidden onChange={pickImage} />
       </div>
