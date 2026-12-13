@@ -45,7 +45,7 @@ export function contentWrapWidth(width: number, chromeX: number, groups: readonl
 /**
  * 排列節點內容與膠囊群組：節點內的膠囊在內距內、內容的上下左右；節點外的在框外 4px；
  * 框線上的中線對齊上、下框線，在節點內的一半加 4px 不放內容。chrome 為內距加框線；width 為固定寬度（含 chrome）；
- * note 為展開的備註框，放在節點內、內容與節點內下方膠囊的下方 4px，水平置中
+ * note 為展開的備註框，放在節點內、內容與節點內下方膠囊的下方 4px，寬度撐滿節點內部
  */
 export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number, note?: Size): TagFrame {
   const top = groupOf(groups, 'inside-top')
@@ -102,9 +102,9 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
 
   const placed = groups.map((group) => ({ placement: group.placement, rect: rectOf(group) }))
   const noteRect: Rect | undefined = note && {
-    x: chrome.x + (innerWidth - note.width) / 2,
+    x: chrome.x,
     y: bandY + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + TAG_GAP,
-    width: note.width,
+    width: innerWidth,
     height: note.height,
   }
   const margin: Margin = { top: 0, right: 0, bottom: 0, left: 0 }
