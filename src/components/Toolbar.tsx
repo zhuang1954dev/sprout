@@ -282,15 +282,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       ],
     },
     {
-      name: '選取',
-      items: [
-        { icon: 'select', label: '多選', disabled: state.multiSelecting, run: thenClose(() => {
-          commitEditing()
-          store.setMultiSelecting(true)
-        }) },
-      ],
-    },
-    {
       name: '收合',
       items: [
         { icon: 'expandAll', label: '全部展開', disabled: !available.expandAll, run: thenClose(() => store.setAllCollapsed(false)) },

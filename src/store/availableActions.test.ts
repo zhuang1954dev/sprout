@@ -53,18 +53,6 @@ describe('getAvailableActions', () => {
     expect(result.connecting).toBe(false)
   })
 
-  it('多選時上移／下移、搬到…停用；選取含非根節點時可以刪除', () => {
-    const { store, root, a, a1 } = setup()
-    store.select(a1)
-    expect(actions(store).moveTo).toBe(true)
-    store.toggleSelect(a)
-    expect(actions(store)).toMatchObject({ moveUp: false, moveDown: false, moveTo: false, delete: true })
-    store.select(root)
-    store.toggleSelect(a)
-    store.toggleSelect(a)
-    expect(actions(store).delete).toBe(false)
-  })
-
   it('選取根節點時只能新增子節點', () => {
     const { store, root } = setup()
     store.select(root)

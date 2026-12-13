@@ -4,7 +4,6 @@ import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
 import { computeLayout, NOTE_GAP } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
-import { siblingRange } from '../core/navigation'
 import type { BorderStyle, MindNode } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -189,7 +188,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [preview, setPreview] = useState<string | null>(null)
   /** 連線模式中滑鼠的位置（畫布座標）與指到的節點，用來預覽連線 */
   const [hover, setHover] = useState<{ point: Point; nodeId: string | null } | null>(null)
-  const { selectedId, selectedIds, editingId, selectedRelationId, connecting, moving, moveTargetId, multiSelecting } = state
+  const { selectedId, editingId, selectedRelationId, connecting, moving, moveTargetId } = state
   if (!connecting && hover !== null) setHover(null)
   /** 拖曳把手或標籤時尚未送出的修改 */
   const [draft, setDraft] = useState<{ id: string; patch: RelationPatch } | null>(null)
@@ -615,8 +614,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   const onNodePointerUp = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType !== 'touch') return
-    const { connecting: linking, moving: choosing, multiSelecting: picking } = store.getState()
-    if (linking || choosing || picking) {
+    const { connecting: linking, moving: choosing } = store.getState()
+    if (linking || choosing) {
       lastTapRef.current = null
       return
     }
@@ -652,18 +651,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (current.editingId === id) return
     commitEditing()
     clickSelectRef.current = e.timeStamp
-    if (current.multiSelecting || e.ctrlKey || e.metaKey) {
-      cancelPreview()
-      store.toggleSelect(id)
-      return
-    }
-    if (e.shiftKey) {
-      cancelPreview()
-      const range = current.selectedId ? siblingRange(canvas, boxes, current.selectedId, id) : null
-      if (range) store.extendSelection(range, id)
-      else store.toggleSelect(id)
-      return
-    }
     store.select(id)
     const target = e.target as Element
     const assetId = target.closest<HTMLElement>('.mind-image')?.dataset.assetId
@@ -716,7 +703,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           ? ' outline-3 outline-offset-2 outline-warn-line'
           : moving && id === moveTargetId
             ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
-            : id === selectedId || selectedIds.includes(id)
+            : id === selectedId
               ? ' outline-2 outline-offset-2 outline-accent'
               : ''
 
@@ -945,8 +932,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onClick={(e) => onNodeClick(e, id)}
               onDoubleClick={(e) => {
                 const afterConnect = e.timeStamp - connectClickRef.current < DOUBLE_CLICK_GUARD_MS
-                const { connecting: linking, moving: choosing, multiSelecting: picking } = store.getState()
-                if (!linking && !choosing && !picking && !afterConnect) startEditingAt(id, e)
+                const { connecting: linking, moving: choosing } = store.getState()
+                if (!linking && !choosing && !afterConnect) startEditingAt(id, e)
               }}
               onPointerUp={(e) => onNodePointerUp(e, id)}
             >
@@ -1103,20 +1090,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {moving && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
           <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">請選擇目標節點（點空白處或按 Esc 取消）</div>
-        </div>
-      )}
-      {multiSelecting && !moving && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="pointer-events-auto flex items-center gap-3 rounded-lg bg-ink-soft py-1 pr-1 pl-4 text-14 text-white shadow-toast">
-            點節點加入或移出選取
-            <button
-              type="button"
-              className="mind-controls min-h-9 cursor-pointer rounded-md border-none bg-white px-3 font-family-inherit text-14 text-ink"
-              onClick={() => store.setMultiSelecting(false)}
-            >
-              完成
-            </button>
-          </div>
         </div>
       )}
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}

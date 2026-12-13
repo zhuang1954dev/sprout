@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeLayout } from './layout'
 import type { Canvas } from './model'
-import { findNeighbor, flattenNodes, siblingNeighbor, siblingRange } from './navigation'
+import { findNeighbor, flattenNodes } from './navigation'
 import { addChild, createCanvas, setCollapsed } from './operations'
 
 const measure = () => ({ width: 100, height: 20 })
@@ -113,37 +113,6 @@ describe('findNeighbor', () => {
     const { file } = setup()
     const boxes = computeLayout(file, measure)
     expect(findNeighbor(file, boxes, 'missing', 'up')).toBeNull()
-  })
-})
-
-describe('siblingNeighbor', () => {
-  it('同一個父節點、同一邊的上一個／下一個；盡頭與根節點為 null', () => {
-    const { file, root, r1, r2, l1, r1a, r1b } = setup()
-    const boxes = computeLayout(file, measure)
-    expect(siblingNeighbor(file, boxes, r1, 'down')).toBe(r2)
-    expect(siblingNeighbor(file, boxes, r2, 'up')).toBe(r1)
-    expect(siblingNeighbor(file, boxes, r1b, 'down')).toBeNull()
-    expect(siblingNeighbor(file, boxes, l1, 'up')).toBeNull()
-    expect(siblingNeighbor(file, boxes, r1a, 'up')).toBeNull()
-    expect(siblingNeighbor(file, boxes, root, 'down')).toBeNull()
-  })
-})
-
-describe('siblingRange', () => {
-  it('同層兩節點之間的全部節點，依畫面順序', () => {
-    const base = setup()
-    const c = addChild(base.file, base.r1, 0)
-    const boxes = computeLayout(c.canvas, measure)
-    expect(siblingRange(c.canvas, boxes, c.nodeId!, base.r1a)).toEqual([base.r1a, base.r1b, c.nodeId])
-    expect(siblingRange(c.canvas, boxes, base.r1b, base.r1b)).toEqual([base.r1b])
-  })
-
-  it('不同父節點、不同邊或根節點時為 null', () => {
-    const { file, root, r1, l1, r1a, l1a } = setup()
-    const boxes = computeLayout(file, measure)
-    expect(siblingRange(file, boxes, r1a, l1a)).toBeNull()
-    expect(siblingRange(file, boxes, r1, l1)).toBeNull()
-    expect(siblingRange(file, boxes, root, r1)).toBeNull()
   })
 })
 

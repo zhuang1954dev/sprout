@@ -163,11 +163,6 @@ export function deleteNode(
   return removeDanglingRelations(withNodes(canvas, nodes, now), now)
 }
 
-/** 刪除多個節點（含分支）；根節點與已不存在的略過 */
-export function deleteNodes(canvas: Canvas, nodeIds: readonly string[], now: number = Date.now()): Canvas {
-  return nodeIds.reduce((result, id) => deleteNode(result, id, now), canvas)
-}
-
 export function updateContent(
   canvas: Canvas,
   nodeId: string,

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  deleteNodes,
   addCanvas,
   addChild,
   addSibling,
@@ -138,15 +137,6 @@ describe('deleteNode', () => {
   it('節點不存在時回傳原檔案', () => {
     const { file } = sample()
     expect(deleteNode(file, 'missing', T1)).toBe(file)
-  })
-})
-
-describe('deleteNodes', () => {
-  it('刪除多個節點與分支；根節點、已被上層一起刪除的略過', () => {
-    const { file, root, a, b, a1 } = sample()
-    const next = deleteNodes(file, [root, a1, a, b], T1)
-    expect(childrenOf(next, root)).toEqual([])
-    expect(Object.keys(next.nodes)).toEqual([root])
   })
 })
 

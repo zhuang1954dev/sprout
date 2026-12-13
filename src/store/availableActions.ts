@@ -14,7 +14,7 @@ export interface AvailableActions {
   connecting: boolean
   moveUp: boolean
   moveDown: boolean
-  /** 搬到…：單選非根節點 */
+  /** 搬到…：選取非根節點 */
   moveTo: boolean
   toggleCollapse: boolean
   collapsed: boolean
@@ -28,18 +28,17 @@ export function getAvailableActions(state: EditorState): AvailableActions {
   const file = currentCanvas(state)
   const node = state.selectedId ? file.nodes[state.selectedId] : undefined
   const nonRoot = node !== undefined && node.parentId !== null
-  const multi = state.selectedIds.length > 0
-  const siblings = nonRoot && !multi ? file.nodes[node.parentId!].children : []
-  const index = nonRoot && !multi ? siblings.indexOf(node.id) : -1
+  const siblings = nonRoot ? file.nodes[node.parentId!].children : []
+  const index = nonRoot ? siblings.indexOf(node.id) : -1
   return {
     addChild: node !== undefined,
     addSibling: nonRoot,
-    delete: nonRoot || state.selectedRelationId !== null || state.selectedIds.some((id) => id !== file.rootId),
+    delete: nonRoot || state.selectedRelationId !== null,
     addRelation: node !== undefined && Object.keys(file.nodes).length > 1,
     connecting: state.connecting,
     moveUp: index > 0,
     moveDown: index >= 0 && index < siblings.length - 1,
-    moveTo: nonRoot && !multi,
+    moveTo: nonRoot,
     toggleCollapse: nonRoot && node.children.length > 0,
     collapsed: node?.collapsed ?? false,
     expandAll: canSetAllCollapsed(file, false),

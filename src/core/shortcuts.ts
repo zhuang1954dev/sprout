@@ -12,8 +12,6 @@ export type ShortcutAction =
   | 'selectDown'
   | 'selectLeft'
   | 'selectRight'
-  | 'extendUp'
-  | 'extendDown'
   | 'moveTo'
   | 'toggleCollapsed'
   | 'toggleAllCollapsed'
@@ -61,8 +59,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'selectDown', context: 'node', label: '選取下方節點', defaults: ['ArrowDown'] },
   { action: 'selectLeft', context: 'node', label: '選取左方節點', defaults: ['ArrowLeft'] },
   { action: 'selectRight', context: 'node', label: '選取右方節點', defaults: ['ArrowRight'] },
-  { action: 'extendUp', context: 'node', label: '加選上方同層節點', defaults: ['Shift+ArrowUp'] },
-  { action: 'extendDown', context: 'node', label: '加選下方同層節點', defaults: ['Shift+ArrowDown'] },
   { action: 'moveTo', context: 'node', label: '搬到…', defaults: ['Alt+M'] },
   { action: 'toggleCollapsed', context: 'node', label: '收合／展開', defaults: ['Mod+Slash'] },
   { action: 'toggleAllCollapsed', context: 'node', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },

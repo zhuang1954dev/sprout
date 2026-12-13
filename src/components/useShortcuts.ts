@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { NodeBox } from '../core/layout'
 import type { Direction } from '../core/navigation'
-import { findNeighbor, siblingNeighbor } from '../core/navigation'
+import { findNeighbor } from '../core/navigation'
 import { canSetAllCollapsed } from '../core/operations'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
@@ -125,14 +125,6 @@ export function useShortcuts(
         case 'moveUp':
           store.moveSelected(-1)
           break
-        case 'extendUp':
-        case 'extendDown': {
-          const next = state.selectedId
-            ? siblingNeighbor(currentCanvas(state), boxesRef.current, state.selectedId, action === 'extendUp' ? 'up' : 'down')
-            : null
-          if (next) store.extendSelection([], next)
-          break
-        }
         case 'moveTo':
           store.startMoving()
           break

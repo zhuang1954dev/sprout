@@ -42,31 +42,6 @@ export function findNeighbor(
   return null
 }
 
-/** 同一個父節點、同一邊的上一個／下一個節點 */
-export function siblingNeighbor(
-  canvas: Canvas,
-  boxes: Record<string, NodeBox>,
-  id: string,
-  direction: 'up' | 'down',
-): string | null {
-  const node = canvas.nodes[id]
-  const side = boxes[id]?.side
-  if (!node || node.parentId === null || !side) return null
-  const siblings = canvas.nodes[node.parentId].children.filter((child) => boxes[child]?.side === side)
-  return siblings[siblings.indexOf(id) + (direction === 'up' ? -1 : 1)] ?? null
-}
-
-/** 同一個父節點、同一邊的兩個節點之間（含兩端）的全部節點，依畫面順序；不同層時為 null */
-export function siblingRange(canvas: Canvas, boxes: Record<string, NodeBox>, from: string, to: string): string[] | null {
-  const a = canvas.nodes[from]
-  const b = canvas.nodes[to]
-  const side = boxes[from]?.side
-  if (!a || !b || a.parentId === null || a.parentId !== b.parentId || !side || boxes[to]?.side !== side) return null
-  const siblings = canvas.nodes[a.parentId].children.filter((child) => boxes[child]?.side === side)
-  const [start, end] = [siblings.indexOf(from), siblings.indexOf(to)].sort((x, y) => x - y)
-  return siblings.slice(start, end + 1)
-}
-
 /** 從相鄰分支往下走 depth 層，往下鍵取第一個子節點、往上鍵取最後一個；沒有子節點就停在該層 */
 function descend(
   canvas: Canvas,
