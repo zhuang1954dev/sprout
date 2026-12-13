@@ -61,6 +61,9 @@ describe('arrangeTags', () => {
     expect(bottom.y + bottom.height / 2).toBe(frame.size.height)
     expect(bottom.x).toBe(126 - BORDER_TAG_INSET - 40)
     expect(frame.margin).toEqual({ top: 9, right: 0, bottom: 12, left: 0 })
+    // 在節點內的一半加 4px 不放內容：上方 9 + 4 - 7，下方 12 + 4 - 7
+    expect(frame.content.y).toBe(7 + 6)
+    expect(frame.size.height).toBe(34 + 6 + 9)
   })
 
   it('固定寬度：節點寬度固定，內容換行寬度扣掉節點內左右的膠囊', () => {

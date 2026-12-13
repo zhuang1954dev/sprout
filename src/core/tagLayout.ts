@@ -42,21 +42,25 @@ export function contentWrapWidth(width: number, chromeX: number, groups: readonl
 
 /**
  * 排列節點內容與膠囊群組：節點內的膠囊在內距內、內容的上下左右；節點外的在框外 4px；
- * 框線上的中線對齊上、下框線。chrome 為內距加框線；width 為固定寬度（含 chrome）
+ * 框線上的中線對齊上、下框線，在節點內的一半加 4px 不放內容。chrome 為內距加框線；width 為固定寬度（含 chrome）
  */
 export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number): TagFrame {
   const top = groupOf(groups, 'inside-top')
   const bottom = groupOf(groups, 'inside-bottom')
   const left = groupOf(groups, 'inside-left')
   const right = groupOf(groups, 'inside-right')
+  // 框線上的膠囊有一半在節點內：內容往內留出這一半加間距，不和內容重疊
+  const reserve = (group: TagGroupSize | undefined) => (group ? Math.max(0, group.height / 2 + TAG_GAP - chrome.y) : 0)
+  const topReserve = reserve(groupOf(groups, 'border-top'))
+  const bottomReserve = reserve(groupOf(groups, 'border-bottom'))
 
   const bandWidth = sidePart(left) + content.width + sidePart(right)
   const bandHeight = Math.max(content.height, left?.height ?? 0, right?.height ?? 0)
   const innerWidth = Math.max(width === undefined ? 0 : width - chrome.x * 2, bandWidth, top?.width ?? 0, bottom?.width ?? 0)
-  const innerHeight = (top ? top.height + TAG_GAP : 0) + bandHeight + (bottom ? bottom.height + TAG_GAP : 0)
+  const innerHeight = topReserve + (top ? top.height + TAG_GAP : 0) + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + bottomReserve
   const size = { width: innerWidth + chrome.x * 2, height: innerHeight + chrome.y * 2 }
 
-  const bandY = chrome.y + (top ? top.height + TAG_GAP : 0)
+  const bandY = chrome.y + topReserve + (top ? top.height + TAG_GAP : 0)
   const middle = innerWidth - sidePart(left) - sidePart(right)
   const contentRect: Rect = {
     x: chrome.x + sidePart(left) + (middle - content.width) / 2,
@@ -70,7 +74,7 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
     const at = (x: number, y: number): Rect => ({ x, y, width: w, height: h })
     switch (group.placement) {
       case 'inside-top':
-        return at(aligned(align, chrome.x, innerWidth, w), chrome.y)
+        return at(aligned(align, chrome.x, innerWidth, w), chrome.y + topReserve)
       case 'inside-bottom':
         return at(aligned(align, chrome.x, innerWidth, w), bandY + bandHeight + TAG_GAP)
       case 'inside-left':
