@@ -27,10 +27,10 @@ const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; a
 const defaults = DEFAULT_SHORTCUT_SETTINGS
 
 describe('快捷鍵', () => {
-  it('共 36 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(36)
+  it('共 37 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(37)
     expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(24)
-    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(10)
+    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(11)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
   })
@@ -59,6 +59,7 @@ describe('快捷鍵', () => {
     expect(matchAction(defaults, 'node', 'Mod+Shift+Z')).toBe('redo')
     expect(matchAction(defaults, 'editing', 'Tab')).toBe('indent')
     expect(matchAction(defaults, 'editing', 'Mod+Enter')).toBe('finishEditing')
+    expect(matchAction(defaults, 'editing', 'F6')).toBe('toggleEditFocus')
     expect(matchAction(defaults, 'formula', 'Mod+Enter')).toBe('addFormula')
     expect(matchAction(defaults, 'node', 'Shift+Tab')).toBeUndefined()
   })
