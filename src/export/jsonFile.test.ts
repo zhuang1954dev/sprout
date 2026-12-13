@@ -288,6 +288,29 @@ describe('JSON 備註類型', () => {
   })
 })
 
+describe('JSON 備註展開狀態', () => {
+  it('匯出包含展開狀態；匯入時只保留合法值，沒有備註時移除', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    let canvas = setNote(first, { kind: 'node', id: first.rootId }, [{ type: 'text', text: '根' }], 100)
+    canvas = setNote(canvas, { kind: 'node', id: child }, [{ type: 'text', text: '子' }], 100)
+    canvas = {
+      ...canvas,
+      nodes: {
+        ...canvas.nodes,
+        [canvas.rootId]: { ...canvas.nodes[canvas.rootId], noteDisplay: 'shown' },
+        [child]: { ...canvas.nodes[child], noteDisplay: 'open' as never },
+      },
+    }
+    const exported = await buildExport(replaceCanvas(file, canvas), async () => new Blob(['x'], { type: 'image/png' }), 500)
+    expect(exported.file.canvases[0].nodes[canvas.rootId].noteDisplay).toBe('shown')
+    const imported = prepareImport(parseExport(JSON.stringify(exported))!, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect(imported.nodes[imported.rootId].noteDisplay).toBe('shown')
+    expect('noteDisplay' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
+  })
+})
+
 describe('JSON 標籤', () => {
   const tagged = () => {
     const file = sampleFile()

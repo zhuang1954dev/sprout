@@ -1,0 +1,91 @@
+import type { Canvas, MindNode, Relation } from './model'
+import type { NoteTarget } from './note'
+import { isNoteTypeExpanded } from './noteTypes'
+import type { NoteTypeSettings } from './noteTypes'
+import { relationsOf } from './relations'
+
+/** 備註手動設定的展開狀態；沒有時依類型預設 */
+export type NoteDisplay = NonNullable<MindNode['noteDisplay']>
+
+export const NOTE_DISPLAYS: readonly NoteDisplay[] = ['shown', 'hidden']
+
+type NoteHolder = Pick<MindNode | Relation, 'note' | 'noteType' | 'noteDisplay'>
+
+/** 備註是否展開在畫布上：沒有備註時為 false；沒有手動設定時依類型預設 */
+export function isNoteShown(item: NoteHolder, settings: NoteTypeSettings): boolean {
+  if (!item.note) return false
+  if (item.noteDisplay) return item.noteDisplay === 'shown'
+  return isNoteTypeExpanded(settings, item.noteType)
+}
+
+function holderOf(canvas: Canvas, target: NoteTarget): NoteHolder | undefined {
+  return target.kind === 'node' ? canvas.nodes[target.id] : relationsOf(canvas)[target.id]
+}
+
+/** 選取的節點與所有子節點（含選取的節點） */
+export function subtreeTargets(canvas: Canvas, nodeId: string): NoteTarget[] {
+  if (!canvas.nodes[nodeId]) return []
+  const targets: NoteTarget[] = []
+  const seen = new Set<string>()
+  const stack = [nodeId]
+  while (stack.length > 0) {
+    const id = stack.pop()!
+    if (seen.has(id) || !canvas.nodes[id]) continue
+    seen.add(id)
+    targets.push({ kind: 'node', id })
+    stack.push(...canvas.nodes[id].children)
+  }
+  return targets
+}
+
+/** 畫布上所有節點與關聯線 */
+export function canvasTargets(canvas: Canvas): NoteTarget[] {
+  return [
+    ...Object.keys(canvas.nodes).map((id): NoteTarget => ({ kind: 'node', id })),
+    ...Object.keys(relationsOf(canvas)).map((id): NoteTarget => ({ kind: 'relation', id })),
+  ]
+}
+
+/** 目標中是否有備註可以改成 shown 的狀態（例如全部展開時，有收起的備註才可以作用） */
+export function canSetNoteShown(canvas: Canvas, targets: NoteTarget[], shown: boolean, settings: NoteTypeSettings): boolean {
+  return targets.some((target) => {
+    const item = holderOf(canvas, target)
+    return item?.note !== undefined && isNoteShown(item, settings) !== shown
+  })
+}
+
+/**
+ * 把目標的備註設為展開或收起；沒有備註的目標略過。
+ * 結果和類型預設相同時記成依類型預設（移除手動設定）。沒有改變時回傳原畫布
+ */
+export function setNoteShown(
+  canvas: Canvas,
+  targets: NoteTarget[],
+  shown: boolean,
+  settings: NoteTypeSettings,
+  now: number = Date.now(),
+): Canvas {
+  let nodes: Record<string, MindNode> | null = null
+  let relations: Record<string, Relation> | null = null
+  for (const target of targets) {
+    const item = holderOf(canvas, target)
+    if (!item?.note) continue
+    const display: NoteDisplay | undefined = isNoteTypeExpanded(settings, item.noteType) === shown ? undefined : shown ? 'shown' : 'hidden'
+    if (item.noteDisplay === display) continue
+    const updated = { ...item, updatedAt: now } as MindNode & Relation
+    if (display) updated.noteDisplay = display
+    else delete updated.noteDisplay
+    if (target.kind === 'node') (nodes ??= { ...canvas.nodes })[target.id] = updated
+    else (relations ??= { ...relationsOf(canvas) })[target.id] = updated
+  }
+  if (!nodes && !relations) return canvas
+  const next: Canvas = { ...canvas, updatedAt: now }
+  if (nodes) next.nodes = nodes
+  if (relations) next.relations = relations
+  return next
+}
+
+/** 整理外部資料中的展開狀態：不合法時為 undefined（依類型預設） */
+export function parseNoteDisplay(value: unknown): NoteDisplay | undefined {
+  return NOTE_DISPLAYS.find((display) => display === value)
+}

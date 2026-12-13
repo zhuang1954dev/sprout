@@ -37,13 +37,13 @@ export function setNoteType(canvas: Canvas, target: NoteTarget, typeId: string |
   return { ...canvas, nodes: { ...canvas.nodes, [node.id]: updated }, updatedAt: now }
 }
 
-/** 保存備註；內容沒有改變或目標不存在時回傳原畫布；清空即刪除備註（連同類型） */
+/** 保存備註；內容沒有改變或目標不存在時回傳原畫布；清空即刪除備註（連同類型與展開狀態） */
 export function setNote(canvas: Canvas, target: NoteTarget, note: Segment[], now: number = Date.now()): Canvas {
   const next = normalizeNote(note)
   if (target.kind === 'relation') {
     const relation = relationsOf(canvas)[target.id]
     if (!relation || noteEquals(relation.note, next)) return canvas
-    return updateRelation(canvas, target.id, next ? { note: next } : { note: undefined, noteType: undefined }, now)
+    return updateRelation(canvas, target.id, next ? { note: next } : { note: undefined, noteType: undefined, noteDisplay: undefined }, now)
   }
   const node = canvas.nodes[target.id]
   if (!node || noteEquals(node.note, next)) return canvas
@@ -52,6 +52,7 @@ export function setNote(canvas: Canvas, target: NoteTarget, note: Segment[], now
   else {
     delete updated.note
     delete updated.noteType
+    delete updated.noteDisplay
   }
   return { ...canvas, nodes: { ...canvas.nodes, [node.id]: updated }, updatedAt: now }
 }

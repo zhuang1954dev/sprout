@@ -11,6 +11,9 @@ import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteType } from '../core/note'
+import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
+import type { NoteTypeSettings } from '../core/noteTypes'
+import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
 import { DEFAULT_PALETTE } from '../core/palette'
 
@@ -78,6 +81,12 @@ export interface EditorStore {
   setCollapsed(id: string, collapsed: boolean): void
   /** 全部收合（保留根節點與第一層）或全部展開 */
   setAllCollapsed(collapsed: boolean): void
+  /** 切換選取的節點或關聯線的備註顯示；算一步，選取與編輯狀態不變 */
+  toggleNoteShown(): void
+  /** 展開或收起選取節點與所有子節點的備註；算一步 */
+  setSubtreeNoteShown(shown: boolean): void
+  /** 展開或收起目前畫布所有節點與關聯線的備註；算一步 */
+  setAllNoteShown(shown: boolean): void
   setLayout(layout: Layout): void
   /** 套用樣式到選取節點；有預覽時以預覽前的狀態為基準，算一步；編輯中時仍在編輯中 */
   setStyle(patch: Partial<NodeStyle>): void
@@ -167,13 +176,13 @@ export interface EditorStoreOptions {
   onNodeLimit?: () => void
   /** 貼上或套用 Markdown 時新增標籤所用的顏色（依序使用）；預設為預設色票的第 2～7 色 */
   tagColors?: () => readonly string[]
-  /** 帳號備註類型清單中的類型 ID；貼上時不在其中的類型改為無類型 */
-  noteTypeIds?: () => ReadonlySet<string>
+  /** 帳號的備註類型設定：貼上時不在其中的類型改為無類型；備註顯示依類型預設展開 */
+  noteTypes?: () => NoteTypeSettings
 }
 
 export function createEditorStore(
   file: MindFile,
-  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE), noteTypeIds = () => new Set() }: EditorStoreOptions = {},
+  { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE), noteTypes = () => DEFAULT_NOTE_TYPE_SETTINGS }: EditorStoreOptions = {},
 ): EditorStore {
   let state: EditorState = {
     history: history.createHistory(file),
@@ -217,6 +226,15 @@ export function createEditorStore(
   let previewBase: History<MindFile> | null = null
 
   /** 套用目前畫布的修改（base 為修改前已更新的檔案，例如新增了標籤）；都沒變時不新增紀錄 */
+  /** 備註顯示：只改畫布，選取與編輯狀態不變 */
+  const commitNoteShown = (targets: NoteTarget[], shown: boolean) => {
+    const current = canvas()
+    const next = setNoteShown(current, targets, shown, noteTypes())
+    if (next === current) return
+    previewBase = null
+    setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+  }
+
   const applyCanvas = (
     next: Canvas,
     selectedId = state.selectedId,
@@ -344,7 +362,7 @@ export function createEditorStore(
     pasteChildren(parentId, trees, relations = []) {
       const now = Date.now()
       const { file: base, idOf } = resolveClipTags(trees, now)
-      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf, noteTypeIds())
+      const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf, new Set(noteTypes().types.map((type) => type.id)))
       if (ids.length > 0) applyCanvas(next, ids[0], null, base)
     },
     replaceTree(root) {
@@ -415,6 +433,24 @@ export function createEditorStore(
       const next = ops.setAllCollapsed(canvas(), collapsed)
       const { selectedId } = state
       applyCanvas(next, selectedId && !isVisible(next, selectedId) ? firstLevelAncestor(next, selectedId) : selectedId)
+    },
+    toggleNoteShown() {
+      const { selectedId, selectedRelationId } = state
+      const target: NoteTarget | null = selectedRelationId
+        ? { kind: 'relation', id: selectedRelationId }
+        : selectedId
+          ? { kind: 'node', id: selectedId }
+          : null
+      if (!target) return
+      const item = target.kind === 'node' ? canvas().nodes[target.id] : relationsOf(canvas())[target.id]
+      if (!item?.note) return
+      commitNoteShown([target], !isNoteShown(item, noteTypes()))
+    },
+    setSubtreeNoteShown(shown) {
+      if (state.selectedId) commitNoteShown(subtreeTargets(canvas(), state.selectedId), shown)
+    },
+    setAllNoteShown(shown) {
+      commitNoteShown(canvasTargets(canvas()), shown)
     },
     setLayout(layout) {
       applyCanvas(ops.setLayout(canvas(), layout))

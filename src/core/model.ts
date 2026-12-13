@@ -49,6 +49,8 @@ export interface MindNode {
   note?: Segment[]
   /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
   noteType?: string
+  /** 備註手動設定的展開狀態（shown 展開、hidden 收起）；依類型預設時省略 */
+  noteDisplay?: 'shown' | 'hidden'
   /** 貼上的標籤 ID（見檔案的標籤清單），依加入順序；沒有標籤時省略 */
   tags?: string[]
   updatedAt: number
@@ -85,6 +87,8 @@ export interface Relation {
   note?: Segment[]
   /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
   noteType?: string
+  /** 備註手動設定的展開狀態（shown 展開、hidden 收起）；依類型預設時省略 */
+  noteDisplay?: 'shown' | 'hidden'
   updatedAt: number
 }
 
