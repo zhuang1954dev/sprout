@@ -6,6 +6,7 @@ import { DEFAULT_PALETTE } from './palette'
 
 export const MAX_TAG_NAME_LENGTH = 20
 export const MAX_NODE_TAGS = 10
+export const MAX_FILE_TAGS = 300
 
 /** 標籤顏色不正確時改用的顏色：預設深色色票的第 2 色 */
 export const DEFAULT_TAG_COLOR = DEFAULT_PALETTE.dark[1]
@@ -36,6 +37,12 @@ export function normalizeTagName(name: string): string | null {
 export function findTagByName(file: MindFile, name: string): Tag | undefined {
   const key = name.toLocaleLowerCase()
   return Object.values(tagsOf(file)).find((tag) => tag.name.toLocaleLowerCase() === key)
+}
+
+/** 輸入這個名稱會新增標籤，但檔案的標籤已滿 300 個 */
+export function exceedsTagLimit(file: MindFile, name: string): boolean {
+  const normalized = normalizeTagName(name)
+  return normalized !== null && !findTagByName(file, normalized) && Object.keys(tagsOf(file)).length >= MAX_FILE_TAGS
 }
 
 /** 新標籤的顏色：依序使用 colors，用完從頭開始 */
@@ -155,7 +162,7 @@ export function setNodeTag(file: MindFile, canvasId: string, nodeId: string, tag
 
 /**
  * 以名稱替節點加上標籤：同名（不分大小寫）的標籤已存在時使用它，否則以 color 新增
- * 名稱不正確或無法貼上時回傳原檔案
+ * 名稱不正確、無法貼上，或要新增但檔案已有 300 個標籤時回傳原檔案
  */
 export function addTagByName(
   file: MindFile,
@@ -170,6 +177,7 @@ export function addTagByName(
   if (!normalized || !node || (node.tags?.length ?? 0) >= MAX_NODE_TAGS) return file
   const existing = findTagByName(file, normalized)
   if (existing) return setNodeTag(file, canvasId, nodeId, existing.id, true, now)
+  if (exceedsTagLimit(file, normalized)) return file
   const tag: Tag = { id: createId(), name: normalized, color, updatedAt: now }
   return setNodeTag(withTags(file, { ...tagsOf(file), [tag.id]: tag }, now), canvasId, nodeId, tag.id, true, now)
 }
