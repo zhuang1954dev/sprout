@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { ClipNode, ClipRelation } from '../core/clipboardTree'
 import { extractRelations, extractTree } from '../core/clipboardTree'
+import { typeOfTag } from '../core/tagTypes'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import type { ClipData, ImageIo } from './clipboardContent'
@@ -13,7 +14,7 @@ import { isTextInput } from './useShortcuts'
 export function selectedClipData(store: EditorStore): ClipData | null {
   const state = store.getState()
   const file = currentFile(state)
-  const tree = state.selectedId ? extractTree(currentCanvas(state), state.selectedId, file.tags) : null
+  const tree = state.selectedId ? extractTree(currentCanvas(state), state.selectedId, file.tags, (tag) => typeOfTag(file, tag).name) : null
   if (!tree) return null
   const text = treeToMarkdown(tree).text
   const relations = extractRelations(currentCanvas(state), [tree])

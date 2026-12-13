@@ -20,6 +20,7 @@ import {
   sortedTags,
   tagsOf,
 } from './tags'
+import { addTagType, GENERAL_TAG_TYPE_ID, typeOfTag } from './tagTypes'
 
 const RED = '#e53e3e'
 const BLUE = '#3182ce'
@@ -212,6 +213,16 @@ describe('依名稱對應標籤（複製貼上、Markdown）', () => {
     expect(idOf('待辦')).toBe(findTagByName(existing, '待辦')!.id)
     expect(tagsOf(next)[idOf('待辦')!].color).toBe(RED)
     expect(tagsOf(next)[idOf('todo')!]).toMatchObject({ name: 'TODO', color: BLUE })
+  })
+
+  it('新增的標籤依類型名稱對應目的檔案的類型（不分大小寫），沒有同名類型時用預設類型', () => {
+    const { file } = setup()
+    const { file: typed, id } = addTagType(file, 'Status', 1)!
+    const { file: next, idOf } = resolveTags(typed, [{ name: '甲', type: 'status' }, { name: '乙', type: '沒有' }, { name: '丙' }], [RED], 2)
+    expect(tagsOf(next)[idOf('甲')!].typeId).toBe(id)
+    expect(tagsOf(next)[idOf('乙')!].typeId).toBeUndefined()
+    expect(typeOfTag(next, tagsOf(next)[idOf('乙')!]).id).toBe(GENERAL_TAG_TYPE_ID)
+    expect(tagsOf(next)[idOf('丙')!].typeId).toBeUndefined()
   })
 
   it('沒有顏色或顏色不正確時依序使用 colors；名稱不正確的略過', () => {

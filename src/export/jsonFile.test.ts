@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { setNote, setNoteType } from '../core/note'
 import { addCanvas, addChild, createFile, replaceCanvas, setNodeWidth, updateContent } from '../core/operations'
 import { addRelation, relationsOf, updateRelation } from '../core/relations'
+import type { MindFile } from '../core/model'
 import { DEFAULT_TAG_COLOR } from '../core/tags'
+import { GENERAL_TAG_STYLE, GENERAL_TAG_TYPE } from '../core/tagTypes'
 import { exportFileName } from './fileName'
 import { blobToDataUrl, buildExport, dataUrlToBlob, imageAssetIds, parseExport, prepareImport } from './jsonFile'
 
@@ -367,6 +369,35 @@ describe('JSON 標籤', () => {
     const data = await buildExport(tagged(), async () => undefined, 500)
     const parsed = parseExport(JSON.stringify(data).replace('"color":"#e53e3e"', '"color":"abc"'))!
     expect(prepareImport(parsed, () => 'x', 600).file.tags?.t1.color).toBe(DEFAULT_TAG_COLOR)
+  })
+})
+
+describe('JSON 標籤類型', () => {
+  const typed = (): MindFile => ({
+    ...sampleFile(),
+    tagTypes: {
+      general: GENERAL_TAG_TYPE,
+      x: { id: 'x', name: '狀態', style: { ...GENERAL_TAG_STYLE, placement: 'outside-right' }, updatedAt: 100 },
+    },
+    defaultTagType: { id: 'x', updatedAt: 100 },
+    tags: { t1: { id: 't1', name: '待辦', color: '#e53e3e', typeId: 'x', updatedAt: 100 } },
+  })
+
+  it('匯出再匯入保留類型清單、預設類型與標籤的類型', async () => {
+    const data = await buildExport(typed(), async () => undefined, 500)
+    const imported = prepareImport(parseExport(JSON.stringify(data))!, () => crypto.randomUUID(), 600).file
+    expect(imported.tagTypes).toEqual(typed().tagTypes)
+    expect(imported.defaultTagType).toEqual(typed().defaultTagType)
+    expect(imported.tags!.t1.typeId).toBe('x')
+  })
+
+  it('類型名稱空白或 ID 是保留名稱時格式不正確；不合法的樣式改回「一般」，不存在的類型改用預設', async () => {
+    const json = JSON.stringify(await buildExport(typed(), async () => undefined, 500))
+    expect(parseExport(json.replace('"name":"狀態"', '"name":" "'))).toBeNull()
+    expect(parseExport(json.replace('"x":{"id":"x"', '"__proto__":{"id":"__proto__"'))).toBeNull()
+    const fixed = prepareImport(parseExport(json.replace('"placement":"outside-right"', '"placement":"nowhere"').replace('"typeId":"x"', '"typeId":"gone"'))!, () => 'y', 600).file
+    expect(fixed.tagTypes!.x.style.placement).toBe(GENERAL_TAG_STYLE.placement)
+    expect(fixed.tags!.t1.typeId).toBeUndefined()
   })
 })
 

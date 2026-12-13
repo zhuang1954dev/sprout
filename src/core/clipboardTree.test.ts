@@ -316,6 +316,17 @@ describe('分支的標籤', () => {
     expect(collectTags([tree]).map((tag) => tag.name)).toEqual(['前端', '待辦', '待辦'])
   })
 
+  it('有 typeName 時帶入類型名稱；剪貼簿格式保留，類型不是字串時不接受', () => {
+    const { file, a } = sample()
+    const tagged: Canvas = { ...file, nodes: { ...file.nodes, [a]: { ...file.nodes[a], tags: ['t1'] } } }
+    const tree = extractTree(tagged, a, tags, (tag) => (tag.id === 't1' ? '狀態' : '一般'))!
+    expect(tree.tags).toEqual([{ name: '待辦', color: '#e53e3e', type: '狀態' }])
+    const payload: ClipPayload = { kind: 'nodes', fileId: 'f', trees: [tree] }
+    expect(decodePayload(encodePayload(payload))).toEqual(payload)
+    const broken = { ...payload, trees: [{ ...tree, tags: [{ name: '待辦', type: 1 }] }] }
+    expect(decodePayload(JSON.stringify({ app: 'sprout', version: 1, ...broken }))).toBeNull()
+  })
+
   it('貼上時依名稱轉為 ID，對應不到的略過', () => {
     const { file } = sample()
     const ids: Record<string, string> = { 待辦: 'x1' }

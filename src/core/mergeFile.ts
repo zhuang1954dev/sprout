@@ -1,6 +1,7 @@
 import { mergeOrganization } from './folders'
 import type { Canvas, MindFile, MindNode, Relation, Tag } from './model'
 import { relationsOf, removeDanglingRelations } from './relations'
+import { clearMissingTagTypes, mergeTagTypes } from './tagTypes'
 
 type Nodes = Record<string, MindNode>
 
@@ -185,6 +186,8 @@ export function mergeFile(base: MindFile | undefined, local: MindFile, remote: M
     updatedAt: Math.max(local.updatedAt, remote.updatedAt),
   }
   delete merged.tags
+  delete merged.tagTypes
+  delete merged.defaultTagType
   delete merged.folderId
   delete merged.pinned
   delete merged.organizedAt
@@ -194,7 +197,8 @@ export function mergeFile(base: MindFile | undefined, local: MindFile, remote: M
   if (organizedAt !== undefined) merged.organizedAt = organizedAt
   const tags = mergeTags(base, local, remote, mergedCanvases)
   if (Object.keys(tags).length > 0) merged.tags = tags
-  return merged
+  Object.assign(merged, mergeTagTypes(base, local, remote))
+  return clearMissingTagTypes(merged)
 }
 
 /** 依鍵排序後序列化，忽略 undefined 欄位與鍵的順序 */
