@@ -12,6 +12,7 @@ import { usePalette } from './paletteContext'
 import { SidePanel } from './SidePanel'
 import { toolbarButtonBase } from './ui'
 import { FONT_SIZES } from '../core/nodeStyle'
+import type { StyleFallbacks } from './nodeAppearance'
 
 const BORDER_WIDTHS: [BorderWidth, string][] = [
   [0, '無'],
@@ -98,13 +99,42 @@ interface NodeFieldsProps {
 
 /** 節點樣式欄位：樣式面板與編輯面板共用 */
 export function NodeStyleFields({ store, node, optionClass, keepEditing }: NodeFieldsProps) {
+  return (
+    <div className="flex flex-col gap-1 px-4 py-3">
+      {!node && <p className="m-0 mb-1 text-12 text-subtle">請先選取節點</p>}
+      <StyleFields
+        id={node?.id ?? ''}
+        style={node?.style ?? {}}
+        disabled={!node}
+        optionClass={optionClass}
+        onPreview={store.previewStyle}
+        onChange={(patch) => {
+          if (!keepEditing) commitEditing()
+          store.setStyle(patch)
+        }}
+      />
+    </div>
+  )
+}
+
+const NODE_FALLBACKS: StyleFallbacks = { background: '#ffffff', color: '#1a202c', borderColor: '#a8a59c' }
+
+interface StyleFieldsProps {
+  /** 樣式的對象；換對象時重設顏色選項的「自訂」 */
+  id: string
+  style: NodeStyle
+  disabled?: boolean
+  optionClass: string
+  onPreview: (patch: Partial<NodeStyle>) => void
+  onChange: (patch: Partial<NodeStyle>) => void
+  /** 每一項都有「預設」（沿用上一層的樣式，例如備註沿用類型樣式）；節點的線型與形狀沒有預設 */
+  inherit?: boolean
+  fallbacks?: StyleFallbacks
+}
+
+/** 樣式欄位：背景色、文字色、框線色、框線粗細、框線線型、字體大小、形狀 */
+export function StyleFields({ id, style, disabled = false, optionClass, onPreview, onChange, inherit = false, fallbacks = NODE_FALLBACKS }: StyleFieldsProps) {
   const palette = usePalette()
-  const style: NodeStyle = node?.style ?? {}
-  const shape = style.shape ?? 'rounded'
-  const setStyle = (patch: Partial<NodeStyle>) => {
-    if (!keepEditing) commitEditing()
-    store.setStyle(patch)
-  }
 
   const option = (key: string, label: string, active: boolean, patch: Partial<NodeStyle>) => (
     <button
@@ -113,73 +143,75 @@ export function NodeStyleFields({ store, node, optionClass, keepEditing }: NodeF
       title={label}
       aria-pressed={active}
       className={optionClass}
-      disabled={!node}
+      disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
-      onClick={() => setStyle(patch)}
+      onClick={() => onChange(patch)}
     >
       {label}
     </button>
   )
 
   return (
-      <div className="flex flex-col gap-1 px-4 py-3">
-        {!node && <p className="m-0 mb-1 text-12 text-subtle">請先選取節點</p>}
-        <div className="text-12 text-muted">背景色</div>
-        <ColorPicker
-          key={`bg-${node?.id}`}
-          value={style.background}
-          presets={palette.light}
-          fallback="#ffffff"
-          disabled={!node}
-          onPreview={(background) => store.previewStyle({ background })}
-          onChange={(background) => setStyle({ background })}
-        />
-        <div className="text-12 text-muted">文字色</div>
-        <ColorPicker
-          key={`color-${node?.id}`}
-          value={style.color}
-          presets={palette.dark}
-          fallback="#1a202c"
-          disabled={!node}
-          onPreview={(color) => store.previewStyle({ color })}
-          onChange={(color) => setStyle({ color })}
-        />
-        <div className="text-12 text-muted">框線色</div>
-        <ColorPicker
-          key={`border-${node?.id}`}
-          value={style.borderColor}
-          presets={palette.dark}
-          fallback="#a8a59c"
-          disabled={!node}
-          onPreview={(borderColor) => store.previewStyle({ borderColor })}
-          onChange={(borderColor) => setStyle({ borderColor })}
-        />
-        <div className="text-12 text-muted">框線粗細</div>
-        <div className="mb-1 flex flex-wrap items-center gap-1">
-          {option('border-width-default', '預設', style.borderWidth === undefined, { borderWidth: undefined })}
-          {BORDER_WIDTHS.map(([w, label]) => option(`border-width-${w}`, label, style.borderWidth === w, { borderWidth: w }))}
-        </div>
-        <div className="text-12 text-muted">框線線型</div>
-        <div className="mb-1 flex flex-wrap items-center gap-1">
-          {BORDER_STYLES.map(([value, label]) =>
-            option(
-              `border-style-${value}`,
-              label,
-              (style.borderStyle ?? 'solid') === value,
-              { borderStyle: value === 'solid' ? undefined : value },
-            ),
-          )}
-        </div>
-        <div className="text-12 text-muted">字體大小</div>
-        <div className="mb-1 flex flex-wrap items-center gap-1">
-          {option('size-default', '預設', style.fontSize === undefined, { fontSize: undefined })}
-          {FONT_SIZES.map((s) => option(`size-${s}`, String(s), style.fontSize === s, { fontSize: s }))}
-        </div>
-        <div className="text-12 text-muted">形狀</div>
-        <div className="mb-1 flex flex-wrap items-center gap-1">
-          {SHAPES.map(([value, label]) => option(`shape-${value}`, label, shape === value, { shape: value }))}
-        </div>
+    <>
+      <div className="text-12 text-muted">背景色</div>
+      <ColorPicker
+        key={`bg-${id}`}
+        value={style.background}
+        presets={palette.light}
+        fallback={fallbacks.background}
+        disabled={disabled}
+        onPreview={(background) => onPreview({ background })}
+        onChange={(background) => onChange({ background })}
+      />
+      <div className="text-12 text-muted">文字色</div>
+      <ColorPicker
+        key={`color-${id}`}
+        value={style.color}
+        presets={palette.dark}
+        fallback={fallbacks.color}
+        disabled={disabled}
+        onPreview={(color) => onPreview({ color })}
+        onChange={(color) => onChange({ color })}
+      />
+      <div className="text-12 text-muted">框線色</div>
+      <ColorPicker
+        key={`border-${id}`}
+        value={style.borderColor}
+        presets={palette.dark}
+        fallback={fallbacks.borderColor}
+        disabled={disabled}
+        onPreview={(borderColor) => onPreview({ borderColor })}
+        onChange={(borderColor) => onChange({ borderColor })}
+      />
+      <div className="text-12 text-muted">框線粗細</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {option('border-width-default', '預設', style.borderWidth === undefined, { borderWidth: undefined })}
+        {BORDER_WIDTHS.map(([w, label]) => option(`border-width-${w}`, label, style.borderWidth === w, { borderWidth: w }))}
       </div>
+      <div className="text-12 text-muted">框線線型</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {inherit && option('border-style-default', '預設', style.borderStyle === undefined, { borderStyle: undefined })}
+        {BORDER_STYLES.map(([value, label]) =>
+          inherit
+            ? option(`border-style-${value}`, label, style.borderStyle === value, { borderStyle: value })
+            : option(`border-style-${value}`, label, (style.borderStyle ?? 'solid') === value, {
+                borderStyle: value === 'solid' ? undefined : value,
+              }),
+        )}
+      </div>
+      <div className="text-12 text-muted">字體大小</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {option('size-default', '預設', style.fontSize === undefined, { fontSize: undefined })}
+        {FONT_SIZES.map((s) => option(`size-${s}`, String(s), style.fontSize === s, { fontSize: s }))}
+      </div>
+      <div className="text-12 text-muted">形狀</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {inherit && option('shape-default', '預設', style.shape === undefined, { shape: undefined })}
+        {SHAPES.map(([value, label]) =>
+          option(`shape-${value}`, label, inherit ? style.shape === value : (style.shape ?? 'rounded') === value, { shape: value }),
+        )}
+      </div>
+    </>
   )
 }
 

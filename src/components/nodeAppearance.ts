@@ -121,18 +121,28 @@ export const NOTE_FONT_SIZE = 12
 export const NOTE_PADDING_X = 8
 export const NOTE_PADDING_Y = 4
 
+/** 顏色選項「自訂」第一次打開時的起始顏色 */
+export interface StyleFallbacks {
+  background: string
+  color: string
+  borderColor: string
+}
+
+/** 備註框預設外觀的顏色（淺灰底、灰字、灰框） */
+export const NOTE_STYLE_FALLBACKS: StyleFallbacks = { background: '#f5f4f0', color: '#5f5d58', borderColor: '#dedcd6' }
+
 /** 備註框的內距（依形狀） */
 export function notePaddingOf(style: NodeStyle): { x: number; y: number } {
   return shapePadding(style, NOTE_PADDING_X, NOTE_PADDING_Y)
 }
 
-/** 備註框的 class：沒有設定的項目用預設外觀（淺灰底、圓角、灰字） */
+/** 備註框外觀的 class（不含位置）：沒有設定的項目用預設外觀（淺灰底、圓角、灰字） */
 export function noteBoxClass(style: NodeStyle): string {
   const shape = style.shape ?? 'rounded'
   const underline = shape === 'underline'
   const border = underline ? 'border-x-0 border-t-0 border-b border-solid border-muted bg-transparent' : 'border border-line bg-tile'
   const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
-  return `mind-note-box absolute box-border cursor-pointer text-left whitespace-pre text-muted ${border} ${radius}`
+  return `box-border text-left whitespace-pre text-muted ${border} ${radius}`
 }
 
 /** 備註框的行內樣式（不含位置） */

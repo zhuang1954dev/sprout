@@ -798,7 +798,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         const noteBox = noteShown && (
           <div
             key={`${relation.id}-note-box`}
-            className={`${noteBoxClass(resolveNoteStyle(relation, noteTypes))} -translate-x-1/2`}
+            className={`mind-note-box absolute -translate-x-1/2 cursor-pointer ${noteBoxClass(resolveNoteStyle(relation, noteTypes))}`}
             style={{
               ...noteBoxStyle(resolveNoteStyle(relation, noteTypes)),
               left: at.x,
@@ -930,7 +930,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             node.note && box.note && (
               <div
                 key={`${id}-note-box`}
-                className={noteBoxClass(resolveNoteStyle(node, noteTypes))}
+                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(resolveNoteStyle(node, noteTypes))}`}
                 style={{ ...noteBoxStyle(resolveNoteStyle(node, noteTypes)), left: box.note.x, top: box.note.y, width: box.note.width, height: box.note.height }}
                 onClick={(e) => openNoteBox(e, { kind: 'node', id })}
               >

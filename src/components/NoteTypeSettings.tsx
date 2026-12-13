@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import type { NodeStyle } from '../core/model'
 import type { NoteType, NoteTypeNameError } from '../core/noteTypes'
 import { MAX_NOTE_TYPE_NAME_LENGTH } from '../core/noteTypes'
+import { NOTE_STYLE_FALLBACKS, noteBoxClass, noteBoxStyle } from './nodeAppearance'
+import { StyleFields, styleOptionClass } from './StylePanel'
 import { useNoteTypes, useNoteTypeStore } from './noteTypeContext'
 import { showToast } from './toast'
 import { isTextInput } from './useShortcuts'
@@ -29,7 +32,44 @@ function ExpandSwitch({ label, checked, onChange }: { label: string; checked: bo
   )
 }
 
-type Action = { kind: 'rename'; id: string; name: string } | { kind: 'delete'; id: string } | null
+type Action =
+  | { kind: 'rename'; id: string; name: string }
+  | { kind: 'delete'; id: string }
+  /** 編輯類型的預設樣式；id 為 null 時為無類型 */
+  | { kind: 'style'; id: string | null }
+  | null
+
+/** 類型預設樣式的預覽與欄位 */
+function TypeStyleEditor({ id, name, style }: { id: string | null; name: string; style: NodeStyle }) {
+  const store = useNoteTypeStore()
+  return (
+    <div className="mt-1.5 flex flex-col gap-1 rounded-sm bg-surface p-2">
+      <div className="mb-1 flex justify-center py-2">
+        <div aria-label={`「${name}」樣式預覽`} className={noteBoxClass(style)} style={noteBoxStyle(style)}>
+          {`${name}的備註`}
+        </div>
+      </div>
+      <StyleFields
+        id={id ?? 'untyped'}
+        style={style}
+        inherit
+        fallbacks={NOTE_STYLE_FALLBACKS}
+        optionClass={styleOptionClass}
+        onPreview={(patch) => store.previewStyle(id, patch)}
+        onChange={(patch) => store.setStyle(id, patch)}
+      />
+    </div>
+  )
+}
+
+/** 「樣式」按鈕：展開或收起樣式欄位 */
+function StyleToggle({ name, open, onClick }: { name: string; open: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-expanded={open} aria-label={`「${name}」樣式`} className={panelButton} onClick={onClick}>
+      樣式
+    </button>
+  )
+}
 
 /** 設定視窗的「備註類型」頁籤：修改立即生效 */
 export function NoteTypeSettings({ onClose }: { onClose: () => void }) {
@@ -65,6 +105,9 @@ export function NoteTypeSettings({ onClose }: { onClose: () => void }) {
     if (report(store.rename(id, name))) setAction(null)
   }
 
+  const styleOpen = (id: string | null) => action?.kind === 'style' && action.id === id
+  const toggleStyle = (id: string | null) => setAction(styleOpen(id) ? null : { kind: 'style', id })
+
   const row = (type: NoteType) => {
     if (action?.id === type.id && action.kind === 'rename') {
       return (
@@ -97,6 +140,7 @@ export function NoteTypeSettings({ onClose }: { onClose: () => void }) {
         <div className="flex min-h-8 items-center gap-1.5 mobile:min-h-10">
           <span className="min-w-0 flex-1 truncate text-14">{type.name}</span>
           <ExpandSwitch label={type.name} checked={type.expanded} onChange={(checked) => store.setExpanded(type.id, checked)} />
+          <StyleToggle name={type.name} open={styleOpen(type.id)} onClick={() => toggleStyle(type.id)} />
           <button type="button" className={panelButton} onClick={() => setAction({ kind: 'rename', id: type.id, name: type.name })}>
             改名
           </button>
@@ -104,6 +148,7 @@ export function NoteTypeSettings({ onClose }: { onClose: () => void }) {
             刪除
           </button>
         </div>
+        {styleOpen(type.id) && <TypeStyleEditor id={type.id} name={type.name} style={type.style} />}
         {action?.id === type.id && action.kind === 'delete' && (
           <div className="mt-1.5 flex flex-col gap-1.5 rounded-sm bg-surface p-2">
             <p className="m-0 text-13 text-ink">刪除「{type.name}」？這個類型的備註會改為無類型。</p>
@@ -135,11 +180,15 @@ export function NoteTypeSettings({ onClose }: { onClose: () => void }) {
           <span className="flex-1">類型</span>
           <span>預設展開</span>
         </div>
-        <div className="flex min-h-11 items-center gap-1.5 border-t border-t-divider py-1.5 mobile:min-h-12">
-          <span className="min-w-0 flex-1 truncate text-14">
-            無類型<span className="ml-1 text-12 text-faint">（固定）</span>
-          </span>
-          <ExpandSwitch label="無類型" checked={settings.untyped.expanded} onChange={(checked) => store.setExpanded(null, checked)} />
+        <div className="border-t border-t-divider py-1.5">
+          <div className="flex min-h-8 items-center gap-1.5 mobile:min-h-10">
+            <span className="min-w-0 flex-1 truncate text-14">
+              無類型<span className="ml-1 text-12 text-faint">（固定）</span>
+            </span>
+            <ExpandSwitch label="無類型" checked={settings.untyped.expanded} onChange={(checked) => store.setExpanded(null, checked)} />
+            <StyleToggle name="無類型" open={styleOpen(null)} onClick={() => toggleStyle(null)} />
+          </div>
+          {styleOpen(null) && <TypeStyleEditor id={null} name="無類型" style={settings.untyped.style} />}
         </div>
         {settings.types.map(row)}
         <div className="flex gap-1.5 border-t border-t-divider pt-2.5">
@@ -161,7 +210,7 @@ export function NoteTypeSettings({ onClose }: { onClose: () => void }) {
             新增
           </button>
         </div>
-        <p className="mt-2 mb-0 text-12 text-muted">開啟「預設展開」的類型，備註直接顯示在畫布上。刪除類型後，這個類型的備註改為無類型。</p>
+        <p className="mt-2 mb-0 text-12 text-muted">開啟「預設展開」的類型，備註直接顯示在畫布上；「樣式」是這個類型備註框的預設樣式。刪除類型後，這個類型的備註改為無類型。</p>
       </div>
       <div className="flex justify-end gap-1.5 border-t border-t-line-soft px-3.5 py-2.5">
         <button
