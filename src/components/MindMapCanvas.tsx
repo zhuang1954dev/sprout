@@ -30,7 +30,7 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
@@ -141,8 +141,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
   const tagSource = useMemo(() => ({ tags: fileTags, tagTypes, defaultTagType }), [fileTags, tagTypes, defaultTagType])
   const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
-  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node))
   const noteTypes = useNoteTypes()
+  /** 展開的備註框大小；沒有展開時為 undefined */
+  const shownNote = (node: MindNode) => (node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined)
+  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node))
   const measure = useNodeMeasure(tagSource, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
   const searching = isSearchActive(search.query)
@@ -940,6 +942,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {Object.entries(boxes).map(([id, box]) => {
           const node = canvas.nodes[id]
           const collapsible = box.side !== 'root' && node.children.length > 0
+          const noteRect = node.note ? frameOf(node).note : undefined
           return [
             <div
               key={id}
@@ -957,17 +960,23 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
               <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
             </div>,
-            node.note && box.note && (
+            node.note && noteRect && (
               <div
                 key={`${id}-note-box`}
                 className={`mind-note-box absolute cursor-pointer ${noteBoxClass(resolveNoteStyle(node, noteTypes))}`}
-                style={{ ...noteBoxStyle(resolveNoteStyle(node, noteTypes)), left: box.note.x, top: box.note.y, width: box.note.width, height: box.note.height }}
+                style={{
+                  ...noteBoxStyle(resolveNoteStyle(node, noteTypes)),
+                  left: box.x + noteRect.x,
+                  top: box.y + noteRect.y,
+                  width: noteRect.width,
+                  height: noteRect.height,
+                }}
                 onClick={(e) => openNoteBox(e, { kind: 'node', id })}
               >
                 <NodeContent content={node.note} loadImage={loadImage} />
               </div>
             ),
-            node.note && !box.note && id !== editingId && (
+            node.note && !noteRect && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"

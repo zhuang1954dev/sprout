@@ -25,6 +25,8 @@ export interface TagFrame {
   size: Size
   content: Rect
   groups: { placement: TagPlacement; rect: Rect }[]
+  /** 展開的備註框；沒有展開時省略 */
+  note?: Rect
   margin: Margin
 }
 
@@ -42,9 +44,10 @@ export function contentWrapWidth(width: number, chromeX: number, groups: readonl
 
 /**
  * 排列節點內容與膠囊群組：節點內的膠囊在內距內、內容的上下左右；節點外的在框外 4px；
- * 框線上的中線對齊上、下框線，在節點內的一半加 4px 不放內容。chrome 為內距加框線；width 為固定寬度（含 chrome）
+ * 框線上的中線對齊上、下框線，在節點內的一半加 4px 不放內容。chrome 為內距加框線；width 為固定寬度（含 chrome）；
+ * note 為展開的備註框，放在節點內、內容與節點內下方膠囊的下方 4px，水平置中
  */
-export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number): TagFrame {
+export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number, note?: Size): TagFrame {
   const top = groupOf(groups, 'inside-top')
   const bottom = groupOf(groups, 'inside-bottom')
   const left = groupOf(groups, 'inside-left')
@@ -56,8 +59,9 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
 
   const bandWidth = sidePart(left) + content.width + sidePart(right)
   const bandHeight = Math.max(content.height, left?.height ?? 0, right?.height ?? 0)
-  const innerWidth = Math.max(width === undefined ? 0 : width - chrome.x * 2, bandWidth, top?.width ?? 0, bottom?.width ?? 0)
-  const innerHeight = topReserve + (top ? top.height + TAG_GAP : 0) + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + bottomReserve
+  const innerWidth = Math.max(width === undefined ? 0 : width - chrome.x * 2, bandWidth, top?.width ?? 0, bottom?.width ?? 0, note?.width ?? 0)
+  const notePart = note ? note.height + TAG_GAP : 0
+  const innerHeight = topReserve + (top ? top.height + TAG_GAP : 0) + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + notePart + bottomReserve
   const size = { width: innerWidth + chrome.x * 2, height: innerHeight + chrome.y * 2 }
 
   const bandY = chrome.y + topReserve + (top ? top.height + TAG_GAP : 0)
@@ -97,6 +101,12 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
   }
 
   const placed = groups.map((group) => ({ placement: group.placement, rect: rectOf(group) }))
+  const noteRect: Rect | undefined = note && {
+    x: chrome.x + (innerWidth - note.width) / 2,
+    y: bandY + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + TAG_GAP,
+    width: note.width,
+    height: note.height,
+  }
   const margin: Margin = { top: 0, right: 0, bottom: 0, left: 0 }
   for (const { rect } of placed) {
     margin.top = Math.max(margin.top, -rect.y)
@@ -104,5 +114,5 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
     margin.bottom = Math.max(margin.bottom, rect.y + rect.height - size.height)
     margin.right = Math.max(margin.right, rect.x + rect.width - size.width)
   }
-  return { size, content: contentRect, groups: placed, margin }
+  return { size, content: contentRect, groups: placed, ...(noteRect && { note: noteRect }), margin }
 }
