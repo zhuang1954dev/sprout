@@ -3,6 +3,11 @@ export type FocusMove = 'center' | 'visible' | 'none'
 
 export const FOCUS_MOVES: readonly FocusMove[] = ['center', 'visible', 'none']
 
+/** 進入編輯時的輸入焦點：編輯面板或節點（只用於桌面） */
+export type EditFocus = 'panel' | 'node'
+
+export const EDIT_FOCUSES: readonly EditFocus[] = ['panel', 'node']
+
 /** 動畫與聚焦設定：動畫開關、延遲與時間（毫秒）、聚焦的畫面移動、進入編輯的縮放；跟著帳號跨裝置同步 */
 export interface AnimationSettings {
   enabled: boolean
@@ -13,6 +18,8 @@ export interface AnimationSettings {
   editScaleEnabled: boolean
   /** 進入編輯的縮放比例（%） */
   editScalePercent: number
+  /** 進入編輯時的輸入焦點 */
+  editFocus: EditFocus
   updatedAt: number
 }
 
@@ -29,6 +36,7 @@ export const DEFAULT_ANIMATION: AnimationSettings = {
   focusMove: 'visible',
   editScaleEnabled: true,
   editScalePercent: 100,
+  editFocus: 'panel',
   updatedAt: 0,
 }
 
@@ -45,7 +53,8 @@ export function clampEditScalePercent(value: number): number | undefined {
 }
 
 export type AnimationPatch = Partial<
-  Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs' | 'focusMove' | 'editScaleEnabled' | 'editScalePercent'>
+  Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs' | 'focusMove' | 'editScaleEnabled' | 'editScalePercent' | 'editFocus'
+  >
 >
 
 /** 套用修改；沒有實際變化或數字不合法時不變 */
@@ -54,6 +63,7 @@ export function updateAnimation(settings: AnimationSettings, patch: AnimationPat
   if (patch.enabled !== undefined) next.enabled = patch.enabled
   if (patch.editScaleEnabled !== undefined) next.editScaleEnabled = patch.editScaleEnabled
   if (patch.focusMove !== undefined && FOCUS_MOVES.includes(patch.focusMove)) next.focusMove = patch.focusMove
+  if (patch.editFocus !== undefined && EDIT_FOCUSES.includes(patch.editFocus)) next.editFocus = patch.editFocus
   for (const key of ['delayMs', 'durationMs'] as const) {
     const value = patch[key]
     if (value === undefined) continue
@@ -73,7 +83,7 @@ export function updateAnimation(settings: AnimationSettings, patch: AnimationPat
 /** 驗證外部資料（雲端、本機）；欄位型別不對或超出範圍就回傳 undefined */
 export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, updatedAt } = value as Record<string, unknown>
+  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, editFocus, updatedAt } = value as Record<string, unknown>
   if (typeof enabled !== 'boolean' || typeof editScaleEnabled !== 'boolean') return undefined
   if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return undefined
   const inRange = (v: unknown, min: number, max: number): v is number =>
@@ -81,5 +91,15 @@ export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (!inRange(delayMs, MIN_ANIMATION_MS, MAX_ANIMATION_MS) || !inRange(durationMs, MIN_ANIMATION_MS, MAX_ANIMATION_MS)) return undefined
   if (!inRange(editScalePercent, MIN_EDIT_SCALE_PERCENT, MAX_EDIT_SCALE_PERCENT)) return undefined
   if (!FOCUS_MOVES.some((m) => m === focusMove)) return undefined
-  return { enabled, delayMs, durationMs, focusMove: focusMove as FocusMove, editScaleEnabled, editScalePercent, updatedAt }
+  if (!EDIT_FOCUSES.some((f) => f === editFocus)) return undefined
+  return {
+    enabled,
+    delayMs,
+    durationMs,
+    focusMove: focusMove as FocusMove,
+    editScaleEnabled,
+    editScalePercent,
+    editFocus: editFocus as EditFocus,
+    updatedAt,
+  }
 }
