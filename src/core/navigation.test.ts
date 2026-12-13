@@ -69,6 +69,39 @@ describe('findNeighbor', () => {
     expect(findNeighbor(file, boxes, r1a, 'down')).toBe(r1b)
   })
 
+  it('同層盡頭時移到相鄰分支深度最接近的節點', () => {
+    const { file, r2, l1, r1a, r1b } = setup()
+    const boxes = computeLayout(file, measure)
+    // r1 的最後一個子節點往下：r2 沒有子節點，移到 r2
+    expect(findNeighbor(file, boxes, r1b, 'down')).toBe(r2)
+    // r1 的第一個子節點往上：上方沒有分支
+    expect(findNeighbor(file, boxes, r1a, 'up')).toBeNull()
+    // 左邊不跨到右邊
+    expect(findNeighbor(file, boxes, l1, 'down')).toBeNull()
+  })
+
+  it('A 的最後一個子節點往下移到 B 的第一個子節點，往上移到上方分支的最後一個', () => {
+    const { file: base, r2, r1b } = setup()
+    const a = addChild(base, r2, 0)
+    const b = addChild(a.canvas, r2, 0)
+    const deep = addChild(b.canvas, r1b, 0)
+    const file = deep.canvas
+    const boxes = computeLayout(file, measure)
+    expect(findNeighbor(file, boxes, r1b, 'down')).toBe(a.nodeId)
+    expect(findNeighbor(file, boxes, a.nodeId!, 'up')).toBe(r1b)
+    // 更深一層：r1b 的子節點往下，r2 的子節點沒有子節點，停在 r2 的第一個子節點
+    expect(findNeighbor(file, boxes, deep.nodeId!, 'down')).toBe(a.nodeId)
+  })
+
+  it('收合的分支不進入子節點', () => {
+    const { file: base, r1, r2, r1b } = setup()
+    const a = addChild(base, r2, 0)
+    const collapsed = setCollapsed(a.canvas, r2, true, 0)
+    const boxes = computeLayout(collapsed, measure)
+    expect(findNeighbor(collapsed, boxes, r1b, 'down')).toBe(r2)
+    expect(findNeighbor(collapsed, boxes, r2, 'up')).toBe(r1)
+  })
+
   it('收合的節點不進入子節點', () => {
     const { file, r1 } = setup()
     const collapsed = setCollapsed(file, r1, true, 0)

@@ -24,11 +24,40 @@ export function findNeighbor(
   }
 
   if (node.parentId === null) return null
-  const siblings = canvas.nodes[node.parentId].children.filter(
-    (sibling) => boxes[sibling]?.side === box.side,
-  )
-  const index = siblings.indexOf(id) + (direction === 'up' ? -1 : 1)
-  return siblings[index] ?? null
+  const step = direction === 'up' ? -1 : 1
+  const sameSide = (ids: string[]) => ids.filter((child) => boxes[child]?.side === box.side)
+  const seen = new Set<string>()
+  let current = node
+  let depth = 0
+  while (current.parentId !== null && !seen.has(current.id)) {
+    seen.add(current.id)
+    const parent = canvas.nodes[current.parentId]
+    if (!parent) return null
+    const siblings = sameSide(parent.children)
+    const neighbor = siblings[siblings.indexOf(current.id) + step]
+    if (neighbor) return descend(canvas, boxes, neighbor, depth, direction)
+    current = parent
+    depth++
+  }
+  return null
+}
+
+/** 從相鄰分支往下走 depth 層，往下鍵取第一個子節點、往上鍵取最後一個；沒有子節點就停在該層 */
+function descend(
+  canvas: Canvas,
+  boxes: Record<string, NodeBox>,
+  id: string,
+  depth: number,
+  direction: 'up' | 'down',
+): string {
+  let current = id
+  for (let i = 0; i < depth; i++) {
+    const children = canvas.nodes[current]?.children.filter((child) => boxes[child]) ?? []
+    const next = direction === 'down' ? children[0] : children[children.length - 1]
+    if (!next) break
+    current = next
+  }
+  return current
 }
 
 /** 畫布的節點依樹狀順序展開，附深度 */
