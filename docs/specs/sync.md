@@ -20,7 +20,7 @@
 - 側欄底部顯示「免登入」，「⋯」選單為「設定」「使用 Google 登入」，登入後切換到該帳號的資料
 
 ### 資料
-- 雲端：Firestore `users/{uid}/files`、`users/{uid}/assets`、`users/{uid}/folders`（資料夾，一個資料夾一份文件，見 [ADR 0004](../adr/0004-folders-sync-model.md)）、`users/{uid}/settings/shortcuts`（快捷鍵設定）、`users/{uid}/settings/palette`（色票）、`users/{uid}/settings/noteTypes`（備註類型設定）、`users/{uid}/settings/animation`（動畫設定，見 [ADR 0007](../adr/0007-animation-settings-sync.md)），規則限本人讀寫
+- 雲端：Firestore `users/{uid}/files`、`users/{uid}/assets`、`users/{uid}/folders`（資料夾，一個資料夾一份文件，見 [ADR 0004](../adr/0004-folders-sync-model.md)）、`users/{uid}/settings/shortcuts`（快捷鍵設定）、`users/{uid}/settings/palette`（色票）、`users/{uid}/settings/noteTypes`（備註類型設定）、`users/{uid}/settings/animation`（動畫與聚焦設定：動畫開關、延遲、時間、畫面移動、編輯縮放開關與比例，見 [ADR 0007](../adr/0007-animation-settings-sync.md)、[ADR 0008](../adr/0008-focus-settings-in-animation-doc.md)），規則限本人讀寫
 - 每台裝置保留一份本機快照（IndexedDB），沒有網路時也能編輯；快捷鍵設定、色票、備註類型設定與動畫設定也在本機保留一份，離線時照常使用與修改
 
 ### 同步
@@ -73,7 +73,7 @@
   - 快捷鍵設定：整份以修改時間較晚的為準（不逐個動作合併）
   - 色票：兩組色票整份以修改時間較晚的為準（例如電腦改了淺色第 1 色、手機同時改了深色第 2 色，同步後只保留較晚那一邊的整份色票）
   - 備註類型設定：整份以修改時間較晚的為準（例如電腦新增類型 A、手機同時把類型 B 改名，同步後只保留較晚那一邊的整份設定）
-  - 動畫設定：整份以修改時間較晚的為準（例如電腦把時間改成 500ms、手機之後關閉動畫，同步後只保留手機那一份：關閉，時間維持原值）
+  - 動畫與聚焦設定：整份以修改時間較晚的為準（例如電腦把時間改成 500ms、手機之後關閉動畫，同步後只保留手機那一份：關閉，時間維持原值）
 - 合併後父子關係保持一致
 
 ### 限制

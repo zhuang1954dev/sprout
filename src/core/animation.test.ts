@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ANIMATION, clampAnimationMs, parseAnimation, updateAnimation } from './animation'
+import { DEFAULT_ANIMATION, clampAnimationMs, clampEditScalePercent, parseAnimation, updateAnimation } from './animation'
 
 describe('animation', () => {
   it('預設為開、延遲 0ms、時間 200ms', () => {
     expect(DEFAULT_ANIMATION).toMatchObject({ enabled: true, delayMs: 0, durationMs: 200 })
+    expect(DEFAULT_ANIMATION).toMatchObject({ focusMove: 'visible', editScaleEnabled: true, editScalePercent: 100 })
   })
 
   it('clampAnimationMs：限制在 0～2000 並取整數', () => {
@@ -15,7 +16,7 @@ describe('animation', () => {
 
   it('updateAnimation：修改後更新時間，超出範圍的值被限制', () => {
     const next = updateAnimation(DEFAULT_ANIMATION, { enabled: false, delayMs: 3000 }, 10)
-    expect(next).toEqual({ enabled: false, delayMs: 2000, durationMs: 200, updatedAt: 10 })
+    expect(next).toEqual({ ...DEFAULT_ANIMATION, enabled: false, delayMs: 2000, updatedAt: 10 })
   })
 
   it('updateAnimation：沒有變化或數字不合法時不變', () => {
@@ -24,12 +25,30 @@ describe('animation', () => {
   })
 
   it('parseAnimation：合法資料通過，欄位錯誤或超出範圍回傳 undefined', () => {
-    const ok = { enabled: false, delayMs: 100, durationMs: 300, updatedAt: 5 }
+    const ok = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'none', editScaleEnabled: false, editScalePercent: 150, updatedAt: 5 }
     expect(parseAnimation(ok)).toEqual(ok)
     expect(parseAnimation({ ...ok, enabled: 'yes' })).toBeUndefined()
     expect(parseAnimation({ ...ok, durationMs: 2001 })).toBeUndefined()
     expect(parseAnimation({ ...ok, delayMs: -1 })).toBeUndefined()
     expect(parseAnimation({ ...ok, updatedAt: 'x' })).toBeUndefined()
+    expect(parseAnimation({ ...ok, focusMove: 'left' })).toBeUndefined()
+    expect(parseAnimation({ ...ok, editScalePercent: 301 })).toBeUndefined()
+    expect(parseAnimation({ ...ok, editScalePercent: 19 })).toBeUndefined()
+    expect(parseAnimation({ ...ok, editScaleEnabled: 1 })).toBeUndefined()
+    expect(parseAnimation({ enabled: true, delayMs: 0, durationMs: 200, updatedAt: 1 })).toBeUndefined()
     expect(parseAnimation(null)).toBeUndefined()
+  })
+
+  it('clampEditScalePercent：限制在 20～300 並取整數', () => {
+    expect(clampEditScalePercent(10)).toBe(20)
+    expect(clampEditScalePercent(500)).toBe(300)
+    expect(clampEditScalePercent(99.6)).toBe(100)
+    expect(clampEditScalePercent(Number.NaN)).toBeUndefined()
+  })
+
+  it('updateAnimation：聚焦設定修改與限制', () => {
+    const next = updateAnimation(DEFAULT_ANIMATION, { focusMove: 'center', editScaleEnabled: false, editScalePercent: 500 }, 7)
+    expect(next).toMatchObject({ focusMove: 'center', editScaleEnabled: false, editScalePercent: 300, updatedAt: 7 })
+    expect(updateAnimation(DEFAULT_ANIMATION, { focusMove: 'visible' }, 7)).toBe(DEFAULT_ANIMATION)
   })
 })

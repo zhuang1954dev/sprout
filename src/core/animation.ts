@@ -1,10 +1,23 @@
-/** 動畫設定：開關、延遲與時間（毫秒），跟著帳號跨裝置同步 */
+/** 聚焦節點時的畫面移動：置中、超出畫面才移動（移到剛好看得到）、不移動 */
+export type FocusMove = 'center' | 'visible' | 'none'
+
+export const FOCUS_MOVES: readonly FocusMove[] = ['center', 'visible', 'none']
+
+/** 動畫與聚焦設定：動畫開關、延遲與時間（毫秒）、聚焦的畫面移動、進入編輯的縮放；跟著帳號跨裝置同步 */
 export interface AnimationSettings {
   enabled: boolean
   delayMs: number
   durationMs: number
+  focusMove: FocusMove
+  /** 進入編輯時是否套用 editScalePercent */
+  editScaleEnabled: boolean
+  /** 進入編輯的縮放比例（%） */
+  editScalePercent: number
   updatedAt: number
 }
+
+export const MIN_EDIT_SCALE_PERCENT = 20
+export const MAX_EDIT_SCALE_PERCENT = 300
 
 export const MIN_ANIMATION_MS = 0
 export const MAX_ANIMATION_MS = 2000
@@ -13,6 +26,9 @@ export const DEFAULT_ANIMATION: AnimationSettings = {
   enabled: true,
   delayMs: 0,
   durationMs: 200,
+  focusMove: 'visible',
+  editScaleEnabled: true,
+  editScalePercent: 100,
   updatedAt: 0,
 }
 
@@ -22,32 +38,48 @@ export function clampAnimationMs(value: number): number | undefined {
   return Math.min(MAX_ANIMATION_MS, Math.max(MIN_ANIMATION_MS, Math.round(value)))
 }
 
-export type AnimationPatch = Partial<Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs'>>
+/** 取整數並限制在 20～300%；不是數字時回傳 undefined */
+export function clampEditScalePercent(value: number): number | undefined {
+  if (!Number.isFinite(value)) return undefined
+  return Math.min(MAX_EDIT_SCALE_PERCENT, Math.max(MIN_EDIT_SCALE_PERCENT, Math.round(value)))
+}
+
+export type AnimationPatch = Partial<
+  Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs' | 'focusMove' | 'editScaleEnabled' | 'editScalePercent'>
+>
 
 /** 套用修改；沒有實際變化或數字不合法時不變 */
 export function updateAnimation(settings: AnimationSettings, patch: AnimationPatch, now: number): AnimationSettings {
   const next = { ...settings }
   if (patch.enabled !== undefined) next.enabled = patch.enabled
+  if (patch.editScaleEnabled !== undefined) next.editScaleEnabled = patch.editScaleEnabled
+  if (patch.focusMove !== undefined && FOCUS_MOVES.includes(patch.focusMove)) next.focusMove = patch.focusMove
   for (const key of ['delayMs', 'durationMs'] as const) {
     const value = patch[key]
     if (value === undefined) continue
     const clamped = clampAnimationMs(value)
     if (clamped !== undefined) next[key] = clamped
   }
-  if (next.enabled === settings.enabled && next.delayMs === settings.delayMs && next.durationMs === settings.durationMs) {
-    return settings
+  if (patch.editScalePercent !== undefined) {
+    const clamped = clampEditScalePercent(patch.editScalePercent)
+    if (clamped !== undefined) next.editScalePercent = clamped
   }
+  const { updatedAt: _before, ...before } = settings
+  const { updatedAt: _after, ...after } = next
+  if (JSON.stringify(before) === JSON.stringify(after)) return settings
   return { ...next, updatedAt: now }
 }
 
 /** 驗證外部資料（雲端、本機）；欄位型別不對或超出範圍就回傳 undefined */
 export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { enabled, delayMs, durationMs, updatedAt } = value as Record<string, unknown>
-  if (typeof enabled !== 'boolean') return undefined
+  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, updatedAt } = value as Record<string, unknown>
+  if (typeof enabled !== 'boolean' || typeof editScaleEnabled !== 'boolean') return undefined
   if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return undefined
-  const inRange = (v: unknown): v is number =>
-    typeof v === 'number' && Number.isInteger(v) && v >= MIN_ANIMATION_MS && v <= MAX_ANIMATION_MS
-  if (!inRange(delayMs) || !inRange(durationMs)) return undefined
-  return { enabled, delayMs, durationMs, updatedAt }
+  const inRange = (v: unknown, min: number, max: number): v is number =>
+    typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+  if (!inRange(delayMs, MIN_ANIMATION_MS, MAX_ANIMATION_MS) || !inRange(durationMs, MIN_ANIMATION_MS, MAX_ANIMATION_MS)) return undefined
+  if (!inRange(editScalePercent, MIN_EDIT_SCALE_PERCENT, MAX_EDIT_SCALE_PERCENT)) return undefined
+  if (!FOCUS_MOVES.some((m) => m === focusMove)) return undefined
+  return { enabled, delayMs, durationMs, focusMove: focusMove as FocusMove, editScaleEnabled, editScalePercent, updatedAt }
 }
