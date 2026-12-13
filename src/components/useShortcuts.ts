@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import type { NodeBox } from '../core/layout'
 import type { Direction } from '../core/navigation'
-import { findNeighbor } from '../core/navigation'
+import { findNeighbor, siblingNeighbor } from '../core/navigation'
 import { canSetAllCollapsed } from '../core/operations'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
+import { moveToTarget } from './canvasActions'
 import { useShortcutStore } from './shortcutKeys'
 
 const SELECT_DIRECTIONS: Partial<Record<ShortcutAction, Direction>> = {
@@ -59,7 +60,25 @@ export function useShortcuts(
       if (e.isComposing || isTextInput(e.target)) return
       const state = store.getState()
       if (state.editingId !== null) return
-      const action = matchAction(shortcuts.getState(), 'node', comboFromEvent(e))
+      const combo = comboFromEvent(e)
+      const action = matchAction(shortcuts.getState(), 'node', combo)
+      if (state.moving) {
+        // 選擇目標中只有選取方向（移動目標）、確認目標與 Esc 有作用
+        const direction = action && SELECT_DIRECTIONS[action]
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          store.cancelMoving()
+        } else if (matchAction(shortcuts.getState(), 'target', combo) === 'confirmTarget') {
+          e.preventDefault()
+          if (state.moveTargetId) moveToTarget(store, state.moveTargetId)
+        } else if (direction) {
+          e.preventDefault()
+          const from = state.moveTargetId ?? state.selectedId
+          const next = from ? findNeighbor(currentCanvas(state), boxesRef.current, from, direction) : null
+          if (next) store.setMoveTarget(next)
+        }
+        return
+      }
       if (state.connecting) {
         // 連線模式中只接受 Esc（取消）與復原／重做
         if (e.key === 'Escape') {
@@ -105,6 +124,17 @@ export function useShortcuts(
           break
         case 'moveUp':
           store.moveSelected(-1)
+          break
+        case 'extendUp':
+        case 'extendDown': {
+          const next = state.selectedId
+            ? siblingNeighbor(currentCanvas(state), boxesRef.current, state.selectedId, action === 'extendUp' ? 'up' : 'down')
+            : null
+          if (next) store.extendSelection([], next)
+          break
+        }
+        case 'moveTo':
+          store.startMoving()
           break
         case 'moveDown':
           store.moveSelected(1)

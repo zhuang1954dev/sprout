@@ -275,6 +275,19 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       items: [
         { icon: 'moveUp', label: '上移', disabled: !available.moveUp, run: () => store.moveSelected(-1) },
         { icon: 'moveDown', label: '下移', disabled: !available.moveDown, run: () => store.moveSelected(1) },
+        { icon: 'moveTo', label: '搬到…', title: withKey('搬到…', keys, 'moveTo'), disabled: !available.moveTo, run: thenClose(() => {
+          commitEditing()
+          store.startMoving()
+        }) },
+      ],
+    },
+    {
+      name: '選取',
+      items: [
+        { icon: 'select', label: '多選', disabled: state.multiSelecting, run: thenClose(() => {
+          commitEditing()
+          store.setMultiSelecting(true)
+        }) },
       ],
     },
     {

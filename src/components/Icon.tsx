@@ -28,6 +28,7 @@ const PATHS = {
   paste: 'M9 4h6v3H9z M7 5H5v16h14V5h-2',
   moveUp: 'M12 19V5 M6 11l6-6 6 6',
   moveDown: 'M12 5v14 M6 13l6 6 6-6',
+  moveTo: 'M5 4v7a4 4 0 0 0 4 4h11 M16 11l4 4-4 4',
   zoomOut: 'M5 12h14',
   close: 'M6 6l12 12 M18 6L6 18',
   center: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',

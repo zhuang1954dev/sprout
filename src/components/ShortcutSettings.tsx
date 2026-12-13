@@ -5,7 +5,7 @@ import { comboLabel, IS_MAC, useShortcutKeys, useShortcutStore } from './shortcu
 import { showToast } from './toast'
 import { panelButton } from './ui'
 
-const CONTEXTS: ShortcutContext[] = ['node', 'editing', 'formula']
+const CONTEXTS: ShortcutContext[] = ['node', 'target', 'editing', 'formula']
 
 const keyChip =
   'inline-flex h-6.5 items-center gap-0.5 rounded-sm border border-line bg-tile pl-2 font-mono text-13 text-ink mobile:h-8'

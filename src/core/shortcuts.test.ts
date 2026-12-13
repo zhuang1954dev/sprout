@@ -27,11 +27,19 @@ const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; a
 const defaults = DEFAULT_SHORTCUT_SETTINGS
 
 describe('快捷鍵', () => {
-  it('共 32 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(32)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(21)
+  it('共 36 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(36)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(24)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(10)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
+    expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
+  })
+
+  it('選擇目標情境：確認目標預設 Enter，可以設定字元鍵，不和未編輯情境衝突', () => {
+    expect(matchAction(defaults, 'target', 'Enter')).toBe('confirmTarget')
+    expect(matchAction(defaults, 'node', 'Alt+M')).toBe('moveTo')
+    expect(matchAction(defaults, 'node', 'Shift+ArrowUp')).toBe('extendUp')
+    expect(checkBinding(defaults, 'confirmTarget', 'A')).toEqual({ ok: true })
   })
 
   it('按鍵事件轉成組合字串，Ctrl 與 ⌘ 視為同一個鍵', () => {
