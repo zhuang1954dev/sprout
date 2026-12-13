@@ -30,6 +30,7 @@
 - 介面文字使用繁體中文
 - 提示訊息使用 toast，不使用 `window.alert`
 - 所有功能須同時支援滑鼠鍵盤與觸控
+- 任何功能都不以空白鍵表示新增（新增一律用 Enter 或按鈕）
 - 顏色、圓角、間距統一用 `src/index.css` 的 `@theme` token，元件不寫死數值（[ADR 0001](docs/adr/0001-tailwind-css.md)）
 - 圖示以內嵌 SVG 繪製，不引入圖示套件
 
