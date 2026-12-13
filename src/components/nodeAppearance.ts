@@ -109,6 +109,17 @@ export function measureTags(names: readonly string[]): Size {
 }
 
 /** 節點大小；編輯器量測原始文字時 formatted 為 false；tagNames 為節點標籤（顯示在內容下方） */
+/** 畫布上備註框的字體大小與內距（px），對應備註框的 text-12、px-2、py-1 */
+export const NOTE_FONT_SIZE = 12
+export const NOTE_PADDING_X = 8
+export const NOTE_PADDING_Y = 4
+
+/** 畫布上備註框的大小（含 1px 框線） */
+export function measureNoteBox(note: Segment[]): Size {
+  const size = measureContent(note, NOTE_FONT_SIZE)
+  return { width: size.width + (NOTE_PADDING_X + BORDER) * 2, height: size.height + (NOTE_PADDING_Y + BORDER) * 2 }
+}
+
 export function measureNode(node: MindNode, content: Segment[] = node.content, formatted = true, tagNames: readonly string[] = []): Size {
   const padding = paddingOf(node)
   const border = borderWidthOf(node)

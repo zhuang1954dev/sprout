@@ -2,6 +2,8 @@ import { isNoteField, isSegment } from '../core/content'
 import { remapCanvasLinks } from '../core/linkSyntax'
 import type { Canvas, MindFile, MindNode, Relation, Segment } from '../core/model'
 import { sanitizeStyle } from '../core/nodeStyle'
+import type { NoteDisplay } from '../core/noteDisplay'
+import { parseNoteDisplay } from '../core/noteDisplay'
 import { isRelation, relationsOf, sanitizeRelation } from '../core/relations'
 import { normalizeTagName, sanitizeTags } from '../core/tags'
 
@@ -179,9 +181,12 @@ function renewSegment(segment: Segment, ids: IdMaps): Segment {
   return segment
 }
 
-/** 備註類型不在帳號的類型清單中（或沒有備註）時改為無類型 */
-function keepNoteType(item: { note?: Segment[]; noteType?: string }, noteTypeIds: ReadonlySet<string>) {
+/** 備註類型不在帳號的類型清單中（或沒有備註）時改為無類型；展開狀態只保留合法值 */
+function keepNoteType(item: { note?: Segment[]; noteType?: string; noteDisplay?: NoteDisplay }, noteTypeIds: ReadonlySet<string>) {
   if (!item.note || typeof item.noteType !== 'string' || !noteTypeIds.has(item.noteType)) delete item.noteType
+  const noteDisplay = item.note ? parseNoteDisplay(item.noteDisplay) : undefined
+  if (noteDisplay) item.noteDisplay = noteDisplay
+  else delete item.noteDisplay
 }
 
 /** 畫布、節點與關聯線換新 ID，父子關係、關聯線兩端、圖片 ID 與畫布連結一併換掉 */

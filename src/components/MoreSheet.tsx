@@ -41,7 +41,7 @@ export function MoreSheet({ groups, onClose }: { groups: MoreGroup[]; onClose: (
               <div className="grid grid-cols-4 gap-2">
                 {group.items.map((item) => (
                   <button
-                    key={item.icon}
+                    key={item.label}
                     type="button"
                     title={item.title}
                     className="flex h-17 min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-none bg-tile p-0 font-family-inherit text-12 text-ink-soft disabled:cursor-default disabled:text-faint"

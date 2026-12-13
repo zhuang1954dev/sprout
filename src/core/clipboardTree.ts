@@ -2,6 +2,8 @@ import { isNoteField, isSegment, normalizeContent } from './content'
 import { createId } from './id'
 import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
 import { normalizeNote } from './note'
+import type { NoteDisplay } from './noteDisplay'
+import { parseNoteDisplay } from './noteDisplay'
 import { sanitizeStyle } from './nodeStyle'
 import type { RelationBody } from './relations'
 import { parseRelationBody, relationsOf } from './relations'
@@ -18,6 +20,8 @@ export interface ClipNode {
   note?: Segment[]
   /** 備註的類型 ID；無類型時省略 */
   noteType?: string
+  /** 備註手動設定的展開狀態；依類型預設時省略 */
+  noteDisplay?: NoteDisplay
   /** 標籤（依名稱對應）；沒有時省略 */
   tags?: ClipTag[]
   /** 原本的節點 ID，只用來對應同一次複製中的關聯線兩端 */
@@ -30,6 +34,7 @@ export interface ClipRelation extends RelationBody {
   targetRef: string
   note?: Segment[]
   noteType?: string
+  noteDisplay?: NoteDisplay
 }
 
 /** 本工具剪貼簿格式：節點分支或編輯中選取的內容 */
@@ -45,6 +50,7 @@ export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string
     const clip: ClipNode = { content: node.content, style: node.style, collapsed: node.collapsed, children: [], ref: id }
     if (node.note) clip.note = node.note
     if (node.note && node.noteType) clip.noteType = node.noteType
+    if (node.note && node.noteDisplay) clip.noteDisplay = node.noteDisplay
     const clipTags = clipTagsOf(tags, node)
     if (clipTags.length > 0) clip.tags = clipTags
     return clip
@@ -77,7 +83,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
   }
   return Object.values(relationsOf(canvas))
     .filter((relation) => refs.has(relation.sourceId) && refs.has(relation.targetId))
-    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note, noteType }) => ({
+    .map(({ sourceId, targetId, sourceControl, targetControl, label, labelPosition, style, note, noteType, noteDisplay }) => ({
       sourceRef: sourceId,
       targetRef: targetId,
       label,
@@ -87,6 +93,7 @@ export function extractRelations(canvas: Canvas, trees: ClipNode[]): ClipRelatio
       ...(labelPosition !== undefined && { labelPosition }),
       ...(note && { note }),
       ...(note && noteType && { noteType }),
+      ...(note && noteDisplay && { noteDisplay }),
     }))
 }
 
@@ -102,9 +109,19 @@ export function collectTags(trees: ClipNode[]): ClipTag[] {
   return tags
 }
 
-/** 貼上的備註類型：有備註且類型在 noteTypeIds 中才保留，其餘為無類型 */
-function keptNoteType(note: Segment[] | undefined, noteType: unknown, noteTypeIds: ReadonlySet<string>): { noteType?: string } {
-  return note && typeof noteType === 'string' && noteTypeIds.has(noteType) ? { noteType } : {}
+/** 貼上的備註類型：有備註且類型在 noteTypeIds 中才保留，其餘為無類型；展開狀態只保留合法值 */
+function keptNoteType(
+  note: Segment[] | undefined,
+  clip: { noteType?: unknown; noteDisplay?: unknown },
+  noteTypeIds: ReadonlySet<string>,
+): { noteType?: string; noteDisplay?: NoteDisplay } {
+  if (!note) return {}
+  const { noteType } = clip
+  const noteDisplay = parseNoteDisplay(clip.noteDisplay)
+  return {
+    ...(typeof noteType === 'string' && noteTypeIds.has(noteType) && { noteType }),
+    ...(noteDisplay && { noteDisplay }),
+  }
 }
 
 /**
@@ -141,7 +158,7 @@ export function insertTrees(
     }
     const note = tree.note && normalizeNote(tree.note)
     if (note) node.note = note
-    Object.assign(node, keptNoteType(note, tree.noteType, noteTypeIds))
+    Object.assign(node, keptNoteType(note, tree, noteTypeIds))
     const tags = clipTagIds(tree.tags, tagIdOf)
     if (tags.length > 0) node.tags = tags
     nodes[id] = node
@@ -159,7 +176,7 @@ export function insertTrees(
     const body = parseRelationBody(clip)
     if (!body) return []
     const note = clip.note && normalizeNote(clip.note)
-    return [{ ...body, ...(note && { note }), ...keptNoteType(note, clip.noteType, noteTypeIds), id: createId(), sourceId, targetId, updatedAt: now }]
+    return [{ ...body, ...(note && { note }), ...keptNoteType(note, clip, noteTypeIds), id: createId(), sourceId, targetId, updatedAt: now }]
   })
   const next: Canvas = { ...canvas, nodes, updatedAt: now }
   if (added.length > 0) next.relations = { ...relationsOf(canvas), ...Object.fromEntries(added.map((r) => [r.id, r])) }

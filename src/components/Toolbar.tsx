@@ -1,16 +1,18 @@
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Layout } from '../core/model'
 import type { ShortcutSettings } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
 import type { FileSession } from '../store/fileSession'
-import { getAvailableActions } from '../store/availableActions'
+import { getAvailableActions, getNoteDisplayActions } from '../store/availableActions'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
 import { commitEditing, indentEditing, insertWhenEditing, openLinkEditing, requestFormula, startEditingAtEnd } from './editorBridge'
 import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
+import { ItemMenu, type MenuItem } from './ItemMenu'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
+import { useNoteTypes } from './noteTypeContext'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { cutSelected, pasteAsChildren, selectedClipData } from './nodeClipboard'
 import { readClipboard, writeClipboard } from './clipboardContent'
@@ -104,6 +106,7 @@ interface Props {
 export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOpen, onNoteOpenChange: setNoteOpen }: Props) {
   const state = useEditorState(store)
   const available = getAvailableActions(state)
+  const noteDisplay = getNoteDisplayActions(state, useNoteTypes())
   const keys = useShortcutKeys()
   const toggleLabel = available.collapsed ? '展開' : '收合'
   const canvas = currentCanvas(state)
@@ -225,6 +228,23 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     },
   ]
 
+  const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'
+  const noteDisplayItems: (MenuItem & { icon: IconName; short: string })[] = [
+    { icon: 'note', label: noteToggleLabel, short: noteDisplay.shown ? '隱藏' : '顯示', disabled: !noteDisplay.toggle, run: store.toggleNoteShown },
+    { icon: 'noteShow', label: '展開子節點備註', short: '展開子節點', disabled: !noteDisplay.showSubtree, run: () => store.setSubtreeNoteShown(true) },
+    { icon: 'noteHide', label: '收起子節點備註', short: '收起子節點', disabled: !noteDisplay.hideSubtree, run: () => store.setSubtreeNoteShown(false) },
+    { icon: 'expandAll', label: '全部展開備註', short: '全部展開', disabled: !noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
+    { icon: 'collapseAll', label: '全部收起備註', short: '全部收起', disabled: !noteDisplay.hideAll, run: () => store.setAllNoteShown(false) },
+  ]
+  const noteDisplayMenu: MenuItem[] = noteDisplayItems.map(({ label, disabled, run }) => ({
+    label,
+    disabled,
+    run: () => {
+      commitEditing()
+      run()
+    },
+  }))
+
   const imageIo = { load: session.loadImage, save: session.saveImage }
   const copyToClipboard = (data: ReturnType<typeof selectedClipData>) => {
     close()
@@ -263,6 +283,10 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
         { icon: 'expandAll', label: '全部展開', disabled: !available.expandAll, run: thenClose(() => store.setAllCollapsed(false)) },
         { icon: 'collapseAll', label: '全部收合', disabled: !available.collapseAll, run: thenClose(() => store.setAllCollapsed(true)) },
       ],
+    },
+    {
+      name: '備註顯示',
+      items: noteDisplayItems.map(({ icon, label, short, disabled, run }) => ({ icon, label: short, title: label, disabled, run: thenClose(run) })),
     },
     {
       name: '插入內容',
@@ -326,7 +350,10 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
           </div>
           <div role="group" aria-label="面板" className="flex gap-0.5 border-l border-l-line-soft pl-2.5">
             {[relationAction, ...panelActions].map((action) => (
-              <ActionButton key={action.label} action={action} className={iconButton} />
+              <Fragment key={action.label}>
+                <ActionButton action={action} className={iconButton} />
+                {action.icon === 'note' && <ItemMenu label="備註顯示" icon="noteShow" buttonClassName={iconButton} items={noteDisplayMenu} />}
+              </Fragment>
             ))}
           </div>
         </div>

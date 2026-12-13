@@ -450,6 +450,60 @@ describe('editorStore', () => {
     expect(store.getState().selectedId).toBe(b)
   })
 
+  describe('備註顯示', () => {
+    const settings = { untyped: { expanded: false }, types: [], updatedAt: 1 }
+    function noted() {
+      const ctx = setup()
+      const store = createEditorStore(currentFile(ctx.store.getState()), { noteTypes: () => settings })
+      for (const id of [ctx.a, ctx.a1, ctx.b]) store.setNote({ kind: 'node', id }, [{ type: 'text', text: id }])
+      return { ...ctx, store }
+    }
+
+    it('切換選取節點的備註，算一步，選取不變；沒有備註時不動', () => {
+      const { store, a, root } = noted()
+      store.select(a)
+      store.toggleNoteShown()
+      expect(file(store).nodes[a].noteDisplay).toBe('shown')
+      expect(store.getState().selectedId).toBe(a)
+      store.toggleNoteShown()
+      expect('noteDisplay' in file(store).nodes[a]).toBe(false)
+      store.undo()
+      expect(file(store).nodes[a].noteDisplay).toBe('shown')
+      store.select(root)
+      const before = store.getState().history
+      store.toggleNoteShown()
+      expect(store.getState().history).toBe(before)
+    })
+
+    it('切換選取關聯線的備註，選取的線不變', () => {
+      const { store, a, b } = noted()
+      store.select(a)
+      store.startConnecting()
+      store.connectTo(b)
+      const relationId = store.getState().selectedRelationId!
+      store.setNote({ kind: 'relation', id: relationId }, [{ type: 'text', text: '線' }])
+      store.toggleNoteShown()
+      expect(relationsOf(file(store))[relationId].noteDisplay).toBe('shown')
+      expect(store.getState().selectedRelationId).toBe(relationId)
+    })
+
+    it('子節點與全部：一次算一步', () => {
+      const { store, a, a1, b } = noted()
+      store.select(a)
+      store.setSubtreeNoteShown(true)
+      expect(file(store).nodes[a].noteDisplay).toBe('shown')
+      expect(file(store).nodes[a1].noteDisplay).toBe('shown')
+      expect(file(store).nodes[b].noteDisplay).toBeUndefined()
+      store.setAllNoteShown(true)
+      expect(file(store).nodes[b].noteDisplay).toBe('shown')
+      store.undo()
+      expect(file(store).nodes[b].noteDisplay).toBeUndefined()
+      expect(file(store).nodes[a1].noteDisplay).toBe('shown')
+      store.setAllNoteShown(false)
+      expect([a, a1, b].map((id) => file(store).nodes[id].noteDisplay)).toEqual([undefined, undefined, undefined])
+    })
+  })
+
   describe('setNote', () => {
     it('保存備註算一步，保留選取與編輯狀態；復原後回到原狀', () => {
       const { store, a, b } = setup()

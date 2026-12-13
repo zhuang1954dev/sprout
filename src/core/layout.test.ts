@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeLayout } from './layout'
+import { computeLayout, NOTE_GAP } from './layout'
 import type { Measure } from './layout'
 import type { Canvas } from './model'
 import { addChild, createCanvas, setCollapsed } from './operations'
@@ -138,5 +138,54 @@ describe('computeLayout', () => {
 describe('循環資料（#140）', () => {
   it('排版時每個節點只放一次', () => {
     expect(Object.keys(computeLayout(cyclic(), () => ({ width: 100, height: 20 })))).toHaveLength(3)
+  })
+})
+
+describe('備註框', () => {
+  /** 只有 noted 中的節點有寬 160、高 30 的備註框 */
+  const withNote = (noted: Set<string>): Measure => (node) =>
+    noted.has(node.id) ? { width: W, height: H, note: { width: 160, height: 30 } } : { width: W, height: H }
+
+  it('備註框在節點正下方水平置中，留 NOTE_GAP 間距', () => {
+    const file = createCanvas('畫布 1', '主題', 0)
+    const boxes = computeLayout(file, withNote(new Set([file.rootId])), opts)
+    const root = boxes[file.rootId]
+    expect(root.note).toEqual({ x: root.x + (W - 160) / 2, y: root.y + H + NOTE_GAP, width: 160, height: 30 })
+  })
+
+  it('備註框算進版面：同層節點不重疊，子節點往外推', () => {
+    const base = createCanvas('畫布 1', '主題', 0)
+    const r = withChildren({ ...base, layout: 'logic' }, base.rootId, 2)
+    let canvas = r.file
+    const [a, b] = r.ids
+    const c = addChild(canvas, a, 0)
+    canvas = c.canvas
+    const boxes = computeLayout(canvas, withNote(new Set([a])), opts)
+    // a 的佔位：寬 160（備註框較寬），高 20 + 4 + 30
+    expect(boxes[a].note!.x).toBe(boxes[canvas.rootId].x + W + opts.hGap)
+    expect(boxes[a].x).toBe(boxes[a].note!.x + 30)
+    expect(boxes[b].y).toBeGreaterThanOrEqual(boxes[a].note!.y + 30 + opts.vGap)
+    expect(boxes[c.nodeId!].x).toBe(boxes[a].note!.x + 160 + opts.hGap)
+    expect(centerY(boxes[c.nodeId!])).toBe(boxes[a].y + (H + NOTE_GAP + 30) / 2)
+  })
+
+  it('左側的節點：備註框較寬時節點仍置中，子節點在備註框左邊', () => {
+    let canvas: Canvas = createCanvas('畫布 1', '主題', 0)
+    const r = withChildren(canvas, canvas.rootId, 2)
+    canvas = r.file
+    const left = r.ids[1]
+    const c = addChild(canvas, left, 0)
+    canvas = c.canvas
+    const boxes = computeLayout(canvas, withNote(new Set([left])), opts)
+    const note = boxes[left].note!
+    expect(note.x + 160).toBe(boxes[canvas.rootId].x - opts.hGap)
+    expect(boxes[left].x + W / 2).toBe(note.x + 80)
+    expect(boxes[c.nodeId!].x + W).toBe(note.x - opts.hGap)
+  })
+
+  it('沒有展開備註時版面和原本相同', () => {
+    const base = createCanvas('畫布 1', '主題', 0)
+    const { file } = withChildren(base, base.rootId, 3)
+    expect(computeLayout(file, withNote(new Set()), opts)).toEqual(computeLayout(file, fixed, opts))
   })
 })

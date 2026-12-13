@@ -112,6 +112,7 @@ export function replaceTree(
           style: { ...(old?.style ?? {}) },
           ...(note && { note }),
           ...(note && old?.noteType && { noteType: old.noteType }),
+          ...(note && old?.noteDisplay && { noteDisplay: old.noteDisplay }),
           ...(tags.length > 0 && { tags }),
           updatedAt: now,
         }

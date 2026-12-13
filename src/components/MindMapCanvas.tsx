@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
-import { computeLayout } from '../core/layout'
+import { computeLayout, NOTE_GAP } from '../core/layout'
+import { isNoteShown } from '../core/noteDisplay'
 import type { BorderStyle, MindNode } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -28,7 +29,9 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, paddingOf } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, lineHeightOf, NOTE_FONT_SIZE, paddingOf } from './nodeAppearance'
+import { useNoteTypes } from './noteTypeContext'
+import type { NoteTarget } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { useNodeMeasure } from './useNodeMeasure'
@@ -74,6 +77,8 @@ const GHOST_LIFT = 24
 const DOUBLE_CLICK_GUARD_MS = 600
 /** 關聯線箭頭大小（畫布座標） */
 const ARROW_SIZE = 9
+/** 關聯線標籤的高度（px），對應標籤的 leading-5 */
+const RELATION_LABEL_HEIGHT = 20
 /** 關聯線可點選的寬度（畫布座標） */
 const RELATION_HIT_WIDTH = 14
 /** 關聯線圖層超出節點範圍的留白，讓往外彎的線也能點選 */
@@ -133,7 +138,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const canvas = currentCanvas(state)
   const fileTags = currentFile(state).tags
   const tagsOfNode = (node: MindNode) => nodeTags(fileTags, node)
-  const measure = useNodeMeasure(fileTags)
+  const noteTypes = useNoteTypes()
+  const measure = useNodeMeasure(fileTags, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
   const searching = isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
@@ -453,7 +459,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const target = e.target as Element
-    if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon')) return
+    if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon, .mind-note-box')) return
     suppressClickRef.current = false
     const pointers = pointersRef.current
     const handle = target.closest<SVGElement>('.mind-relation-handle')
@@ -649,6 +655,20 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     }
   }
 
+  /** 點備註框：點連結直接跳轉；其他地方選取該節點或線並開啟備註面板 */
+  const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
+    e.stopPropagation()
+    const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
+    if (href) {
+      followLink(store, href)
+      return
+    }
+    commitEditing()
+    if (target.kind === 'node') store.select(target.id)
+    else store.selectRelation(target.id)
+    onOpenNote?.()
+  }
+
   const nodeClass = (id: string) => {
     const shape = canvas.nodes[id].style.shape ?? 'rounded'
     const root = boxes[id].side === 'root'
@@ -773,7 +793,24 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {shapes.map(({ relation, curve }) => {
         if ((!relation.label && !relation.note) || relation.id === labelEditId) return null
         const at = pointAt(curve, relation.labelPosition ?? 0.5)
-        return (
+        const noteShown = relation.note !== undefined && isNoteShown(relation, noteTypes)
+        const noteBox = noteShown && (
+          <div
+            key={`${relation.id}-note-box`}
+            className="mind-note-box absolute box-border -translate-x-1/2 cursor-pointer rounded-md border border-line bg-tile px-2 py-1 text-left text-12 whitespace-pre text-muted"
+            style={{
+              left: at.x,
+              // 標籤正下方；沒有標籤時放在標籤（備註圖示）的位置
+              top: relation.label ? at.y + RELATION_LABEL_HEIGHT / 2 + NOTE_GAP : at.y - RELATION_LABEL_HEIGHT / 2,
+              lineHeight: `${lineHeightOf(NOTE_FONT_SIZE)}px`,
+            }}
+            onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
+          >
+            <NodeContent content={relation.note!} loadImage={loadImage} />
+          </div>
+        )
+        if (!relation.label && noteShown) return noteBox
+        return [
           <div
             key={relation.id}
             data-relation-id={relation.id}
@@ -786,7 +823,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             }}
           >
             {relation.label}
-            {relation.note && (
+            {relation.note && !noteShown && (
               <NoteIcon
                 className="ml-0.5 border-none bg-transparent align-middle"
                 onOpen={() => {
@@ -796,8 +833,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 }}
               />
             )}
-          </div>
-        )
+          </div>,
+          noteBox,
+        ]
       })}
       {selectedShape && labelEditId === null && (
         <svg {...layerProps}>
@@ -888,7 +926,17 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
               <TagChips tags={tagsOfNode(node)} />
             </div>,
-            node.note && id !== editingId && (
+            node.note && box.note && (
+              <div
+                key={`${id}-note-box`}
+                className="mind-note-box absolute box-border cursor-pointer rounded-md border border-line bg-tile px-2 py-1 text-left text-12 whitespace-pre text-muted"
+                style={{ left: box.note.x, top: box.note.y, width: box.note.width, height: box.note.height, lineHeight: `${lineHeightOf(NOTE_FONT_SIZE)}px` }}
+                onClick={(e) => openNoteBox(e, { kind: 'node', id })}
+              >
+                <NodeContent content={node.note} loadImage={loadImage} />
+              </div>
+            ),
+            node.note && !box.note && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"

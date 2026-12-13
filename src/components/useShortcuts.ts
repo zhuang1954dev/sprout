@@ -17,7 +17,17 @@ const SELECT_DIRECTIONS: Partial<Record<ShortcutAction, Direction>> = {
 }
 
 /** 選取關聯線時有作用的動作 */
-const RELATION_ACTIONS = new Set<ShortcutAction>(['startEditing', 'deleteNode', 'toggleAllCollapsed', 'undo', 'redo', 'search'])
+const RELATION_ACTIONS = new Set<ShortcutAction>([
+  'startEditing',
+  'deleteNode',
+  'toggleAllCollapsed',
+  'toggleNoteShown',
+  'showAllNotes',
+  'hideAllNotes',
+  'undo',
+  'redo',
+  'search',
+])
 
 export function isTextInput(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('input, textarea, [contenteditable="true"]') !== null
@@ -106,6 +116,21 @@ export function useShortcuts(
         }
         case 'toggleAllCollapsed':
           store.setAllCollapsed(!canSetAllCollapsed(currentCanvas(state), false))
+          break
+        case 'toggleNoteShown':
+          store.toggleNoteShown()
+          break
+        case 'showSubtreeNotes':
+          store.setSubtreeNoteShown(true)
+          break
+        case 'hideSubtreeNotes':
+          store.setSubtreeNoteShown(false)
+          break
+        case 'showAllNotes':
+          store.setAllNoteShown(true)
+          break
+        case 'hideAllNotes':
+          store.setAllNoteShown(false)
           break
         case 'addRelation':
           store.startConnecting()
