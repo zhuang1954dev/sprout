@@ -31,6 +31,7 @@ import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
 import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
+import { useAnimationStore } from './animationContext'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
@@ -60,8 +61,6 @@ interface DropState {
 const CLICK_TOLERANCE = 3
 const DOUBLE_TAP_MS = 300
 const VISIBLE_MARGIN = 16
-/** 置中動畫的時間 */
-const CENTER_ANIMATION_MS = 200
 const CONTROLS_RESERVE = 56
 /** 按一下縮小／放大的倍率 */
 const ZOOM_STEP = 1.25
@@ -142,6 +141,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const tagSource = useMemo(() => ({ tags: fileTags, tagTypes, defaultTagType }), [fileTags, tagTypes, defaultTagType])
   const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
   const noteTypes = useNoteTypes()
+  const animationStore = useAnimationStore()
   /** 展開的備註框大小；沒有展開時為 undefined */
   const shownNote = (node: MindNode) => (node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined)
   const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node))
@@ -382,27 +382,33 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   useEffect(() => {
     if (!centerRequest) return
     stopAnimation()
+    const motion = animationStore.getState()
     const run = () => {
       const from = viewportRef.current
       const to = centerRequest.editing
         ? centerOn(centerRequest.box, centerRequest.visible, 1)
         : centerAt(from, centerRequest.box, centerRequest.visible)
+      if (!motion.enabled || motion.durationMs === 0) {
+        setViewport(to)
+        return
+      }
       const start = performance.now()
       const step = (now: number) => {
-        const progress = (now - start) / CENTER_ANIMATION_MS
+        const progress = (now - start) / motion.durationMs
         setViewport(easeViewport(from, to, progress))
         animationRef.current = progress < 1 ? requestAnimationFrame(step) : null
       }
       animationRef.current = requestAnimationFrame(step)
     }
-    const wait = centerRequest.selecting ? Math.max(0, clickSelectRef.current + DOUBLE_TAP_MS - performance.now()) : 0
+    const clickWait = centerRequest.selecting ? Math.max(0, clickSelectRef.current + DOUBLE_TAP_MS - performance.now()) : 0
+    const wait = clickWait + (motion.enabled ? motion.delayMs : 0)
     if (wait > 0) {
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null
         run()
       }, wait)
     } else run()
-  }, [centerRequest, stopAnimation])
+  }, [centerRequest, stopAnimation, animationStore])
 
   // 手機面板開著時，選取的關聯線（兩端節點的範圍）移到面板上方
   const revealRelation = !editingId && bottomInset > 0 && selectedRelationId ? relationsOf(canvas)[selectedRelationId] : undefined

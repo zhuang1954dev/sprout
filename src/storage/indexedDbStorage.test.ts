@@ -191,6 +191,17 @@ describe('同步紀錄', () => {
     expect(await storage.getPalette()).toEqual(palette)
   })
 
+  it('動畫設定：沒有時回傳 undefined，寫入後讀回，不影響色票', async () => {
+    const { storage } = setup()
+    expect(await storage.getAnimation()).toBeUndefined()
+    const palette = { ...DEFAULT_PALETTE, updatedAt: 20 }
+    await storage.savePalette(palette)
+    const settings = { enabled: false, delayMs: 100, durationMs: 300, updatedAt: 40 }
+    await storage.saveAnimation(settings)
+    expect(await storage.getAnimation()).toEqual(settings)
+    expect(await storage.getPalette()).toEqual(palette)
+  })
+
   it('快捷鍵設定：沒有時回傳 undefined，寫入後讀回，不影響上次操作紀錄', async () => {
     const { storage } = setup()
     expect(await storage.getShortcutSettings()).toBeUndefined()

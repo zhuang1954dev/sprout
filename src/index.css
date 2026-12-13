@@ -89,6 +89,12 @@
   --breakpoint-*: initial;
 }
 
+/* 動畫設定：由 App 依「設定」→「動畫」改寫；關閉時皆為 0ms */
+:root {
+  --motion-duration: 200ms;
+  --motion-delay: 0ms;
+}
+
 @layer base {
   html,
   body,

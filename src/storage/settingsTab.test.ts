@@ -21,6 +21,9 @@ describe('settingsTab', () => {
     const backing = memoryStorage()
     createSettingsTabStorage(backing).set('palette')
     expect(createSettingsTabStorage(backing).get()).toBe('palette')
+    const motion = memoryStorage()
+    createSettingsTabStorage(motion).set('animation')
+    expect(createSettingsTabStorage(motion).get()).toBe('animation')
   })
 
   it('紀錄不正確時為快捷鍵', () => {

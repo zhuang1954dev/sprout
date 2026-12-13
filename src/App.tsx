@@ -9,6 +9,7 @@ import { FilePicker } from './components/FilePicker'
 import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
 import { SettingsDialog } from './components/SettingsDialog'
+import { AnimationStoreContext } from './components/animationContext'
 import { PaletteStoreContext } from './components/paletteContext'
 import { NoteTypeStoreContext } from './components/noteTypeContext'
 import { Sidebar } from './components/Sidebar'
@@ -41,6 +42,7 @@ import { firestore, signIn, signOutUser, watchUser } from './sync/firebase'
 import {
   createFirestoreFolderRemote,
   createFirestoreNoteTypesRemote,
+  createFirestoreAnimationRemote,
   createFirestorePaletteRemote,
   createFirestoreRemote,
   createFirestoreShortcutRemote,
@@ -48,9 +50,11 @@ import {
 import { createFolderSync } from './sync/folderSync'
 import { createFolderSession } from './store/folderSession'
 import { connectSettingsSync } from './sync/settingsSync'
+import { parseAnimation } from './core/animation'
 import { parsePalette } from './core/palette'
 import { parseNoteTypeSettings } from './core/noteTypes'
 import { createNoteTypeStore } from './store/noteTypeStore'
+import { createAnimationStore } from './store/animationStore'
 import { createPaletteStore } from './store/paletteStore'
 import { newTagColors } from './core/tags'
 import { connectShortcutSync } from './sync/shortcutSync'
@@ -70,6 +74,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [local] = useState(() => createIndexedDbStorage(indexedDB, dbName))
   const [palette] = useState(() => createPaletteStore(local))
   const [noteTypes] = useState(() => createNoteTypeStore(local))
+  const [animation] = useState(() => createAnimationStore(local))
   const [store] = useState(() =>
     createEditorStore(newFile(), {
       onNodeLimit: () => showToast(NODE_LIMIT_TEXT),
@@ -198,6 +203,23 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [palette, uid])
 
   useEffect(() => {
+    const apply = () => {
+      const { enabled, delayMs, durationMs } = animation.getState()
+      const root = document.documentElement.style
+      root.setProperty('--motion-duration', enabled ? `${durationMs}ms` : '0ms')
+      root.setProperty('--motion-delay', enabled ? `${delayMs}ms` : '0ms')
+    }
+    apply()
+    return animation.subscribe(apply)
+  }, [animation])
+
+  useEffect(() => {
+    void animation.load().catch(() => undefined)
+    if (!uid) return
+    return connectSettingsSync(animation, createFirestoreAnimationRemote(firestore, uid), parseAnimation)
+  }, [animation, uid])
+
+  useEffect(() => {
     void noteTypes.load().catch(() => undefined)
     if (!uid) return
     return connectSettingsSync(noteTypes, createFirestoreNoteTypesRemote(firestore, uid), parseNoteTypeSettings)
@@ -255,6 +277,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
 
   return status === 'ready' ? (
     <ShortcutStoreContext value={shortcuts}>
+      <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
       <NoteTypeStoreContext value={noteTypes}>
         <Sidebar
@@ -337,6 +360,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       </NoteTypeStoreContext>
       </PaletteStoreContext>
+      </AnimationStoreContext>
     </ShortcutStoreContext>
   ) : status === 'picking' ? (
     <>

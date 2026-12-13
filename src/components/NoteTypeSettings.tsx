@@ -26,7 +26,7 @@ function ExpandSwitch({ label, checked, onChange }: { label: string; checked: bo
       aria-checked={checked}
       aria-label={`「${label}」預設展開`}
       title="預設展開"
-      className="relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment after:transition-transform aria-checked:bg-accent aria-checked:after:translate-x-4"
+      className="relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) aria-checked:bg-accent aria-checked:after:translate-x-4"
       onClick={() => onChange(!checked)}
     />
   )
