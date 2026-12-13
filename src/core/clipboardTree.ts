@@ -47,8 +47,8 @@ export type ClipPayload =
   | { kind: 'nodes'; fileId: string; trees: ClipNode[]; relations?: ClipRelation[] }
   | { kind: 'content'; fileId: string; content: Segment[] }
 
-/** 複製分支；tags 為檔案的標籤清單，用來帶入節點標籤的名稱與顏色 */
-export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string, Tag>): ClipNode | null {
+/** 複製分支；tags 為檔案的標籤清單，用來帶入節點標籤的名稱與顏色；typeName 回傳標籤所屬類型的名稱 */
+export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string, Tag>, typeName?: (tag: Tag) => string): ClipNode | null {
   const clip = (id: string): ClipNode | null => {
     const node = canvas.nodes[id]
     if (!node) return null
@@ -57,7 +57,7 @@ export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string
     if (node.note && node.noteType) clip.noteType = node.noteType
     if (node.note && node.noteDisplay) clip.noteDisplay = node.noteDisplay
     if (node.note && node.noteStyle) clip.noteStyle = node.noteStyle
-    const clipTags = clipTagsOf(tags, node)
+    const clipTags = clipTagsOf(tags, node, typeName)
     if (clipTags.length > 0) clip.tags = clipTags
     if (node.width !== undefined) clip.width = node.width
     return clip
@@ -262,7 +262,13 @@ function isClipRelation(value: unknown): value is ClipRelation {
 const isClipTags = (value: unknown) =>
   value === undefined ||
   (Array.isArray(value) &&
-    value.every((tag) => isObject(tag) && typeof tag.name === 'string' && (tag.color === undefined || typeof tag.color === 'string')))
+    value.every(
+      (tag) =>
+        isObject(tag) &&
+        typeof tag.name === 'string' &&
+        (tag.color === undefined || typeof tag.color === 'string') &&
+        (tag.type === undefined || typeof tag.type === 'string'),
+    ))
 
 function isClipNode(value: unknown): value is ClipNode {
   const stack = [value]

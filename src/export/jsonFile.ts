@@ -6,6 +6,7 @@ import type { NoteDisplay } from '../core/noteDisplay'
 import { parseNoteDisplay } from '../core/noteDisplay'
 import { isRelation, relationsOf, sanitizeRelation } from '../core/relations'
 import { normalizeTagName, sanitizeTags } from '../core/tags'
+import { normalizeTagTypeName, sanitizeTagTypes } from '../core/tagTypes'
 
 export const EXPORT_FORMAT = 'sprout'
 export const EXPORT_VERSION = 2
@@ -96,10 +97,32 @@ function isTagList(value: unknown): boolean {
           typeof tag.name === 'string' &&
           normalizeTagName(tag.name) === tag.name &&
           typeof tag.color === 'string' &&
+          (tag.typeId === undefined || (typeof tag.typeId === 'string' && isSafeId(tag.typeId))) &&
           typeof tag.updatedAt === 'number',
       ))
   )
 }
+
+/** 類型清單：ID 不是程式保留名稱、與鍵相同，名稱合法；樣式只檢查是物件（不合法的欄位由 sanitizeTagTypes 改回「一般」） */
+function isTagTypeList(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (isObject(value) &&
+      Object.entries(value).every(
+        ([id, type]) =>
+          isSafeId(id) &&
+          isObject(type) &&
+          type.id === id &&
+          typeof type.name === 'string' &&
+          normalizeTagTypeName(type.name) === type.name &&
+          isObject(type.style) &&
+          typeof type.updatedAt === 'number',
+      ))
+  )
+}
+
+const isDefaultTagType = (value: unknown) =>
+  value === undefined || (isObject(value) && typeof value.id === 'string' && typeof value.updatedAt === 'number')
 
 /** 每個節點都從根節點走得到、只出現一次，且父子關係一致 */
 function isTree(nodes: Record<string, MindNode>, rootId: string): boolean {
@@ -145,6 +168,8 @@ export function isMindFile(value: unknown): value is MindFile {
     typeof value.updatedAt === 'number' &&
     value.canvases.every(isCanvas) &&
     isTagList(value.tags) &&
+    isTagTypeList(value.tagTypes) &&
+    isDefaultTagType(value.defaultTagType) &&
     new Set(ids).size === ids.length
   )
 }
@@ -254,7 +279,7 @@ export function prepareImport(
     assets: assetIds,
   }
   const canvases = data.file.canvases.map((canvas) => renewCanvas(canvas, ids, createId, noteTypeIds))
-  const file = sanitizeTags({ ...data.file, id: createId(), canvases, updatedAt: now })
+  const file = sanitizeTagTypes(sanitizeTags({ ...data.file, id: createId(), canvases, updatedAt: now }))
   // 匯入的檔案不放資料夾、不釘選（資料夾 zip 匯入時另外設定）
   delete file.folderId
   delete file.pinned

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent, MouseEvent } from 'react'
-import type { NodeBox } from '../core/layout'
+import type { NodeBox, Rect } from '../core/layout'
 import type { MindNode } from '../core/model'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
@@ -19,7 +19,7 @@ import type { LoadImage } from './imageUrl'
 import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
 import { formatLink } from '../core/linkSyntax'
-import { fontSizeOf, lineHeightOf, measureNode, measureTags, paddingOf } from './nodeAppearance'
+import { borderWidthOf, fontSizeOf, lineHeightOf, measureNode, paddingOf } from './nodeAppearance'
 
 interface Props {
   node: MindNode
@@ -30,14 +30,15 @@ interface Props {
   /** 進入編輯時點擊的內容位置；沒有時全選 */
   caretPos: ContentPos | null
   /** 節點的標籤名稱：顯示在編輯器下方（節點本身），編輯器對齊內容區 */
-  tagNames: readonly string[]
+  /** 內容區在節點框中的位置（扣掉標籤膠囊） */
+  contentRect: Rect
   /** 重新進入編輯並把游標放在內容最後 */
   startEditingAtEnd: (id: string) => void
 }
 
 const ENTER_GUARD_MS = 600
 
-export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, tagNames }: Props) {
+export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect }: Props) {
   const shortcuts = useShortcutStore()
   const ref = useRef<HTMLDivElement>(null)
   const initial = useRef({ content: node.content, caretPos, loadImage })
@@ -176,16 +177,19 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     if (performance.now() - mountedAt.current < ENTER_GUARD_MS) e.preventDefault()
   }
 
-  const size = measureNode(node, draft, false)
-  const tagRow = measureTags(tagNames).height
   const padding = paddingOf(node)
+  const chromeX = padding.x + borderWidthOf(node)
+  // 固定寬度時編輯框和內容區同寬
+  const size = measureNode(node.width === undefined ? node : { ...node, width: contentRect.width + chromeX * 2 }, draft, false)
   const fontSize = fontSizeOf(node)
+  const anchorX = box.x + contentRect.x - chromeX
+  const anchorWidth = contentRect.width + chromeX * 2
   const left =
     box.side === 'left'
-      ? box.x + box.width - size.width
+      ? anchorX + anchorWidth - size.width
       : box.side === 'root'
-        ? box.x + (box.width - size.width) / 2
-        : box.x
+        ? anchorX + (anchorWidth - size.width) / 2
+        : anchorX
 
   return (
     <>
@@ -197,7 +201,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       spellCheck={false}
       style={{
         left,
-        top: box.y + (box.height - tagRow - size.height) / 2,
+        top: box.y + contentRect.y + contentRect.height / 2 - size.height / 2,
         width: size.width,
         height: size.height,
         padding: `${padding.y}px ${padding.x}px`,

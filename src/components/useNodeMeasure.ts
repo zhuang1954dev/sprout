@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Measure } from '../core/layout'
-import type { MindNode, Tag } from '../core/model'
+import type { MindNode } from '../core/model'
 import { resolveNoteStyle } from '../core/note'
 import { isNoteShown } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
-import { nodeTags } from '../core/tags'
-import { clearMeasureCache, measureNode, measureNoteBox } from './nodeAppearance'
+import { styledNodeTags } from '../core/tags'
+import type { TagSource } from '../core/tagTypes'
+import type { StyledTag } from './nodeAppearance'
+import { clearMeasureCache, measureNoteBox, nodeFrame } from './nodeAppearance'
 
-const createMeasure = () => (node: MindNode, tagNames: readonly string[]) => measureNode(node, node.content, true, tagNames)
+const createMeasure = () => (node: MindNode, tags: readonly StyledTag[]) => nodeFrame(node, tags)
 
 /**
- * 回傳節點量測函式（含標籤膠囊與展開的備註框）；
+ * 回傳節點量測函式（含標籤膠囊、節點外標籤佔的空間與展開的備註框）；
  * 字型載入完成、標籤清單或備註類型設定改變時換成新的函式，讓版面重新量測
  */
-export function useNodeMeasure(tags: Record<string, Tag> | undefined, noteTypes: NoteTypeSettings): Measure {
+export function useNodeMeasure(tags: TagSource, noteTypes: NoteTypeSettings): Measure {
   const [measure, setMeasure] = useState(createMeasure)
   useEffect(() => {
     const fonts = document.fonts
@@ -27,7 +29,8 @@ export function useNodeMeasure(tags: Record<string, Tag> | undefined, noteTypes:
   }, [])
   return useMemo(
     () => (node: MindNode) => {
-      const size = measure(node, nodeTags(tags, node).map((tag) => tag.name))
+      const frame = measure(node, styledNodeTags(tags, node))
+      const size = { ...frame.size, margin: frame.margin }
       return node.note && isNoteShown(node, noteTypes) ? { ...size, note: measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) } : size
     },
     [measure, tags, noteTypes],

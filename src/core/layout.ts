@@ -1,4 +1,5 @@
 import type { Canvas, MindNode } from './model'
+import type { Margin } from './tagLayout'
 
 export type Side = 'root' | 'left' | 'right'
 
@@ -18,10 +19,13 @@ export interface NodeBox extends Rect {
   note?: Rect
 }
 
-/** 節點大小；note 為展開在節點下方的備註框大小，沒有展開時省略 */
+/** 節點大小；note 為展開在節點下方的備註框大小，沒有展開時省略；margin 為節點外的標籤超出節點框的距離，沒有時省略 */
 export interface NodeSize extends Size {
   note?: Size
+  margin?: Margin
 }
+
+const NO_MARGIN: Margin = { top: 0, right: 0, bottom: 0, left: 0 }
 
 /** 節點與下方備註框的間距 */
 export const NOTE_GAP = 4
@@ -59,19 +63,26 @@ export function computeLayout(
     return size
   }
 
-  /** 節點加上下方備註框佔的空間 */
-  const slotOf = (id: string): Size => {
-    const { width, height, note } = sizeOf(id)
-    return note ? { width: Math.max(width, note.width), height: height + NOTE_GAP + note.height } : { width, height }
+  /** 節點加上節點外的標籤 */
+  const coreOf = (id: string): Size => {
+    const { width, height, margin = NO_MARGIN } = sizeOf(id)
+    return { width: margin.left + width + margin.right, height: margin.top + height + margin.bottom }
   }
 
-  /** 節點在佔位中水平置中、貼齊上緣；備註框在節點正下方水平置中 */
+  /** 節點（含節點外的標籤）加上下方備註框佔的空間 */
+  const slotOf = (id: string): Size => {
+    const { note } = sizeOf(id)
+    const core = coreOf(id)
+    return note ? { width: Math.max(core.width, note.width), height: core.height + NOTE_GAP + note.height } : core
+  }
+
+  /** 節點（含節點外的標籤）在佔位中水平置中、貼齊上緣；備註框在它正下方水平置中 */
   const place = (id: string, side: Side, slotX: number, slotY: number): NodeBox => {
-    const { width, height, note } = sizeOf(id)
-    const slot = slotOf(id)
-    const x = slotX + (slot.width - width) / 2
-    const box: NodeBox = { x, y: slotY, width, height, side }
-    if (note) box.note = { x: x + (width - note.width) / 2, y: slotY + height + NOTE_GAP, width: note.width, height: note.height }
+    const { width, height, note, margin = NO_MARGIN } = sizeOf(id)
+    const core = coreOf(id)
+    const coreX = slotX + (slotOf(id).width - core.width) / 2
+    const box: NodeBox = { x: coreX + margin.left, y: slotY + margin.top, width, height, side }
+    if (note) box.note = { x: coreX + (core.width - note.width) / 2, y: slotY + core.height + NOTE_GAP, width: note.width, height: note.height }
     return box
   }
 
