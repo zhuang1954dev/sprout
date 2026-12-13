@@ -34,26 +34,29 @@ export function isTextInput(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('input, textarea, [contenteditable="true"]') !== null
 }
 
-/** startEditingAtEnd：進入編輯並把游標放在內容最後；openSearch：開啟搜尋列 */
+/** startEditingAtEnd：進入編輯並把游標放在內容最後；openSearch：開啟搜尋列；finishUnifyWidth：統一寬度的「完成」 */
 export function useShortcuts(
   store: EditorStore,
   boxes: Record<string, NodeBox>,
   startEditingAtEnd: (id: string) => void,
   startLabelEditing: (relationId: string) => void,
   openSearch: () => void,
+  finishUnifyWidth: () => void,
 ) {
   const shortcuts = useShortcutStore()
   const boxesRef = useRef(boxes)
   const startRef = useRef(startEditingAtEnd)
   const labelRef = useRef(startLabelEditing)
   const searchRef = useRef(openSearch)
+  const finishRef = useRef(finishUnifyWidth)
 
   useEffect(() => {
     boxesRef.current = boxes
     startRef.current = startEditingAtEnd
     labelRef.current = startLabelEditing
     searchRef.current = openSearch
-  }, [boxes, startEditingAtEnd, startLabelEditing, openSearch])
+    finishRef.current = finishUnifyWidth
+  }, [boxes, startEditingAtEnd, startLabelEditing, openSearch, finishUnifyWidth])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -62,6 +65,17 @@ export function useShortcuts(
       if (state.editingId !== null) return
       const combo = comboFromEvent(e)
       const action = matchAction(shortcuts.getState(), 'node', combo)
+      if (state.widthPicks) {
+        // 統一寬度中只有確認目標（完成）與 Esc 有作用
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          store.cancelUnifyWidth()
+        } else if (matchAction(shortcuts.getState(), 'target', combo) === 'confirmTarget') {
+          e.preventDefault()
+          finishRef.current()
+        }
+        return
+      }
       if (state.moving) {
         // 選擇目標中只有選取方向（移動目標）、確認目標與 Esc 有作用
         const direction = action && SELECT_DIRECTIONS[action]
@@ -127,6 +141,12 @@ export function useShortcuts(
           break
         case 'moveTo':
           store.startMoving()
+          break
+        case 'unifyWidth':
+          store.startUnifyWidth()
+          break
+        case 'resetWidth':
+          store.resetWidth()
           break
         case 'moveDown':
           store.moveSelected(1)

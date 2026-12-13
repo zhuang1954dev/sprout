@@ -29,6 +29,8 @@ export interface EditorState {
   moving: boolean
   /** 搬到…時用方向鍵選到的目標 */
   moveTargetId: string | null
+  /** 統一寬度：點選中的其他節點（不含 selectedId）；不在統一寬度時為 null */
+  widthPicks: string[] | null
   /** 選取的關聯線；和 selectedId 不會同時有值 */
   selectedRelationId: string | null
   /** 連線模式：從選取的節點連出關聯線，等待點選目標節點 */
@@ -51,6 +53,15 @@ export interface EditorStore {
   setMoveTarget(id: string): void
   /** 選擇目標：選取的節點連同分支成為目標的最後一個子節點，算一步；目標是自己或自己的分支時不移動並回傳 false */
   moveTo(targetId: string): boolean
+  /** 統一寬度：選取節點時進入點選模式 */
+  startUnifyWidth(): void
+  /** 統一寬度中點節點：加入或移出（點選取的節點本身沒有作用） */
+  toggleWidthPick(id: string): void
+  cancelUnifyWidth(): void
+  /** 設定選取節點與點選節點的固定寬度，算一步並離開統一寬度；沒有點選其他節點時沒有作用 */
+  finishUnifyWidth(width: number): void
+  /** 恢復選取節點的自動寬度，算一步 */
+  resetWidth(): void
   startEditing(id: string): void
   stopEditing(): void
   addChild(): void
@@ -208,6 +219,7 @@ export function createEditorStore(
     selectedId: file.canvases[0].rootId,
     moving: false,
     moveTargetId: null,
+    widthPicks: null,
     selectedRelationId: null,
     connecting: false,
     editingId: null,
@@ -215,10 +227,16 @@ export function createEditorStore(
   }
   const listeners = new Set<() => void>()
 
-  /** 搬到…只在選取節點、未編輯、未連線且同一張畫布時保留 */
+  /** 搬到…與統一寬度只在選取節點、未編輯、未連線且同一張畫布時保留；點選的節點去掉已不存在的 */
   const normalize = (value: EditorState): EditorState => {
-    const movable = value.selectedId !== null && value.editingId === null && !value.connecting && value.canvasId === state.canvasId
-    return value.moving && !movable ? { ...value, moving: false, moveTargetId: null } : value
+    const active = value.selectedId !== null && value.editingId === null && !value.connecting && value.canvasId === state.canvasId
+    let next = value.moving && !active ? { ...value, moving: false, moveTargetId: null } : value
+    if (next.widthPicks) {
+      const nodes = currentCanvas(next).nodes
+      const picks = active && !next.moving ? next.widthPicks.filter((id) => nodes[id] && id !== next.selectedId) : null
+      if (picks?.length !== next.widthPicks.length) next = { ...next, widthPicks: picks }
+    }
+    return next
   }
 
   const setState = (value: EditorState) => {
@@ -243,6 +261,7 @@ export function createEditorStore(
       selectedId,
       moving: false,
       moveTargetId: null,
+      widthPicks: null,
       selectedRelationId,
       connecting: false,
       editingId,
@@ -315,6 +334,7 @@ export function createEditorStore(
       ...state,
       moving: false,
       moveTargetId: null,
+      widthPicks: null,
       history: h,
       canvasId: target.id,
       selectedId,
@@ -337,18 +357,51 @@ export function createEditorStore(
         state.editingId === null &&
         state.selectedRelationId === null &&
         !state.connecting &&
-        !state.moving
+        !state.moving &&
+        state.widthPicks === null
       )
         return
-      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: null })
+      setState({
+        ...state,
+        selectedId: id,
+        selectedRelationId: null,
+        connecting: false,
+        moving: false,
+        moveTargetId: null,
+        widthPicks: null,
+        editingId: null,
+      })
     },
     startMoving() {
       const node = state.selectedId ? canvas().nodes[state.selectedId] : undefined
       if (!node || node.parentId === null || state.moving) return
-      setState({ ...state, moving: true, moveTargetId: null, connecting: false, editingId: null })
+      setState({ ...state, moving: true, moveTargetId: null, widthPicks: null, connecting: false, editingId: null })
     },
     cancelMoving() {
       if (state.moving) setState({ ...state, moving: false, moveTargetId: null })
+    },
+    startUnifyWidth() {
+      if (!state.selectedId || !canvas().nodes[state.selectedId] || state.widthPicks) return
+      setState({ ...state, widthPicks: [], moving: false, moveTargetId: null, connecting: false, editingId: null })
+    },
+    toggleWidthPick(id) {
+      const picks = state.widthPicks
+      if (!picks || id === state.selectedId || !canvas().nodes[id]) return
+      setState({ ...state, widthPicks: picks.includes(id) ? picks.filter((other) => other !== id) : [...picks, id] })
+    },
+    cancelUnifyWidth() {
+      if (state.widthPicks) setState({ ...state, widthPicks: null })
+    },
+    finishUnifyWidth(width) {
+      const { selectedId, widthPicks } = state
+      if (!selectedId || !widthPicks || widthPicks.length === 0) return
+      const current = canvas()
+      const next = ops.setNodeWidth(current, [selectedId, ...widthPicks], width)
+      if (next === current) setState({ ...state, widthPicks: null })
+      else applyCanvas(next)
+    },
+    resetWidth() {
+      if (state.selectedId) applyCanvas(ops.setNodeWidth(canvas(), [state.selectedId], undefined))
     },
     setMoveTarget(id) {
       if (state.moving && canvas().nodes[id]) setState({ ...state, moveTargetId: id })
@@ -652,6 +705,7 @@ export function createEditorStore(
         selectedId: first.rootId,
         moving: false,
         moveTargetId: null,
+        widthPicks: null,
         selectedRelationId: null,
         connecting: false,
         editingId: null,

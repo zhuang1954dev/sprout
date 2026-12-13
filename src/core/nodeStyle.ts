@@ -27,6 +27,14 @@ export function parseNoteStyle(value: unknown): NodeStyle | undefined {
   return Object.keys(style).length > 0 ? style : undefined
 }
 
+export const MAX_NODE_WIDTH = 4000
+
+/** 節點固定寬度：1～4000 的數字（取整數）才接受，否則為 undefined（依內容自動計算） */
+export function parseNodeWidth(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 1 || value > MAX_NODE_WIDTH) return undefined
+  return Math.round(value)
+}
+
 /** 套用樣式修改：值為 undefined 的欄位移除（回到預設）；沒有變化時回傳原物件 */
 export function mergeStyle(style: NodeStyle, patch: Partial<NodeStyle>): NodeStyle {
   const next: Record<string, unknown> = { ...style }

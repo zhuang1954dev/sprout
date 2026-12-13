@@ -55,6 +55,8 @@ export interface MindNode {
   noteStyle?: NodeStyle
   /** 貼上的標籤 ID（見檔案的標籤清單），依加入順序；沒有標籤時省略 */
   tags?: string[]
+  /** 固定寬度（px，含內距與框線），文字超過時換行；依內容自動計算時省略 */
+  width?: number
   updatedAt: number
 }
 

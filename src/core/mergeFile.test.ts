@@ -15,6 +15,7 @@ import {
   renameFile,
   replaceCanvas,
   setLayout,
+  setNodeWidth,
   updateContent,
 } from './operations'
 
@@ -62,6 +63,14 @@ describe('mergeCanvas', () => {
     expect(label(mergeCanvas(base, early, late), x)).toBe('晚')
     expect(label(mergeCanvas(base, late, early), x)).toBe('晚')
     expect(label(mergeCanvas(base, base, early), x)).toBe('早')
+  })
+
+  it('節點寬度隨節點合併：同一節點都改過取較晚者', () => {
+    const { base, x } = setup()
+    const local = setNodeWidth(base, [x], 120, 200)
+    const remote = setNodeWidth(base, [x], 240, 300)
+    expect(mergeCanvas(base, local, remote).nodes[x].width).toBe(240)
+    expect(mergeCanvas(base, remote, local).nodes[x].width).toBe(240)
   })
 
   it('兩邊各自新增子節點都保留，順序依較晚的一邊再補上另一邊', () => {

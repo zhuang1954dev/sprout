@@ -4,7 +4,7 @@ import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
 import { normalizeNote } from './note'
 import type { NoteDisplay } from './noteDisplay'
 import { parseNoteDisplay } from './noteDisplay'
-import { parseNoteStyle, sanitizeStyle } from './nodeStyle'
+import { parseNodeWidth, parseNoteStyle, sanitizeStyle } from './nodeStyle'
 import type { RelationBody } from './relations'
 import { parseRelationBody, relationsOf } from './relations'
 import type { ClipTag } from './tags'
@@ -26,6 +26,8 @@ export interface ClipNode {
   noteStyle?: NodeStyle
   /** 標籤（依名稱對應）；沒有時省略 */
   tags?: ClipTag[]
+  /** 固定寬度；自動寬度時省略 */
+  width?: number
   /** 原本的節點 ID，只用來對應同一次複製中的關聯線兩端 */
   ref?: string
 }
@@ -57,6 +59,7 @@ export function extractTree(canvas: Canvas, nodeId: string, tags?: Record<string
     if (node.note && node.noteStyle) clip.noteStyle = node.noteStyle
     const clipTags = clipTagsOf(tags, node)
     if (clipTags.length > 0) clip.tags = clipTags
+    if (node.width !== undefined) clip.width = node.width
     return clip
   }
   const root = clip(nodeId)
@@ -168,6 +171,8 @@ export function insertTrees(
     Object.assign(node, keptNoteType(note, tree, noteTypeIds))
     const tags = clipTagIds(tree.tags, tagIdOf)
     if (tags.length > 0) node.tags = tags
+    const width = parseNodeWidth(tree.width)
+    if (width !== undefined) node.width = width
     nodes[id] = node
     if (tree.ref !== undefined && !refs.has(tree.ref)) refs.set(tree.ref, id)
     siblings.push(id)

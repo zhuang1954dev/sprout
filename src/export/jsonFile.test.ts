@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setNote, setNoteType } from '../core/note'
-import { addCanvas, addChild, createFile, replaceCanvas, updateContent } from '../core/operations'
+import { addCanvas, addChild, createFile, replaceCanvas, setNodeWidth, updateContent } from '../core/operations'
 import { addRelation, relationsOf, updateRelation } from '../core/relations'
 import { DEFAULT_TAG_COLOR } from '../core/tags'
 import { exportFileName } from './fileName'
@@ -367,5 +367,20 @@ describe('JSON 標籤', () => {
     const data = await buildExport(tagged(), async () => undefined, 500)
     const parsed = parseExport(JSON.stringify(data).replace('"color":"#e53e3e"', '"color":"abc"'))!
     expect(prepareImport(parsed, () => 'x', 600).file.tags?.t1.color).toBe(DEFAULT_TAG_COLOR)
+  })
+})
+
+describe('JSON 節點寬度', () => {
+  it('匯出入保留固定寬度；不合法的寬度移除', async () => {
+    const file = sampleFile()
+    const [first] = file.canvases
+    const child = first.nodes[first.rootId].children[0]
+    const widened = replaceCanvas(file, setNodeWidth(first, [first.rootId], 160, 100))
+    const exported = await buildExport(widened, async () => new Blob(['x'], { type: 'image/png' }), 500)
+    exported.file.canvases[0].nodes[child] = { ...exported.file.canvases[0].nodes[child], width: 'wide' as unknown as number }
+    const data = parseExport(JSON.stringify(exported))!
+    const imported = prepareImport(data, () => crypto.randomUUID(), 900).file.canvases[0]
+    expect(imported.nodes[imported.rootId].width).toBe(160)
+    expect('width' in imported.nodes[imported.nodes[imported.rootId].children[0]]).toBe(false)
   })
 })
