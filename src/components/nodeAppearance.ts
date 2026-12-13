@@ -197,7 +197,7 @@ export function noteBoxClass(style: NodeStyle): string {
   const underline = shape === 'underline'
   const border = underline ? 'border-x-0 border-t-0 border-b border-solid border-muted bg-transparent' : 'border border-line bg-tile'
   const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
-  return `box-border text-left whitespace-pre text-muted ${border} ${radius}`
+  return `box-border whitespace-pre text-muted ${border} ${radius}`
 }
 
 /** 備註框的行內樣式（不含位置） */
@@ -208,6 +208,7 @@ export function noteBoxStyle(style: NodeStyle): CSSProperties {
     padding: `${padding.y}px ${padding.x}px`,
     fontSize,
     lineHeight: `${lineHeightOf(fontSize)}px`,
+    textAlign: style.align ?? 'left',
     background: style.background,
     color: style.color,
     ...styleBorder(style),

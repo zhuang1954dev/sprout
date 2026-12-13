@@ -7,6 +7,9 @@ export type BorderStyle = 'solid' | 'dashed' | 'dotted'
 /** 框線粗細（px）；0 為無框線 */
 export type BorderWidth = 0 | 1 | 2 | 3
 
+/** 文字對齊 */
+export type TextAlign = 'left' | 'center' | 'right'
+
 export interface NodeStyle {
   background?: string
   color?: string
@@ -15,6 +18,7 @@ export interface NodeStyle {
   borderColor?: string
   borderWidth?: BorderWidth
   borderStyle?: BorderStyle
+  align?: TextAlign
 }
 
 export interface TextSegment {

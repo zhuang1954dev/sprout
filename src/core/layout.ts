@@ -24,9 +24,6 @@ export interface NodeSize extends Size {
 
 const NO_MARGIN: Margin = { top: 0, right: 0, bottom: 0, left: 0 }
 
-/** 關聯線標籤與下方備註框的間距 */
-export const NOTE_GAP = 4
-
 export interface LayoutOptions {
   hGap: number
   vGap: number

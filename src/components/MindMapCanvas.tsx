@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
-import { computeLayout, NOTE_GAP } from '../core/layout'
+import { computeLayout } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
 import type { BorderStyle, MindNode } from '../core/model'
 import type { RelationPatch } from '../core/relations'
@@ -709,7 +709,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const color = root ? (underline ? 'text-node-root' : 'text-white') : ''
     const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
     const wrap = canvas.nodes[id].width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'
-    return `mind-node absolute box-border cursor-default px-3 py-1.5 text-center ${wrap} [&_.mind-image]:cursor-zoom-in ${border} ${borderColor} ${background} ${radius} ${color}`
+    return `mind-node absolute box-border cursor-default px-3 py-1.5 ${wrap} [&_.mind-image]:cursor-zoom-in ${border} ${borderColor} ${background} ${radius} ${color}`
   }
 
   const nodeState = (id: string) => nodeOutline(id) + (dimmed(id) && drop?.nodeId !== id ? ' opacity-30' : '')
@@ -739,6 +739,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       padding: framePadding(node, frameOf(node)),
       fontSize,
       lineHeight: `${lineHeightOf(fontSize)}px`,
+      textAlign: node.style.align ?? 'center',
       background: node.style.background,
       color: node.style.color,
       ...borderOf(node),
@@ -826,48 +827,46 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         if ((!relation.label && !relation.note) || relation.id === labelEditId) return null
         const at = pointAt(curve, relation.labelPosition ?? 0.5)
         const noteShown = relation.note !== undefined && isNoteShown(relation, noteTypes)
-        const noteBox = noteShown && (
-          <div
-            key={`${relation.id}-note-box`}
-            className={`mind-note-box absolute -translate-x-1/2 cursor-pointer ${noteBoxClass(resolveNoteStyle(relation, noteTypes))}`}
-            style={{
-              ...noteBoxStyle(resolveNoteStyle(relation, noteTypes)),
-              left: at.x,
-              // 標籤正下方；沒有標籤時放在標籤（備註圖示）的位置
-              top: relation.label ? at.y + RELATION_LABEL_HEIGHT / 2 + NOTE_GAP : at.y - RELATION_LABEL_HEIGHT / 2,
-            }}
-            onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
-          >
-            <NodeContent content={relation.note!} loadImage={loadImage} />
-          </div>
-        )
-        if (!relation.label && noteShown) return noteBox
-        return [
+        const noteStyle = noteShown ? resolveNoteStyle(relation, noteTypes) : undefined
+        return (
+          // 標籤文字的中心在線上；展開的備註畫在標籤框裡、文字下方，寬度撐滿標籤內部
           <div
             key={relation.id}
             data-relation-id={relation.id}
-            className={`mind-relation-label absolute -translate-1/2 cursor-pointer rounded-sm bg-surface px-1 text-center text-13 leading-5 whitespace-pre ${
+            className={`mind-relation-label absolute flex -translate-x-1/2 cursor-pointer flex-col rounded-sm bg-surface px-1 text-13 leading-5 ${
               relation.id === selectedRelationId ? 'text-accent-strong' : 'text-muted'
             }${relation.id === currentHit ? ' outline-3 outline-offset-1 outline-warn-line' : dimmed(relation.id) ? ' opacity-30' : ''}`}
-            style={{ left: at.x, top: at.y }}
+            style={{ left: at.x, top: at.y - RELATION_LABEL_HEIGHT / 2 }}
             onDoubleClick={() => {
               if (!store.getState().connecting) startLabelEditing(relation.id)
             }}
           >
-            {relation.label}
-            {relation.note && !noteShown && (
-              <NoteIcon
-                className="ml-0.5 border-none bg-transparent align-middle"
-                onOpen={() => {
-                  commitEditing()
-                  store.selectRelation(relation.id)
-                  onOpenNote?.()
-                }}
-              />
+            {(relation.label || !noteShown) && (
+              <div className="text-center whitespace-pre">
+                {relation.label}
+                {relation.note && !noteShown && (
+                  <NoteIcon
+                    className="ml-0.5 border-none bg-transparent align-middle"
+                    onOpen={() => {
+                      commitEditing()
+                      store.selectRelation(relation.id)
+                      onOpenNote?.()
+                    }}
+                  />
+                )}
+              </div>
             )}
-          </div>,
-          noteBox,
-        ]
+            {noteStyle && (
+              <div
+                className={`mind-note-box cursor-pointer ${relation.label ? 'mt-1' : ''} ${noteBoxClass(noteStyle)}`}
+                style={noteBoxStyle(noteStyle)}
+                onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
+              >
+                <NodeContent content={relation.note!} loadImage={loadImage} />
+              </div>
+            )}
+          </div>
+        )
       })}
       {selectedShape && labelEditId === null && (
         <svg {...layerProps}>
