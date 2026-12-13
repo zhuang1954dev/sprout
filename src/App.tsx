@@ -203,6 +203,17 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [palette, uid])
 
   useEffect(() => {
+    const apply = () => {
+      const { enabled, delayMs, durationMs } = animation.getState()
+      const root = document.documentElement.style
+      root.setProperty('--motion-duration', enabled ? `${durationMs}ms` : '0ms')
+      root.setProperty('--motion-delay', enabled ? `${delayMs}ms` : '0ms')
+    }
+    apply()
+    return animation.subscribe(apply)
+  }, [animation])
+
+  useEffect(() => {
     void animation.load().catch(() => undefined)
     if (!uid) return
     return connectSettingsSync(animation, createFirestoreAnimationRemote(firestore, uid), parseAnimation)

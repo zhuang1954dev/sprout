@@ -68,7 +68,7 @@ export function AnimationSettings({ onClose }: { onClose: () => void }) {
             role="switch"
             aria-checked={settings.enabled}
             aria-labelledby="animation-enabled-label"
-            className="relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment aria-checked:bg-accent aria-checked:after:translate-x-4"
+            className="relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) aria-checked:bg-accent aria-checked:after:translate-x-4"
             onClick={() => store.update({ enabled: !settings.enabled })}
           />
         </div>
