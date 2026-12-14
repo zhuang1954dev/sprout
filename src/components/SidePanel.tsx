@@ -1,5 +1,7 @@
-import type { ReactNode, Ref } from 'react'
+import type { CSSProperties, ReactNode, Ref } from 'react'
 import { Icon } from './Icon'
+import { SheetResizer } from './SheetResizer'
+import { useSheetHeight } from './useSheetHeight'
 
 interface Props {
   title: string
@@ -26,27 +28,49 @@ interface Props {
 /** 可以輸入的元素：點擊時照常取得焦點 */
 const TEXT_INPUT = 'input, textarea, [contenteditable="true"]'
 
-const BOTTOM_SHEET =
-  'mobile:absolute mobile:inset-x-0 mobile:bottom-0 mobile:z-21 mobile:max-h-[calc(var(--app-height,100vh)*0.6)] mobile:rounded-t-xl mobile:shadow-panel-up'
+const BOTTOM_SHEET = 'mobile:absolute mobile:inset-x-0 mobile:bottom-0 mobile:z-21 mobile:rounded-t-xl mobile:shadow-panel-up'
+/** 沒調整過：跟著內容變化，最高為可見高度的 60% */
+const SHEET_AUTO = 'mobile:max-h-[calc(var(--app-height,100vh)*0.6)]'
+/** 調整過：固定高度，範圍同 sheetHeightRange（25%，不少於 120px～85%） */
+const SHEET_FIXED =
+  'mobile:h-[clamp(max(--spacing(30),calc(var(--app-height,100vh)*0.25)),var(--sheet-height),calc(var(--app-height,100vh)*0.85))]'
 const FULL_SCREEN = 'mobile:fixed mobile:inset-x-0 mobile:top-[var(--app-top,0)] mobile:z-25 mobile:h-[var(--app-height,100vh)]'
 
 /** 桌面右側欄（兩個面板時上下並列）；手機從底部展開或全螢幕 */
 export function SidePanel({ title, onClose, ref, fullScreenOnMobile = false, headerExtra, panel, keepFocus = false, desktopOnly = false, closable = true, mobileTitle, children }: Props) {
+  const sheet = useSheetHeight()
+  const isSheet = !desktopOnly && !fullScreenOnMobile
+  const sheetClass = `${BOTTOM_SHEET} ${sheet.height === null ? SHEET_AUTO : SHEET_FIXED}`
   return (
     <aside
       ref={ref}
       aria-label={title}
       data-panel={panel}
       onMouseDown={keepFocus ? (e) => !(e.target as Element).closest(TEXT_INPUT) && e.preventDefault() : undefined}
+      style={isSheet && sheet.height !== null ? ({ '--sheet-height': `${sheet.height}px` } as CSSProperties) : undefined}
       className={`flex min-h-0 w-full flex-1 flex-col border-l border-l-line-soft bg-white not-first:border-t not-first:border-t-line-soft mobile:w-auto mobile:border-l-0 ${
-        desktopOnly ? 'mobile:hidden' : fullScreenOnMobile ? FULL_SCREEN : BOTTOM_SHEET
+        desktopOnly ? 'mobile:hidden' : fullScreenOnMobile ? FULL_SCREEN : sheetClass
       }`}
     >
+      {isSheet && <SheetResizer pinned={sheet.pinned} onChange={sheet.setHeight} />}
       <div className="flex h-12 flex-none items-center justify-between border-b border-b-divider pr-2 pl-4">
         <span className={`text-15 font-semibold ${mobileTitle ? 'mobile:hidden' : ''}`}>{title}</span>
         {mobileTitle && <span className="hidden mobile:contents">{mobileTitle}</span>}
         <span className="flex-1" />
         {headerExtra}
+        {isSheet && (
+          <button
+            type="button"
+            aria-label={sheet.pinned ? '取消釘選高度' : '釘選高度'}
+            aria-pressed={sheet.pinned}
+            title={sheet.pinned ? '取消釘選高度' : '釘選高度'}
+            className="hidden size-11 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 text-icon hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-strong mobile:flex"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => sheet.setPinned(!sheet.pinned)}
+          >
+            <Icon name="pin" size={18} />
+          </button>
+        )}
         <span className={closable ? 'contents' : 'hidden mobile:contents'}>
           <button
             type="button"
