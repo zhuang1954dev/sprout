@@ -40,6 +40,7 @@ import { useShortcutStore } from './shortcutKeys'
 import { useAnimationStore } from './animationContext'
 import { SidePanel } from './SidePanel'
 import { NodeStyleFields, styleOptionClass } from './StylePanel'
+import { STYLE_ITEMS, TEXT_STYLE_ITEMS } from './styleItems'
 
 interface Props {
   store: EditorStore
@@ -82,9 +83,14 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
           target={inputEditor}
           saveImage={session.saveImage}
           style={{ open: styleOpen, onToggle: () => setStyleOpen((open) => !open) }}
+          align={{ value: node?.style?.align, onChange: (align) => store.setStyle({ align }) }}
           formulaRequests
           onDeleteNode={() => runEditingAction('editDeleteNode')}
         />
+        {/* 桌面：文字色、字體大小常駐在編輯區上方 */}
+        <div aria-label="文字樣式" className="flex-none border-b border-b-divider mobile:hidden">
+          <NodeStyleFields store={store} node={node} optionClass={styleOptionClass} items={TEXT_STYLE_ITEMS} inline keepEditing />
+        </div>
         <div className="relative flex min-h-0 flex-1 mobile:flex-col">
           {mode !== 'render' && (
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
@@ -133,7 +139,15 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
                 完成
               </button>
             </div>
-            <NodeStyleFields store={store} node={node} optionClass={styleOptionClass} keepEditing />
+            {/* 不含工具列已有的對齊；桌面也不含常駐的文字色、字體大小 */}
+            <NodeStyleFields
+              store={store}
+              node={node}
+              optionClass={styleOptionClass}
+              items={STYLE_ITEMS.filter((item) => item !== 'align')}
+              mobileOnly={TEXT_STYLE_ITEMS}
+              keepEditing
+            />
           </div>
         )}
       </div>
