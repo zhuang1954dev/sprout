@@ -37,6 +37,15 @@ function removeChars(root: HTMLElement, at: number, count: number) {
   range.deleteContents()
 }
 
+/** 從 at 起刪除 remove 個單位，再插入純文字 insert（不含換行） */
+export function replaceUnits(root: HTMLElement, at: number, remove: number, insert: string) {
+  if (remove > 0) removeChars(root, at, remove)
+  if (insert === '') return
+  const range = rangeAtUnits(root, at)
+  if (range.startContainer instanceof Text) range.startContainer.insertData(range.startOffset, insert)
+  else range.insertNode(document.createTextNode(insert))
+}
+
 /** 對選取範圍涵蓋的每一行增減行首縮排，回傳修改後的選取範圍 */
 export function indentEditor(root: HTMLElement, selection: Range, direction: IndentDirection): Range {
   const start = unitsAt(root, selection.startContainer, selection.startOffset)

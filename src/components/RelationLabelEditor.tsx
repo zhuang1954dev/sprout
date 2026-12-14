@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { Point } from '../core/model'
+import { applyTextEdits, autoNumberNewLine } from '../core/autoNumber'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
+import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
 
 interface Props {
@@ -15,6 +17,7 @@ interface Props {
 /** 關聯線標籤的編輯框：純文字，可換行；按鍵依快捷鍵設定的「編輯中」情境 */
 export function RelationLabelEditor({ label, at, onFinish }: Props) {
   const shortcuts = useShortcutStore()
+  const animation = useAnimationStore()
   const ref = useRef<HTMLTextAreaElement>(null)
   const finishedRef = useRef(false)
 
@@ -51,7 +54,14 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
     if (action === 'finishEditing') finish()
     else if (action === 'newLine') {
-      e.currentTarget.setRangeText('\n', e.currentTarget.selectionStart, e.currentTarget.selectionEnd, 'end')
+      const el = e.currentTarget
+      const result = animation.getState().autoNumber.relationLabel
+        ? autoNumberNewLine(el.value, el.selectionStart, el.selectionEnd)
+        : null
+      if (result) {
+        el.value = applyTextEdits(el.value, result.edits)
+        el.setSelectionRange(result.caret, result.caret)
+      } else el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end')
       resize()
     }
   }

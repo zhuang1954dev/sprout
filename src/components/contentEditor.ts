@@ -1,4 +1,5 @@
 import type { IndentDirection } from '../core/lineIndent'
+import { autoNumberNewLine } from '../core/autoNumber'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -7,7 +8,7 @@ import { currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
 import { ZERO_WIDTH_SPACE, contentFromDom, contentToHtml, rangeAtUnits } from './contentDom'
 import { localizePayloadContent, payloadHtml, readPayload, textSegments } from './clipboardContent'
-import { OBJECT_CHAR, indentEditor, unitText, unitsAt } from './editorIndent'
+import { OBJECT_CHAR, indentEditor, replaceUnits, unitText, unitsAt } from './editorIndent'
 import { highlightFormulas } from './formulaHighlight'
 import { imageFromClipboard, storeImage } from './imageFile'
 import type { LoadImage } from './imageUrl'
@@ -233,6 +234,37 @@ export function createActions(
       inner.setStartAfter(opening)
       inner.setEndBefore(closing)
       placeCaretAt(inner)
+      update()
+    },
+    /** 換行；autoNumber 為 true 且游標在「數字. 」開頭的行時自動編號（規則見 core/autoNumber） */
+    newLine(autoNumber: boolean) {
+      if (done) return
+      const range = currentRange()
+      const result = autoNumber
+        ? autoNumberNewLine(
+            unitText(root()),
+            unitsAt(root(), range.startContainer, range.startOffset),
+            unitsAt(root(), range.endContainer, range.endOffset),
+          )
+        : null
+      if (!result) {
+        document.execCommand('insertLineBreak')
+        update()
+        return
+      }
+      for (const { at, remove, insert } of [...result.edits].reverse()) {
+        if (!insert.startsWith('\n')) {
+          replaceUnits(root(), at, remove, insert)
+          continue
+        }
+        const target = rangeAtUnits(root(), at)
+        const until = rangeAtUnits(root(), at + remove)
+        target.setEnd(until.startContainer, until.startOffset)
+        placeCaretAt(target)
+        document.execCommand('insertLineBreak')
+        replaceUnits(root(), at + 1, 0, insert.slice(1))
+      }
+      placeCaretAt(rangeAtUnits(root(), result.caret))
       update()
     },
     indent(direction: IndentDirection) {

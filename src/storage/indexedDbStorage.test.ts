@@ -196,7 +196,7 @@ describe('同步紀錄', () => {
     expect(await storage.getAnimation()).toBeUndefined()
     const palette = { ...DEFAULT_PALETTE, updatedAt: 20 }
     await storage.savePalette(palette)
-    const settings = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'center' as const, editScaleEnabled: true, editScalePercent: 120, editFocus: 'node' as const, updatedAt: 40 }
+    const settings = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'center' as const, editScaleEnabled: true, editScalePercent: 120, editFocus: 'node' as const, autoNumber: { node: true, editPanel: false, note: true, relationLabel: true }, updatedAt: 40 }
     await storage.saveAnimation(settings)
     expect(await storage.getAnimation()).toEqual(settings)
     expect(await storage.getPalette()).toEqual(palette)
