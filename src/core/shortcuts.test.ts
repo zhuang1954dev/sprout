@@ -29,13 +29,13 @@ const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; a
 const defaults = DEFAULT_SHORTCUT_SETTINGS
 
 describe('快捷鍵', () => {
-  it('類別依序為節點、選取與檢視、備註、編輯文字、一般', () => {
-    expect(SHORTCUT_CATEGORIES.map((c) => CATEGORY_LABELS[c])).toEqual(['節點', '選取與檢視', '備註', '編輯文字', '一般'])
+  it('類別頁籤依序為節點、選取與檢視、編輯文字、一般（獨立備註關閉，不顯示備註）', () => {
+    expect(SHORTCUT_CATEGORIES.map((c) => CATEGORY_LABELS[c])).toEqual(['節點', '選取與檢視', '編輯文字', '一般'])
   })
 
   it('每個動作都屬於一個類別', () => {
     const byCategory = Object.fromEntries(
-      SHORTCUT_CATEGORIES.map((c) => [c, SHORTCUTS.filter((s) => s.category === c).map((s) => s.label)]),
+      Object.keys(CATEGORY_LABELS).map((c) => [c, SHORTCUTS.filter((s) => s.category === c).map((s) => s.label)]),
     )
     expect(byCategory).toEqual({
       node: [

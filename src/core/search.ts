@@ -1,3 +1,4 @@
+import { INDEPENDENT_NOTES } from './features'
 import { parseInline } from './inlineMarks'
 import type { NodeBox } from './layout'
 import type { Canvas, Point, Segment } from './model'
@@ -47,7 +48,7 @@ export function searchCanvas(canvas: Canvas, query: SearchQuery, boxes: Record<s
     const box = boxes[node.id]
     if (!box) continue
     if (tagIds.size > 0 && !(node.tags ?? []).some((id) => tagIds.has(id))) continue
-    if (keyword && !includes(displayText(node.content), keyword) && !includes(displayText(node.note), keyword)) continue
+    if (keyword && !includes(displayText(node.content), keyword) && !(INDEPENDENT_NOTES && includes(displayText(node.note), keyword))) continue
     hits.push({ hit: { kind: 'node', id: node.id }, at: { x: box.x + box.width / 2, y: box.y + box.height / 2 } })
   }
 
@@ -56,7 +57,7 @@ export function searchCanvas(canvas: Canvas, query: SearchQuery, boxes: Record<s
       const source = boxes[relation.sourceId]
       const target = boxes[relation.targetId]
       if (!source || !target) continue
-      if (!includes(relation.label, keyword) && !includes(displayText(relation.note), keyword)) continue
+      if (!includes(relation.label, keyword) && !(INDEPENDENT_NOTES && includes(displayText(relation.note), keyword))) continue
       const at = pointAt(relationCurve(source, target, relation), relation.labelPosition ?? 0.5)
       hits.push({ hit: { kind: 'relation', id: relation.id }, at })
     }

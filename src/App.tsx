@@ -21,6 +21,7 @@ import { isMobile } from './components/mobile'
 import { SideResizer } from './components/SideResizer'
 import { useSideWidth } from './components/useSideWidth'
 import { NotePanel } from './components/NotePanel'
+import { INDEPENDENT_NOTES } from './core/features'
 import { StylePanel } from './components/StylePanel'
 import { TagPanel } from './components/TagPanel'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
@@ -141,7 +142,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     commitEditing()
     closeNote()
   }
-  const mobileTabs = <MobileSideTabs view={sideView} onChange={setSideView} />
+  const mobileTabs = INDEPENDENT_NOTES ? <MobileSideTabs view={sideView} onChange={setSideView} /> : undefined
   const showEdit = editingNode !== undefined && sideView !== 'note'
   const showNote = noteOpen && (editingNode === undefined || sideView !== 'edit')
   const viewKey = `${fileId}:${canvasId}:${layout}`
@@ -322,7 +323,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 style={sideWidth === null ? undefined : { width: sideWidth }}
               >
                 <SideResizer onChange={setSideWidth} />
-                {editingNode && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
+                {editingNode && INDEPENDENT_NOTES && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
                 {showEdit && (
                   <EditPanel key={editingNode.id} store={store} session={session} content={editingNode.content} tabs={editingNode && mobileTabs} />
                 )}

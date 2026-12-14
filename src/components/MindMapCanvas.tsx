@@ -35,6 +35,7 @@ import { useAnimationStore } from './animationContext'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
+import { INDEPENDENT_NOTES } from '../core/features'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { useNodeMeasure } from './useNodeMeasure'
@@ -143,7 +144,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
   /** 展開的備註框大小；沒有展開時為 undefined */
-  const shownNote = (node: MindNode) => (node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined)
+  const shownNote = (node: MindNode) => (INDEPENDENT_NOTES && node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined)
   const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node))
   const measure = useNodeMeasure(tagSource, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
@@ -832,9 +833,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const relationOverlay = (
     <>
       {shapes.map(({ relation, curve }) => {
-        if ((!relation.label && !relation.note) || relation.id === labelEditId) return null
+        // 獨立備註關閉時當作沒有備註
+        const note = INDEPENDENT_NOTES ? relation.note : undefined
+        if ((!relation.label && !note) || relation.id === labelEditId) return null
         const at = pointAt(curve, relation.labelPosition ?? 0.5)
-        const noteShown = relation.note !== undefined && isNoteShown(relation, noteTypes)
+        const noteShown = note !== undefined && isNoteShown(relation, noteTypes)
         const noteStyle = noteShown ? resolveNoteStyle(relation, noteTypes) : undefined
         return (
           // 標籤文字的中心在線上；展開的備註畫在標籤框裡、文字下方，寬度撐滿標籤內部
@@ -852,7 +855,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             {(relation.label || !noteShown) && (
               <div className="text-center whitespace-pre">
                 {relation.label}
-                {relation.note && !noteShown && (
+                {note && !noteShown && (
                   <NoteIcon
                     className="ml-0.5 border-none bg-transparent align-middle"
                     onOpen={() => {
@@ -870,7 +873,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 style={noteBoxStyle(noteStyle)}
                 onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
               >
-                <NodeContent content={relation.note!} loadImage={loadImage} />
+                <NodeContent content={note!} loadImage={loadImage} />
               </div>
             )}
           </div>
@@ -949,7 +952,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {Object.entries(boxes).map(([id, box]) => {
           const node = canvas.nodes[id]
           const collapsible = box.side !== 'root' && node.children.length > 0
-          const noteRect = node.note ? frameOf(node).note : undefined
+          const note = INDEPENDENT_NOTES ? node.note : undefined
+          const noteRect = note ? frameOf(node).note : undefined
           return [
             <div
               key={id}
@@ -967,7 +971,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
               <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
             </div>,
-            node.note && noteRect && (
+            note && noteRect && (
               <div
                 key={`${id}-note-box`}
                 className={`mind-note-box absolute cursor-pointer ${noteBoxClass(resolveNoteStyle(node, noteTypes))}`}
@@ -980,10 +984,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 }}
                 onClick={(e) => openNoteBox(e, { kind: 'node', id })}
               >
-                <NodeContent content={node.note} loadImage={loadImage} />
+                <NodeContent content={note} loadImage={loadImage} />
               </div>
             ),
-            node.note && !noteRect && id !== editingId && (
+            note && !noteRect && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"
