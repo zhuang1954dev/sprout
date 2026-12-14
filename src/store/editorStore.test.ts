@@ -116,6 +116,18 @@ describe('editorStore', () => {
     expect(store.getState().editingId).toBeNull()
   })
 
+  it('updateContentWithNote 把 > 行存成備註，節點文字與備註一起一步復原', () => {
+    const { store, a } = setup()
+    const before = file(store).nodes[a].content
+    store.startEditing(a)
+    store.updateContentWithNote(a, [{ type: 'text', text: '新文字\n\n> 訪談' }])
+    expect(file(store).nodes[a]).toMatchObject({ content: [{ type: 'text', text: '新文字' }], note: [{ type: 'text', text: '訪談' }] })
+    expect(store.getState().editingId).toBeNull()
+    store.undo()
+    expect(file(store).nodes[a].content).toEqual(before)
+    expect(file(store).nodes[a].note).toBeUndefined()
+  })
+
   it('moveSelected 與同層前後交換，一步復原；到頭時不動', () => {
     const { store, root } = setup()
     const [first, second] = file(store).nodes[root].children

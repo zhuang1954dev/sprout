@@ -6,6 +6,7 @@ import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { contentEquals, normalizeContent } from '../core/content'
+import { mergeNoteLines } from '../core/noteLines'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
@@ -52,14 +53,15 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
-  const initial = useRef({ content: node.content, caretPos, loadImage })
-  const [draft, setDraft] = useState(() => formulaToText(node.content))
+  const [merged] = useState(() => mergeNoteLines(node.content, node.note))
+  const initial = useRef({ content: merged, caretPos, loadImage })
+  const [draft, setDraft] = useState(() => formulaToText(merged))
   const [link, setLink] = useState<LinkTarget | null>(null)
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))
   const [actions] = useState(() =>
     createActions(
-      (content) => store.updateContent(node.id, content),
+      (content) => store.updateContentWithNote(node.id, content),
       true,
       store,
       loadImage,

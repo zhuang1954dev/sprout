@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest'
+import type { Segment } from './model'
+import { addChild, createFile } from './operations'
+import { setNoteType } from './note'
+import { hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, noteBlocks, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
+import { addRelation, relationsOf } from './relations'
+
+const text = (value: string): Segment[] => [{ type: 'text', text: value }]
+
+describe('splitNoteLines', () => {
+  it('> 行拆成備註，緊鄰的空行不保留，不相連的幾組以空行隔開', () => {
+    expect(splitNoteLines(text('需求分析\n\n> 訪談\n> 記錄痛點\n\n> 預算'))).toEqual({
+      content: text('需求分析'),
+      note: text('訪談\n記錄痛點\n\n預算'),
+    })
+  })
+
+  it('> 行寫在任何位置都集中到備註；中間的節點文字保留', () => {
+    expect(splitNoteLines(text('> 開頭\n甲\n> 中間\n乙'))).toEqual({ content: text('甲\n乙'), note: text('開頭\n\n中間') })
+  })
+
+  it('只去掉第一個 > 與其後一個空白', () => {
+    expect(splitNoteLines(text('甲\n>> 上限\n>沒有空白')).note).toEqual(text('> 上限\n沒有空白'))
+  })
+
+  it('行首 \\> 留在節點文字，不成為備註', () => {
+    expect(splitNoteLines(text('\\> 3'))).toEqual({ content: text('\\> 3'), note: [] })
+  })
+
+  it('沒有 > 行時備註為空，節點文字的空行保留', () => {
+    expect(splitNoteLines(text('甲\n\n乙'))).toEqual({ content: text('甲\n\n乙'), note: [] })
+  })
+
+  it('公式與圖片留在所在的行', () => {
+    const content: Segment[] = [{ type: 'text', text: '甲\n> 見 ' }, { type: 'formula', latex: 'x' }]
+    expect(splitNoteLines(content)).toEqual({ content: text('甲'), note: [{ type: 'text', text: '見 ' }, { type: 'formula', latex: 'x' }] })
+  })
+})
+
+describe('mergeNoteLines', () => {
+  it('備註接在節點文字之後，中間空一行，空行寫成 >', () => {
+    expect(mergeNoteLines(text('需求分析'), text('訪談\n\n預算'))).toEqual(text('需求分析\n\n> 訪談\n>\n> 預算'))
+  })
+
+  it('沒有備註時原樣回傳；節點文字是空的時只有備註行', () => {
+    const content = text('甲')
+    expect(mergeNoteLines(content, undefined)).toBe(content)
+    expect(mergeNoteLines([], text('訪談'))).toEqual(text('> 訪談'))
+  })
+
+  it('行首是公式的備註行也加上 > ', () => {
+    expect(mergeNoteLines(text('甲'), [{ type: 'formula', latex: 'x' }])).toEqual([{ type: 'text', text: '甲\n\n> ' }, { type: 'formula', latex: 'x' }])
+  })
+
+  it('合併後再拆開回到原本的節點文字與備註', () => {
+    const merged = mergeNoteLines(text('需求分析'), text('訪談\n記錄\n\n預算'))
+    expect(splitNoteLines(merged)).toEqual({ content: text('需求分析'), note: text('訪談\n記錄\n\n預算') })
+  })
+})
+
+describe('noteBlocks', () => {
+  it('備註依空行分成多個框，連續空行只分一次', () => {
+    expect(noteBlocks(text('訪談\n記錄\n\n\n預算'))).toEqual([text('訪談\n記錄'), text('預算')])
+  })
+})
+
+describe('hasNoteLines', () => {
+  it('有以 > 開頭的行時為 true', () => {
+    expect(hasNoteLines(text('甲\n> 乙'))).toBe(true)
+    expect(hasNoteLines(text('甲 > 乙\n\\> 丙'))).toBe(false)
+  })
+})
+
+describe('updateContentWithNote', () => {
+  function setup() {
+    const base = createFile('主題').canvases[0]
+    const r = addChild(base, base.rootId)
+    return { canvas: r.canvas, nodeId: r.nodeId! }
+  }
+
+  it('節點文字與備註一起保存', () => {
+    const { canvas, nodeId } = setup()
+    const next = updateContentWithNote(canvas, nodeId, text('需求分析\n\n> 訪談'), 500)
+    expect(next.nodes[nodeId]).toMatchObject({ content: text('需求分析'), note: text('訪談'), updatedAt: 500 })
+  })
+
+  it('都沒有改變時回傳原畫布', () => {
+    const { canvas, nodeId } = setup()
+    const saved = updateContentWithNote(canvas, nodeId, text('甲\n\n> 乙'))
+    expect(updateContentWithNote(saved, nodeId, text('甲\n> 乙'))).toBe(saved)
+  })
+
+  it('刪掉所有 > 行時移除備註與類型', () => {
+    const { canvas, nodeId } = setup()
+    const target = { kind: 'node', id: nodeId } as const
+    const typed = setNoteType(updateContentWithNote(canvas, nodeId, text('甲\n> 乙')), target, 'todo')
+    const next = updateContentWithNote(typed, nodeId, text('甲'))
+    expect(next.nodes[nodeId].note).toBeUndefined()
+    expect(next.nodes[nodeId].noteType).toBeUndefined()
+  })
+
+  it('還沒有備註時選的類型，結束時沒有 > 行也一併移除', () => {
+    const { canvas, nodeId } = setup()
+    const typed = setNoteType(canvas, { kind: 'node', id: nodeId }, 'todo')
+    expect(updateContentWithNote(typed, nodeId, text('甲')).nodes[nodeId].noteType).toBeUndefined()
+  })
+})
+
+describe('imageOrder', () => {
+  it('節點文字的圖片在前，> 行的圖片在後', () => {
+    const image = (assetId: string): Segment => ({ type: 'image', assetId, width: 40, height: 40 })
+    const content: Segment[] = [{ type: 'text', text: '> 見' }, image('a'), { type: 'text', text: '\n甲' }, image('b')]
+    expect(imageOrder(content)).toEqual([3, 1])
+  })
+})
+
+describe('關聯線標籤與備註', () => {
+  function setup() {
+    const base = createFile('主題').canvases[0]
+    const r = addChild(base, base.rootId)
+    const link = addRelation(r.canvas, base.rootId, r.nodeId!)
+    return { canvas: link.canvas, relationId: link.relationId! }
+  }
+
+  it('標籤接上備註；沒有標籤時只有備註行', () => {
+    expect(mergeLabelNote('依據', text('出處'))).toEqual(text('依據\n\n> 出處'))
+    expect(mergeLabelNote('', text('出處'))).toEqual(text('> 出處'))
+  })
+
+  it('> 行以外轉成純文字標籤，公式寫成 $...$', () => {
+    expect(labelOf([{ type: 'text', text: '依據 ' }, { type: 'formula', latex: 'x' }, { type: 'text', text: '\n> 出處' }])).toBe('依據 $x$')
+  })
+
+  it('標籤與備註一起保存；沒有改變時回傳原畫布；刪掉 > 行時移除備註', () => {
+    const { canvas, relationId } = setup()
+    const saved = updateRelationWithNote(canvas, relationId, text('依據\n\n> 出處'), 500)
+    expect(relationsOf(saved)[relationId]).toMatchObject({ label: '依據', note: text('出處'), updatedAt: 500 })
+    expect(updateRelationWithNote(saved, relationId, text('依據\n> 出處'))).toBe(saved)
+    expect(relationsOf(updateRelationWithNote(saved, relationId, text('依據')))[relationId].note).toBeUndefined()
+  })
+})

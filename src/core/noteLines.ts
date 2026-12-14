@@ -1,0 +1,163 @@
+import { normalizeContent } from './content'
+import type { Canvas, Segment } from './model'
+import { setNote, setNoteType } from './note'
+import type { NoteTarget } from './note'
+import { updateContent } from './operations'
+import { formulaToText } from './plainTextFormula'
+import { updateRelation } from './relations'
+
+type Line = Segment[]
+
+/** 依換行拆成行（公式、圖片留在所在的行） */
+function splitLines(content: Segment[]): Line[] {
+  const lines: Line[] = [[]]
+  for (const segment of content) {
+    if (segment.type !== 'text') {
+      lines[lines.length - 1].push(segment)
+      continue
+    }
+    segment.text.split('\n').forEach((part, i) => {
+      if (i > 0) lines.push([])
+      if (part) lines[lines.length - 1].push({ type: 'text', text: part })
+    })
+  }
+  return lines
+}
+
+/** 把行接回內容（行與行之間補換行） */
+function joinLines(lines: Line[]): Segment[] {
+  const result: Segment[] = []
+  lines.forEach((line, i) => {
+    if (i > 0) result.push({ type: 'text', text: '\n' })
+    result.push(...line)
+  })
+  return normalizeContent(result)
+}
+
+const firstText = (line: Line) => (line[0]?.type === 'text' ? line[0].text : '')
+
+const isNoteLine = (line: Line) => firstText(line).startsWith('>')
+
+const isBlank = (line: Line) => line.every((segment) => segment.type === 'text' && segment.text.trim() === '')
+
+/** 把第一段文字開頭的 n 個字元換成 replacement */
+function replaceStart(line: Line, n: number, replacement: string): Line {
+  const [first, ...rest] = line
+  if (first !== undefined && first.type !== 'text') return replacement ? [{ type: 'text', text: replacement }, ...line] : line
+  const text = replacement + (first?.text ?? '').slice(n)
+  return text ? [{ type: 'text', text }, ...rest] : rest
+}
+
+/** 內容中是否有以 `>` 開頭的行 */
+export function hasNoteLines(content: Segment[]): boolean {
+  return splitLines(content).some(isNoteLine)
+}
+
+/**
+ * 結束編輯時拆出備註：以 `>` 開頭的行去掉第一個 `>` 與其後一個空白存成備註，不相連的幾組之間以空行隔開；
+ * 其餘的行是節點文字，緊鄰 `>` 行的空行不保留；行首 `\>` 留在節點文字（顯示為 `>`）。
+ * 例：「需求分析」、空行、`> 訪談`、空行、`> 預算` → 節點文字「需求分析」，備註「訪談」、空行、「預算」
+ */
+export function splitNoteLines(content: Segment[]): { content: Segment[]; note: Segment[] } {
+  const lines = splitLines(content)
+  const kinds = lines.map((line) => (isNoteLine(line) ? 'note' : isBlank(line) ? 'blank' : 'body'))
+  const dropped = new Set<number>()
+  for (let i = 0; i < lines.length; i++) {
+    if (kinds[i] !== 'blank') continue
+    let end = i
+    while (end + 1 < lines.length && kinds[end + 1] === 'blank') end++
+    if (kinds[i - 1] === 'note' || kinds[end + 1] === 'note') for (let j = i; j <= end; j++) dropped.add(j)
+    i = end
+  }
+
+  const body: Line[] = []
+  const note: Line[] = []
+  let inGroup = false
+  lines.forEach((line, i) => {
+    if (kinds[i] === 'note') {
+      if (!inGroup && note.length > 0) note.push([])
+      inGroup = true
+      note.push(replaceStart(line, firstText(line).startsWith('> ') ? 2 : 1, ''))
+      return
+    }
+    inGroup = false
+    if (!dropped.has(i)) body.push(line)
+  })
+  return { content: joinLines(body), note: joinLines(note) }
+}
+
+/** 進入編輯時把備註接在節點文字之後：中間空一行，每行開頭加 `> `，空行寫成 `>` */
+export function mergeNoteLines(content: Segment[], note: Segment[] | undefined): Segment[] {
+  if (!note || note.length === 0) return content
+  const noteLines = splitLines(note).map((line) => (isBlank(line) ? [{ type: 'text' as const, text: '>' }] : replaceStart(line, 0, '> ')))
+  const body = content.length > 0 ? [...splitLines(content), []] : []
+  return joinLines([...body, ...noteLines])
+}
+
+/** 備註依空行分成多個框；例如「訪談」、空行、「預算」為兩個框 */
+export function noteBlocks(note: Segment[]): Segment[][] {
+  const blocks: Line[][] = []
+  let block: Line[] = []
+  for (const line of splitLines(note)) {
+    if (isBlank(line)) {
+      if (block.length > 0) blocks.push(block)
+      block = []
+    } else block.push(line)
+  }
+  if (block.length > 0) blocks.push(block)
+  return blocks.map(joinLines)
+}
+
+/** 結束編輯：編輯區的內容拆成節點文字與備註一起保存；沒有備註時類型一併移除；沒有改變時回傳原畫布 */
+export function updateContentWithNote(canvas: Canvas, nodeId: string, edited: Segment[], now: number = Date.now()): Canvas {
+  const { content, note } = splitNoteLines(edited)
+  const target: NoteTarget = { kind: 'node', id: nodeId }
+  const next = setNote(updateContent(canvas, nodeId, content, now), target, note, now)
+  return note.length === 0 ? setNoteType(next, target, undefined, now) : next
+}
+
+/** 內容中圖片的位置，依渲染結果的顯示順序（節點文字的圖片在前、`>` 行的圖片在後） */
+export function imageOrder(content: Segment[]): number[] {
+  const body: number[] = []
+  const notes: number[] = []
+  let lineStart = true
+  let noteLine = false
+  content.forEach((segment, index) => {
+    if (segment.type === 'text') {
+      segment.text.split('\n').forEach((part, i) => {
+        if (i > 0) lineStart = true
+        if (lineStart && part) {
+          noteLine = part.startsWith('>')
+          lineStart = false
+        }
+      })
+      return
+    }
+    if (lineStart) {
+      noteLine = false
+      lineStart = false
+    }
+    if (segment.type === 'image') (noteLine ? notes : body).push(index)
+  })
+  return [...body, ...notes]
+}
+
+/** 關聯線標籤（純文字）接上備註，作為編輯面板的內容 */
+export function mergeLabelNote(label: string, note: Segment[] | undefined): Segment[] {
+  return mergeNoteLines(label ? [{ type: 'text', text: label }] : [], note)
+}
+
+/** 編輯面板的內容中，`>` 行以外的部分轉成純文字標籤（公式寫成 `$...$`，圖片略過） */
+export function labelOf(edited: Segment[]): string {
+  return formulaToText(splitNoteLines(edited).content)
+    .map((segment) => (segment.type === 'text' ? segment.text : ''))
+    .join('')
+}
+
+/** 結束關聯線標籤的編輯：標籤與備註一起保存；沒有備註時類型一併移除；沒有改變時回傳原畫布 */
+export function updateRelationWithNote(canvas: Canvas, relationId: string, edited: Segment[], now: number = Date.now()): Canvas {
+  const { note } = splitNoteLines(edited)
+  const target: NoteTarget = { kind: 'relation', id: relationId }
+  const next = setNote(updateRelation(canvas, relationId, { label: labelOf(edited) }, now), target, note, now)
+  return note.length === 0 ? setNoteType(next, target, undefined, now) : next
+}

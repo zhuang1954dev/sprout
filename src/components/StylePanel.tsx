@@ -88,7 +88,7 @@ export function StylePanel({ store, onClose, onCoverChange }: Props) {
   /** 選取的項目有備註時才能切到備註 */
   const noteTab = tab === 'note' && item?.note !== undefined
   const tabs = item?.note !== undefined && (
-    <StyleTabs itemLabel={relation ? '線' : '節點'} tab={noteTab ? 'note' : 'item'} onChange={setTab} />
+    <StyleTabs itemLabel={relation ? '關聯線' : '節點'} tab={noteTab ? 'note' : 'item'} onChange={setTab} />
   )
   const noteFields = item && noteTab && (
     <div className="flex flex-col gap-1 px-4 py-3">

@@ -11,6 +11,7 @@ import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
+import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
 import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
@@ -80,6 +81,8 @@ export interface EditorStore {
   connectTo(targetId: string): void
   /** 修改一條關聯線（把手、標籤、樣式），算一步並選取它；沒有變化時不新增紀錄 */
   updateRelation(id: string, patch: RelationPatch): void
+  /** 結束關聯線標籤的編輯：編輯面板內容的 `>` 行存成備註，和標籤一起算一步並選取這條線 */
+  updateRelationWithNote(id: string, edited: Segment[]): void
   /** 預覽關聯線的修改（例如拖曳選色器），不新增復原紀錄；之後的 updateRelation 以預覽前為基準 */
   previewRelation(id: string, patch: RelationPatch): void
   /** 貼上分支為 parentId 的子節點並選取第一個 */
@@ -87,6 +90,8 @@ export interface EditorStore {
   /** 以新的節點樹取代目前畫布（一步復原）；超過節點上限時不套用並回傳 false */
   replaceTree(root: ClipNode): boolean
   updateContent(id: string, content: Segment[]): void
+  /** 結束編輯：編輯區的 `>` 行拆成備註，和節點文字一起算一步；都沒有改變時只結束編輯 */
+  updateContentWithNote(id: string, edited: Segment[]): void
   /** 保存節點或關聯線的備註（預設為目前畫布）；內容有改變才算一步，保留選取與編輯狀態；清空即刪除備註 */
   setNote(target: NoteTarget, note: Segment[], canvasId?: string): void
   /** 設定備註的類型（undefined 為無類型），算一步 */
@@ -461,6 +466,15 @@ export function createEditorStore(
       }
       apply(ops.replaceCanvas(currentFile(state), next), null, null, state.canvasId, id)
     },
+    updateRelationWithNote(id, edited) {
+      const current = canvas()
+      const next = updateRelationWithNote(current, id, edited)
+      if (next === current) {
+        if (state.selectedRelationId !== id) setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
+        return
+      }
+      apply(ops.replaceCanvas(currentFile(state), next), null, null, state.canvasId, id)
+    },
     previewRelation(id, patch) {
       previewBase ??= state.history
       const base = previewBase.present
@@ -507,6 +521,14 @@ export function createEditorStore(
     },
     updateContent(id, content) {
       const next = ops.updateContent(canvas(), id, content)
+      if (next === canvas()) {
+        stopEditing()
+        return
+      }
+      applyCanvas(next)
+    },
+    updateContentWithNote(id, edited) {
+      const next = updateContentWithNote(canvas(), id, edited)
       if (next === canvas()) {
         stopEditing()
         return

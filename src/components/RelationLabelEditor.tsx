@@ -1,20 +1,22 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { Point } from '../core/model'
 import { applyTextEdits, autoNumberNewLine } from '../core/autoNumber'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
+import { currentDraft, isInEditPanel, publishDraft, subscribeDraft } from './editorBridge'
+import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
 
 interface Props {
   label: string
   /** 標籤中心（畫布座標） */
   at: Point
-  /** 結束編輯並送出內容（內容沒變時由 store 略過，不算一步） */
-  onFinish: (label: string) => void
+  /** 結束編輯（標籤與編輯面板中的 > 備註行一起保存；內容沒變時由 store 略過，不算一步） */
+  onFinish: () => void
 }
 
-/** 關聯線標籤的編輯框：純文字，可換行；按鍵依快捷鍵設定的「編輯中」情境 */
+/** 關聯線標籤的編輯框：純文字，可換行，只有標籤（> 備註行在編輯面板編輯），和編輯面板即時同步；按鍵依快捷鍵設定的「編輯中」情境 */
 export function RelationLabelEditor({ label, at, onFinish }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
@@ -36,10 +38,36 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     resize()
   }, [])
 
+  const [self] = useState(() => ({}))
+
+  /** 標籤改變時，保留編輯面板中的 > 備註行 */
+  const publish = () => {
+    const el = ref.current
+    if (!el) return
+    const draft = currentDraft()
+    publishDraft(mergeLabelNote(el.value, draft ? splitNoteLines(draft).note : undefined), self)
+  }
+
+  /** 在編輯面板輸入時，這裡的標籤跟著更新 */
+  useEffect(
+    () =>
+      subscribeDraft((content, source) => {
+        const el = ref.current
+        if (source === self || !el) return
+        const next = labelOf(content)
+        if (el.value !== next) {
+          el.value = next
+          resize()
+        }
+      }),
+    [self],
+  )
+
   const finish = () => {
     if (finishedRef.current) return
     finishedRef.current = true
-    onFinish(ref.current?.value ?? label)
+    publish()
+    onFinish()
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -63,6 +91,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
         el.setSelectionRange(result.caret, result.caret)
       } else el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end')
       resize()
+      publish()
     }
   }
 
@@ -74,9 +103,16 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
       style={{ left: at.x, top: at.y }}
       rows={1}
       defaultValue={label}
-      onInput={resize}
+      onInput={() => {
+        resize()
+        publish()
+      }}
       onKeyDown={onKeyDown}
-      onBlur={finish}
+      onBlur={(e) => {
+        // 焦點移到編輯面板或切換到其他視窗不算結束編輯
+        if (isInEditPanel(e.relatedTarget) || !document.hasFocus()) return
+        finish()
+      }}
     />
   )
 }
