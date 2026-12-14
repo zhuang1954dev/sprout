@@ -39,7 +39,8 @@ import { ContentWithNotes } from './ContentWithNotes'
 import { NoteTypeSelect } from './NoteTypeSelect'
 import { useNoteTypes } from './noteTypeContext'
 import { resolveNoteStyle } from '../core/note'
-import { hasNoteLines, imageOrder, splitNoteLines } from '../core/noteLines'
+import { hasNoteLines, imageOrder, labelOf, splitNoteLines } from '../core/noteLines'
+import { relationsOf } from '../core/relations'
 import { useShortcutStore } from './shortcutKeys'
 import { useAnimationStore } from './animationContext'
 import { SidePanel } from './SidePanel'
@@ -53,10 +54,12 @@ interface Props {
   content: Segment[]
   /** 手機標題列的「編輯／備註」切換 */
   tabs?: ReactNode
+  /** 編輯關聯線標籤時為該線的 ID；沒有時編輯節點 */
+  relationId?: string
 }
 
-/** 節點編輯面板：編輯節點時開啟（桌面在右側欄，手機全螢幕），和節點即時同步；結束編輯時關閉 */
-export function EditPanel({ store, session, content: initial, tabs }: Props) {
+/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面在右側欄，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
+export function EditPanel({ store, session, content: initial, tabs, relationId }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [mode, saveMode] = usePanelMode()
   const [content, setContent] = useState(() => currentDraft() ?? initial)
@@ -64,7 +67,9 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
   const [imageAt, setImageAt] = useState<number | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const state = useEditorState(store)
-  const node = state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
+  const node = relationId === undefined && state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
+  const relation = relationId === undefined ? undefined : relationsOf(currentCanvas(state))[relationId]
+  const item = relation ?? node
 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
@@ -77,7 +82,9 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
   const noteTypes = useNoteTypes()
   const split = splitNoteLines(content)
   /** 編輯區有 > 行時才能選備註類型 */
-  const typeSelect = node && hasNoteLines(content) && <NoteTypeSelect store={store} target={{ kind: 'node', id: node.id }} typeId={node.noteType} />
+  const typeSelect = item && hasNoteLines(content) && (
+    <NoteTypeSelect store={store} target={{ kind: relation ? 'relation' : 'node', id: item.id }} typeId={item.noteType} />
+  )
   const modes = (
     <>
       {typeSelect && <span className="hidden mobile:contents">{typeSelect}</span>}
@@ -92,21 +99,25 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
     <SidePanel ref={ref} title="編輯" onClose={commitEditing} headerExtra={modes} panel="edit" keepFocus fullScreenOnMobile mobileTitle={tabs}>
       <div className="relative flex h-full flex-col">
         <div className="flex flex-none items-center gap-2 px-4 pt-2 pb-1">
-          <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">節點：{plainText(split.content) || '（空白）'}</p>
+          <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">
+            {relation ? '關聯線' : '節點'}：{(relation ? labelOf(content) : plainText(split.content)) || '（空白）'}
+          </p>
           {typeSelect && <span className="contents mobile:hidden">{typeSelect}</span>}
         </div>
         <EditToolbar
           target={inputEditor}
           saveImage={session.saveImage}
-          style={{ open: styleOpen, onToggle: () => setStyleOpen((open) => !open) }}
-          align={{ value: node?.style?.align, onChange: (align) => store.setStyle({ align }) }}
-          formulaRequests
-          onDeleteNode={() => runEditingAction('editDeleteNode')}
+          style={relation ? undefined : { open: styleOpen, onToggle: () => setStyleOpen((open) => !open) }}
+          align={relation ? undefined : { value: node?.style?.align, onChange: (align) => store.setStyle({ align }) }}
+          formulaRequests={!relation}
+          onDeleteNode={relation ? undefined : () => runEditingAction('editDeleteNode')}
         />
-        {/* 桌面：文字色、字體大小常駐在編輯區上方 */}
-        <div aria-label="文字樣式" className="flex-none border-b border-b-divider mobile:hidden">
-          <NodeStyleFields store={store} node={node} optionClass={styleOptionClass} items={TEXT_STYLE_ITEMS} inline keepEditing />
-        </div>
+        {/* 桌面：文字色、字體大小常駐在編輯區上方；編輯關聯線時沒有 */}
+        {!relation && (
+          <div aria-label="文字樣式" className="flex-none border-b border-b-divider mobile:hidden">
+            <NodeStyleFields store={store} node={node} optionClass={styleOptionClass} items={TEXT_STYLE_ITEMS} inline keepEditing />
+          </div>
+        )}
         <div className="relative flex min-h-0 flex-1 mobile:flex-col">
           {mode !== 'render' && (
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
@@ -122,7 +133,7 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
               onClick={(e) => setImageAt(clickedImage(e.currentTarget, e.target, content, imageOrder(content)))}
             >
               {content.length > 0 ? (
-                <ContentWithNotes content={content} noteStyle={resolveNoteStyle(node ?? {}, noteTypes)} loadImage={session.loadImage} />
+                <ContentWithNotes content={content} noteStyle={resolveNoteStyle(item ?? {}, noteTypes)} loadImage={session.loadImage} />
               ) : (
                 <span className="text-faint">（空白）</span>
               )}
@@ -143,7 +154,7 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
           )}
         </div>
         {preview && <ImagePreview assetId={preview} loadImage={session.loadImage} onClose={() => setPreview(null)} />}
-        {styleOpen && (
+        {styleOpen && !relation && (
           <div
             aria-label="節點樣式"
             className="max-h-[45%] flex-none overflow-y-auto border-t border-t-divider bg-white mobile:absolute mobile:inset-x-0 mobile:bottom-0 mobile:z-20 mobile:max-h-[60%] mobile:rounded-t-xl mobile:border-t-0 mobile:shadow-panel-up"

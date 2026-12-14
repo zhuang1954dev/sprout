@@ -23,7 +23,9 @@ import type { SearchState } from './searchState'
 import { CLOSED_SEARCH } from './searchState'
 import { TagChips } from './TagChips'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing, registerEditAtEnd } from './editorBridge'
+import { commitEditing, currentDraft, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
+import { setEditingRelation } from './relationEditing'
+import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
 import { contentPosAt } from './contentDom'
 import { ImagePreview } from './ImagePreview'
@@ -37,7 +39,7 @@ import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
-import { mergeNoteLines, noteBlocks } from '../core/noteLines'
+import { mergeLabelNote, mergeNoteLines, noteBlocks } from '../core/noteLines'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
 import { useShortcutKeys, withKey } from './shortcutKeys'
@@ -202,6 +204,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [draft, setDraft] = useState<{ id: string; patch: RelationPatch } | null>(null)
   /** 正在編輯標籤的關聯線 */
   const [labelEditId, setLabelEditId] = useState<string | null>(null)
+  const labelEditRef = useRef<string | null>(null)
   /** 手機點兩下線或標籤時進入編輯 */
   const lastRelationTapRef = useRef<{ id: string; time: number } | null>(null)
   /** 按在關聯線上的指標種類（click 事件不一定帶 pointerType） */
@@ -259,8 +262,42 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     store.startEditing(id)
   }
 
+  /** 編輯標籤時：線上的輸入框與編輯面板共用編輯中的內容（標籤接上 > 備註行），結束時一起保存 */
+  useEffect(() => {
+    if (labelEditId === null) return
+    const relation = relationsOf(currentCanvas(store.getState()))[labelEditId]
+    if (!relation) return
+    const initial = mergeLabelNote(relation.label, relation.note)
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      const edited = currentDraft() ?? initial
+      labelEditRef.current = null
+      setLabelEditId(null)
+      store.updateRelationWithNote(relation.id, edited)
+    }
+    const unregister = registerEditor({
+      commit: finish,
+      indent: () => undefined,
+      openLink: () => undefined,
+      run: (action) => {
+        if (action === 'finishEditing') finish()
+      },
+    })
+    publishDraft(initial, {})
+    setEditingRelation(relation.id)
+    return () => {
+      unregister()
+      setEditingRelation(null)
+    }
+  }, [labelEditId, store])
+
   const startLabelEditing = useCallback(
     (id: string) => {
+      // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
+      if (labelEditRef.current === id) return
+      labelEditRef.current = id
       commitEditing()
       store.selectRelation(id)
       setLabelEditId(id)
@@ -910,6 +947,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         </svg>
       )}
       {labelEditId &&
+        !isMobile() &&
         (() => {
           const shape = shapes.find((item) => item.relation.id === labelEditId)
           if (!shape) return null
@@ -918,10 +956,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               key={labelEditId}
               label={shape.relation.label}
               at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
-              onFinish={(label) => {
-                setLabelEditId(null)
-                store.updateRelation(shape.relation.id, { label })
-              }}
+              onFinish={commitEditing}
             />
           )
         })()}

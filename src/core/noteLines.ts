@@ -3,6 +3,8 @@ import type { Canvas, Segment } from './model'
 import { setNote, setNoteType } from './note'
 import type { NoteTarget } from './note'
 import { updateContent } from './operations'
+import { formulaToText } from './plainTextFormula'
+import { updateRelation } from './relations'
 
 type Line = Segment[]
 
@@ -138,4 +140,24 @@ export function imageOrder(content: Segment[]): number[] {
     if (segment.type === 'image') (noteLine ? notes : body).push(index)
   })
   return [...body, ...notes]
+}
+
+/** 關聯線標籤（純文字）接上備註，作為編輯面板的內容 */
+export function mergeLabelNote(label: string, note: Segment[] | undefined): Segment[] {
+  return mergeNoteLines(label ? [{ type: 'text', text: label }] : [], note)
+}
+
+/** 編輯面板的內容中，`>` 行以外的部分轉成純文字標籤（公式寫成 `$...$`，圖片略過） */
+export function labelOf(edited: Segment[]): string {
+  return formulaToText(splitNoteLines(edited).content)
+    .map((segment) => (segment.type === 'text' ? segment.text : ''))
+    .join('')
+}
+
+/** 結束關聯線標籤的編輯：標籤與備註一起保存；沒有備註時類型一併移除；沒有改變時回傳原畫布 */
+export function updateRelationWithNote(canvas: Canvas, relationId: string, edited: Segment[], now: number = Date.now()): Canvas {
+  const { note } = splitNoteLines(edited)
+  const target: NoteTarget = { kind: 'relation', id: relationId }
+  const next = setNote(updateRelation(canvas, relationId, { label: labelOf(edited) }, now), target, note, now)
+  return note.length === 0 ? setNoteType(next, target, undefined, now) : next
 }

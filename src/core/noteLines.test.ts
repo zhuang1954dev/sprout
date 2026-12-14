@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Segment } from './model'
 import { addChild, createFile } from './operations'
 import { setNoteType } from './note'
-import { hasNoteLines, imageOrder, mergeNoteLines, noteBlocks, splitNoteLines, updateContentWithNote } from './noteLines'
+import { hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, noteBlocks, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
+import { addRelation, relationsOf } from './relations'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
 
@@ -110,5 +111,31 @@ describe('imageOrder', () => {
     const image = (assetId: string): Segment => ({ type: 'image', assetId, width: 40, height: 40 })
     const content: Segment[] = [{ type: 'text', text: '> 見' }, image('a'), { type: 'text', text: '\n甲' }, image('b')]
     expect(imageOrder(content)).toEqual([3, 1])
+  })
+})
+
+describe('關聯線標籤與備註', () => {
+  function setup() {
+    const base = createFile('主題').canvases[0]
+    const r = addChild(base, base.rootId)
+    const link = addRelation(r.canvas, base.rootId, r.nodeId!)
+    return { canvas: link.canvas, relationId: link.relationId! }
+  }
+
+  it('標籤接上備註；沒有標籤時只有備註行', () => {
+    expect(mergeLabelNote('依據', text('出處'))).toEqual(text('依據\n\n> 出處'))
+    expect(mergeLabelNote('', text('出處'))).toEqual(text('> 出處'))
+  })
+
+  it('> 行以外轉成純文字標籤，公式寫成 $...$', () => {
+    expect(labelOf([{ type: 'text', text: '依據 ' }, { type: 'formula', latex: 'x' }, { type: 'text', text: '\n> 出處' }])).toBe('依據 $x$')
+  })
+
+  it('標籤與備註一起保存；沒有改變時回傳原畫布；刪掉 > 行時移除備註', () => {
+    const { canvas, relationId } = setup()
+    const saved = updateRelationWithNote(canvas, relationId, text('依據\n\n> 出處'), 500)
+    expect(relationsOf(saved)[relationId]).toMatchObject({ label: '依據', note: text('出處'), updatedAt: 500 })
+    expect(updateRelationWithNote(saved, relationId, text('依據\n> 出處'))).toBe(saved)
+    expect(relationsOf(updateRelationWithNote(saved, relationId, text('依據')))[relationId].note).toBeUndefined()
   })
 })

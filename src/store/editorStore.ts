@@ -11,7 +11,7 @@ import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
-import { updateContentWithNote } from '../core/noteLines'
+import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
 import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
@@ -81,6 +81,8 @@ export interface EditorStore {
   connectTo(targetId: string): void
   /** 修改一條關聯線（把手、標籤、樣式），算一步並選取它；沒有變化時不新增紀錄 */
   updateRelation(id: string, patch: RelationPatch): void
+  /** 結束關聯線標籤的編輯：編輯面板內容的 `>` 行存成備註，和標籤一起算一步並選取這條線 */
+  updateRelationWithNote(id: string, edited: Segment[]): void
   /** 預覽關聯線的修改（例如拖曳選色器），不新增復原紀錄；之後的 updateRelation 以預覽前為基準 */
   previewRelation(id: string, patch: RelationPatch): void
   /** 貼上分支為 parentId 的子節點並選取第一個 */
@@ -458,6 +460,15 @@ export function createEditorStore(
       }
       const current = canvas()
       const next = updateRelation(current, id, patch)
+      if (next === current) {
+        if (state.selectedRelationId !== id) setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
+        return
+      }
+      apply(ops.replaceCanvas(currentFile(state), next), null, null, state.canvasId, id)
+    },
+    updateRelationWithNote(id, edited) {
+      const current = canvas()
+      const next = updateRelationWithNote(current, id, edited)
       if (next === current) {
         if (state.selectedRelationId !== id) setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
         return

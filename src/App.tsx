@@ -22,7 +22,9 @@ import { SideResizer } from './components/SideResizer'
 import { useSideWidth } from './components/useSideWidth'
 import { NotePanel } from './components/NotePanel'
 import { NOTE_PANEL } from './core/features'
-import { mergeNoteLines } from './core/noteLines'
+import { mergeLabelNote, mergeNoteLines } from './core/noteLines'
+import { relationsOf } from './core/relations'
+import { useEditingRelation } from './components/relationEditing'
 import { StylePanel } from './components/StylePanel'
 import { TagPanel } from './components/TagPanel'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
@@ -125,6 +127,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const fileId = currentFile(editorState).id
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
   const editingNode = editorState.editingId ? nodes[editorState.editingId] : undefined
+  const editingRelationId = useEditingRelation()
+  const editingRelation = editingRelationId ? relationsOf(currentCanvas(editorState))[editingRelationId] : undefined
   const [sideWidth, setSideWidth] = useSideWidth()
   const [sideView, setSideViewState] = useState<SideView>('edit')
   const [viewFor, setViewFor] = useState<string | null>(null)
@@ -316,13 +320,22 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 onSearchChange={setSearch}
               />
             </main>
-            {(editingNode || noteOpen || (panel !== null && panel !== 'more')) && (
+            {(editingNode || editingRelation || noteOpen || (panel !== null && panel !== 'more')) && (
               <div
-                className={`relative flex ${editingNode ? 'w-110' : 'w-80'} max-w-[calc(100%-400px)] min-w-80 flex-none flex-col mobile:contents`}
+                className={`relative flex ${editingNode || editingRelation ? 'w-110' : 'w-80'} max-w-[calc(100%-400px)] min-w-80 flex-none flex-col mobile:contents`}
                 style={sideWidth === null ? undefined : { width: sideWidth }}
               >
                 <SideResizer onChange={setSideWidth} />
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
+                {editingRelation && (
+                  <EditPanel
+                    key={`relation:${editingRelation.id}`}
+                    store={store}
+                    session={session}
+                    content={mergeLabelNote(editingRelation.label, editingRelation.note)}
+                    relationId={editingRelation.id}
+                  />
+                )}
                 {showEdit && (
                   <EditPanel key={editingNode.id} store={store} session={session} content={mergeNoteLines(editingNode.content, editingNode.note)} tabs={editingNode && mobileTabs} />
                 )}
