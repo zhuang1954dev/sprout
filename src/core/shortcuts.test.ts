@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addBinding,
   bindingsOf,
+  CATEGORY_LABELS,
   checkBinding,
   comboFromEvent,
   DEFAULT_SHORTCUT_SETTINGS,
@@ -12,6 +13,7 @@ import {
   removeBinding,
   resetAction,
   resetAll,
+  SHORTCUT_CATEGORIES,
   SHORTCUTS,
 } from './shortcuts'
 
@@ -27,6 +29,40 @@ const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; a
 const defaults = DEFAULT_SHORTCUT_SETTINGS
 
 describe('快捷鍵', () => {
+  it('類別依序為節點、選取與檢視、備註、編輯文字、一般', () => {
+    expect(SHORTCUT_CATEGORIES.map((c) => CATEGORY_LABELS[c])).toEqual(['節點', '選取與檢視', '備註', '編輯文字', '一般'])
+  })
+
+  it('每個動作都屬於一個類別', () => {
+    const byCategory = Object.fromEntries(
+      SHORTCUT_CATEGORIES.map((c) => [c, SHORTCUTS.filter((s) => s.category === c).map((s) => s.label)]),
+    )
+    expect(byCategory).toEqual({
+      node: [
+        '進入編輯',
+        '新增子節點',
+        '新增同層節點',
+        '刪除節點',
+        '上移',
+        '下移',
+        '搬到…',
+        '統一寬度',
+        '恢復自動寬度',
+        '新增關聯線',
+        '新增子節點',
+        '新增同層節點',
+        '上移',
+        '下移',
+        '刪除節點',
+        '確認目標',
+      ],
+      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '收合／展開', '全部展開／全部收合', '搜尋'],
+      notes: ['顯示／隱藏備註', '展開子節點備註', '收起子節點備註', '全部展開備註', '全部收起備註'],
+      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '切換焦點', '加入公式'],
+      general: ['上一步', '下一步'],
+    })
+  })
+
   it('共 37 個動作，依情境分組', () => {
     expect(SHORTCUTS).toHaveLength(37)
     expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(24)

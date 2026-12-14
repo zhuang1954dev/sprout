@@ -76,12 +76,12 @@ function historyActions(
   keys: ShortcutSettings,
 ): ActionSpec[] {
   return [
-    { icon: 'undo', label: '復原', title: withKey('復原', keys, 'undo'), enabled: available.undo, run: store.undo },
-    { icon: 'redo', label: '重做', title: withKey('重做', keys, 'redo'), enabled: available.redo, run: store.redo },
+    { icon: 'undo', label: '上一步', title: withKey('上一步', keys, 'undo'), enabled: available.undo, run: store.undo },
+    { icon: 'redo', label: '下一步', title: withKey('下一步', keys, 'redo'), enabled: available.redo, run: store.redo },
   ]
 }
 
-/** 手機頂端列右側的復原、重做 */
+/** 手機頂端列右側的上一步、下一步 */
 export function MobileHistory({ store }: { store: EditorStore }) {
   const available = getAvailableActions(useEditorState(store))
   const keys = useShortcutKeys()
