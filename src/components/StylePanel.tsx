@@ -233,7 +233,7 @@ interface StyleFieldsProps {
   fallbacks?: StyleFallbacks
 }
 
-/** 樣式欄位：背景色、文字色、框線色、框線粗細、框線線型、字體大小、形狀 */
+/** 樣式欄位：文字色、字體大小、對齊、背景色、框線色、框線粗細、框線線型、形狀 */
 export function StyleFields({ id, style, disabled = false, optionClass, onPreview, onChange, inherit = false, fallbacks = NODE_FALLBACKS }: StyleFieldsProps) {
   const palette = usePalette()
 
@@ -254,16 +254,6 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
 
   return (
     <>
-      <div className="text-12 text-muted">背景色</div>
-      <ColorPicker
-        key={`bg-${id}`}
-        value={style.background}
-        presets={palette.light}
-        fallback={fallbacks.background}
-        disabled={disabled}
-        onPreview={(background) => onPreview({ background })}
-        onChange={(background) => onChange({ background })}
-      />
       <div className="text-12 text-muted">文字色</div>
       <ColorPicker
         key={`color-${id}`}
@@ -273,6 +263,26 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
         disabled={disabled}
         onPreview={(color) => onPreview({ color })}
         onChange={(color) => onChange({ color })}
+      />
+      <div className="text-12 text-muted">字體大小</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {option('size-default', '預設', style.fontSize === undefined, { fontSize: undefined })}
+        {FONT_SIZES.map((s) => option(`size-${s}`, String(s), style.fontSize === s, { fontSize: s }))}
+      </div>
+      <div className="text-12 text-muted">對齊</div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        {option('align-default', '預設', style.align === undefined, { align: undefined })}
+        {ALIGNS.map(([value, label]) => option(`align-${value}`, label, style.align === value, { align: value }))}
+      </div>
+      <div className="text-12 text-muted">背景色</div>
+      <ColorPicker
+        key={`bg-${id}`}
+        value={style.background}
+        presets={palette.light}
+        fallback={fallbacks.background}
+        disabled={disabled}
+        onPreview={(background) => onPreview({ background })}
+        onChange={(background) => onChange({ background })}
       />
       <div className="text-12 text-muted">框線色</div>
       <ColorPicker
@@ -300,22 +310,12 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
               }),
         )}
       </div>
-      <div className="text-12 text-muted">字體大小</div>
-      <div className="mb-1 flex flex-wrap items-center gap-1">
-        {option('size-default', '預設', style.fontSize === undefined, { fontSize: undefined })}
-        {FONT_SIZES.map((s) => option(`size-${s}`, String(s), style.fontSize === s, { fontSize: s }))}
-      </div>
       <div className="text-12 text-muted">形狀</div>
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {inherit && option('shape-default', '預設', style.shape === undefined, { shape: undefined })}
         {SHAPES.map(([value, label]) =>
           option(`shape-${value}`, label, inherit ? style.shape === value : (style.shape ?? 'rounded') === value, { shape: value }),
         )}
-      </div>
-      <div className="text-12 text-muted">對齊</div>
-      <div className="mb-1 flex flex-wrap items-center gap-1">
-        {option('align-default', '預設', style.align === undefined, { align: undefined })}
-        {ALIGNS.map(([value, label]) => option(`align-${value}`, label, style.align === value, { align: value }))}
       </div>
     </>
   )
