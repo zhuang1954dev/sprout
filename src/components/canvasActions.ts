@@ -22,7 +22,7 @@ export function renameCanvas(store: EditorStore, canvas: Canvas) {
 
 export function deleteCanvas(store: EditorStore, canvas: Canvas) {
   commitEditing()
-  if (window.confirm(`刪除畫布「${canvas.title}」？可以按「復原」救回。`)) store.deleteCanvas(canvas.id)
+  if (window.confirm(`刪除畫布「${canvas.title}」？可以按「上一步」救回。`)) store.deleteCanvas(canvas.id)
 }
 
 /** 搬到…選擇目標：目標是自己或自己的分支時提示 */
