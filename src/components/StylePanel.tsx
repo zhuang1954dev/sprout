@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { ArrowDirection, BorderStyle, BorderWidth, MindNode, NodeShape, NodeStyle, Relation, TextAlign } from '../core/model'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -15,6 +16,8 @@ import { useShortcutKeys, withKey } from './shortcutKeys'
 import { FONT_SIZES } from '../core/nodeStyle'
 import type { StyleFallbacks } from './nodeAppearance'
 import { NOTE_STYLE_FALLBACKS } from './nodeAppearance'
+import type { StyleItem } from './styleItems'
+import { STYLE_ITEMS } from './styleItems'
 
 const BORDER_WIDTHS: [BorderWidth, string][] = [
   [0, '無'],
@@ -190,7 +193,16 @@ function StyleTabs({ itemLabel, tab, onChange }: { itemLabel: string; tab: Style
   )
 }
 
-interface NodeFieldsProps {
+interface ItemsProps {
+  /** 顯示的項目（依 STYLE_ITEMS 的順序）；預設全部 */
+  items?: readonly StyleItem[]
+  /** 只在手機顯示的項目 */
+  mobileOnly?: readonly StyleItem[]
+  /** 項目名稱與選項排在同一列 */
+  inline?: boolean
+}
+
+interface NodeFieldsProps extends ItemsProps {
   store: EditorStore
   node: MindNode | undefined
   optionClass: string
@@ -199,15 +211,18 @@ interface NodeFieldsProps {
 }
 
 /** 節點樣式欄位：樣式面板與編輯面板共用 */
-export function NodeStyleFields({ store, node, optionClass, keepEditing }: NodeFieldsProps) {
+export function NodeStyleFields({ store, node, optionClass, keepEditing, items, mobileOnly, inline }: NodeFieldsProps) {
   return (
-    <div className="flex flex-col gap-1 px-4 py-3">
+    <div className={`flex flex-col gap-1 px-4 ${inline ? 'py-2' : 'py-3'}`}>
       {!node && <p className="m-0 mb-1 text-12 text-subtle">請先選取節點</p>}
       <StyleFields
         id={node?.id ?? ''}
         style={node?.style ?? {}}
         disabled={!node}
         optionClass={optionClass}
+        items={items}
+        mobileOnly={mobileOnly}
+        inline={inline}
         onPreview={store.previewStyle}
         onChange={(patch) => {
           if (!keepEditing) commitEditing()
@@ -220,7 +235,7 @@ export function NodeStyleFields({ store, node, optionClass, keepEditing }: NodeF
 
 const NODE_FALLBACKS: StyleFallbacks = { background: '#ffffff', color: '#1a202c', borderColor: '#a8a59c' }
 
-interface StyleFieldsProps {
+interface StyleFieldsProps extends ItemsProps {
   /** 樣式的對象；換對象時重設顏色選項的「自訂」 */
   id: string
   style: NodeStyle
@@ -233,8 +248,31 @@ interface StyleFieldsProps {
   fallbacks?: StyleFallbacks
 }
 
+const ITEM_LABELS: Record<StyleItem, string> = {
+  color: '文字色',
+  fontSize: '字體大小',
+  align: '對齊',
+  background: '背景色',
+  borderColor: '框線色',
+  borderWidth: '框線粗細',
+  borderStyle: '框線線型',
+  shape: '形狀',
+}
+
 /** 樣式欄位：文字色、字體大小、對齊、背景色、框線色、框線粗細、框線線型、形狀 */
-export function StyleFields({ id, style, disabled = false, optionClass, onPreview, onChange, inherit = false, fallbacks = NODE_FALLBACKS }: StyleFieldsProps) {
+export function StyleFields({
+  id,
+  style,
+  disabled = false,
+  optionClass,
+  onPreview,
+  onChange,
+  inherit = false,
+  fallbacks = NODE_FALLBACKS,
+  items = STYLE_ITEMS,
+  mobileOnly = [],
+  inline = false,
+}: StyleFieldsProps) {
   const palette = usePalette()
 
   const option = (key: string, label: string, active: boolean, patch: Partial<NodeStyle>) => (
@@ -252,9 +290,8 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
     </button>
   )
 
-  return (
-    <>
-      <div className="text-12 text-muted">文字色</div>
+  const fields: Record<StyleItem, ReactNode> = {
+    color: (
       <ColorPicker
         key={`color-${id}`}
         value={style.color}
@@ -264,17 +301,20 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
         onPreview={(color) => onPreview({ color })}
         onChange={(color) => onChange({ color })}
       />
-      <div className="text-12 text-muted">字體大小</div>
+    ),
+    fontSize: (
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {option('size-default', '預設', style.fontSize === undefined, { fontSize: undefined })}
         {FONT_SIZES.map((s) => option(`size-${s}`, String(s), style.fontSize === s, { fontSize: s }))}
       </div>
-      <div className="text-12 text-muted">對齊</div>
+    ),
+    align: (
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {option('align-default', '預設', style.align === undefined, { align: undefined })}
         {ALIGNS.map(([value, label]) => option(`align-${value}`, label, style.align === value, { align: value }))}
       </div>
-      <div className="text-12 text-muted">背景色</div>
+    ),
+    background: (
       <ColorPicker
         key={`bg-${id}`}
         value={style.background}
@@ -284,7 +324,8 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
         onPreview={(background) => onPreview({ background })}
         onChange={(background) => onChange({ background })}
       />
-      <div className="text-12 text-muted">框線色</div>
+    ),
+    borderColor: (
       <ColorPicker
         key={`border-${id}`}
         value={style.borderColor}
@@ -294,12 +335,14 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
         onPreview={(borderColor) => onPreview({ borderColor })}
         onChange={(borderColor) => onChange({ borderColor })}
       />
-      <div className="text-12 text-muted">框線粗細</div>
+    ),
+    borderWidth: (
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {option('border-width-default', '預設', style.borderWidth === undefined, { borderWidth: undefined })}
         {BORDER_WIDTHS.map(([w, label]) => option(`border-width-${w}`, label, style.borderWidth === w, { borderWidth: w }))}
       </div>
-      <div className="text-12 text-muted">框線線型</div>
+    ),
+    borderStyle: (
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {inherit && option('border-style-default', '預設', style.borderStyle === undefined, { borderStyle: undefined })}
         {BORDER_STYLES.map(([value, label]) =>
@@ -310,13 +353,35 @@ export function StyleFields({ id, style, disabled = false, optionClass, onPrevie
               }),
         )}
       </div>
-      <div className="text-12 text-muted">形狀</div>
+    ),
+    shape: (
       <div className="mb-1 flex flex-wrap items-center gap-1">
         {inherit && option('shape-default', '預設', style.shape === undefined, { shape: undefined })}
         {SHAPES.map(([value, label]) =>
           option(`shape-${value}`, label, inherit ? style.shape === value : (style.shape ?? 'rounded') === value, { shape: value }),
         )}
       </div>
+    ),
+  }
+
+  return (
+    <>
+      {STYLE_ITEMS.filter((item) => items.includes(item)).map((item) => (
+        <div key={item} className={mobileOnly.includes(item) ? 'hidden mobile:contents' : 'contents'}>
+          {inline ? (
+            // 名稱與選項同一列；「自訂」的選色器換到下一列
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>*:nth-child(n+3)]:basis-full [&>div]:mb-0">
+              <div className="w-14 flex-none text-12 text-muted">{ITEM_LABELS[item]}</div>
+              {fields[item]}
+            </div>
+          ) : (
+            <>
+              <div className="text-12 text-muted">{ITEM_LABELS[item]}</div>
+              {fields[item]}
+            </>
+          )}
+        </div>
+      ))}
     </>
   )
 }

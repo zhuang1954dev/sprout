@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { TextAlign } from '../core/model'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { SaveImage } from './contentEditor'
 import type { InputEditor } from './editorBridge'
@@ -17,6 +18,8 @@ interface Props {
   saveImage: SaveImage
   /** 顯示「樣式」按鈕（備註沒有） */
   style?: { open: boolean; onToggle: () => void }
+  /** 顯示對齊按鈕：value 為目前的對齊（undefined 為預設置中）；備註沒有 */
+  align?: { value: TextAlign | undefined; onChange: (align: TextAlign) => void }
   /** 接收頂端列「公式」的開啟要求（節點編輯面板） */
   formulaRequests?: boolean
   /** 手機顯示「刪除節點」：結束編輯並刪除編輯中的節點（節點編輯面板） */
@@ -30,13 +33,19 @@ const FORMATS: { icon: IconName; label: string; marker: string }[] = [
   { icon: 'code', label: '程式碼', marker: '`' },
 ]
 
+const ALIGNS: { icon: IconName; label: string; value: TextAlign }[] = [
+  { icon: 'alignLeft', label: '靠左', value: 'left' },
+  { icon: 'alignCenter', label: '置中', value: 'center' },
+  { icon: 'alignRight', label: '靠右', value: 'right' },
+]
+
 const iconButton =
   'flex size-8 mobile:size-10 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-strong'
 
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
-/** 編輯面板的工具列：行內格式、連結、公式、圖片、縮排、樣式；插入的內容放在游標位置 */
-export function EditToolbar({ target, saveImage, style, formulaRequests = false, onDeleteNode }: Props) {
+/** 編輯面板的工具列：行內格式、對齊、縮排、連結、公式、圖片、樣式；插入的內容放在游標位置 */
+export function EditToolbar({ target, saveImage, style, align, formulaRequests = false, onDeleteNode }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
   const [formulaOpen, setFormulaOpen] = useState(false)
@@ -93,6 +102,17 @@ export function EditToolbar({ target, saveImage, style, formulaRequests = false,
     <div className="relative flex-none border-b border-b-divider mobile:order-last mobile:border-t mobile:border-b-0 mobile:border-t-divider">
       <div role="toolbar" aria-label="編輯工具" className="flex flex-wrap items-center gap-0.5 px-2 py-1 mobile:flex-nowrap mobile:overflow-x-auto mobile:pb-[calc(--spacing(1)+env(safe-area-inset-bottom))]">
         {FORMATS.map(({ icon, label, marker }) => button(icon, label, label, () => target()?.wrap?.(marker)))}
+        {align && (
+          <>
+            {divider}
+            {ALIGNS.map(({ icon, label, value }) =>
+              button(icon, label, label, () => align.onChange(value), (align.value ?? 'center') === value),
+            )}
+          </>
+        )}
+        {divider}
+        {button('indent', '增加縮排', withKey('增加行首縮排', keys, 'indent'), () => target()?.indent('indent'))}
+        {button('outdent', '減少縮排', withKey('減少行首縮排', keys, 'outdent'), () => target()?.indent('outdent'))}
         {divider}
         {button('link', '連結', withKey('插入連結', keys, 'insertLink'), () => target()?.openLink())}
         {button('formula', '公式', '插入公式', () => setFormulaOpen((open) => !open), formulaOpen)}
@@ -106,9 +126,6 @@ export function EditToolbar({ target, saveImage, style, formulaRequests = false,
         >
           <Icon name="image" size={17} />
         </button>
-        {divider}
-        {button('indent', '增加縮排', withKey('增加行首縮排', keys, 'indent'), () => target()?.indent('indent'))}
-        {button('outdent', '減少縮排', withKey('減少行首縮排', keys, 'outdent'), () => target()?.indent('outdent'))}
         {style && (
           <>
             {divider}
