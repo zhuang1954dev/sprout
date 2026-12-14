@@ -40,9 +40,24 @@ export type ShortcutAction =
   | 'addFormula'
   | 'confirmTarget'
 
+/** 快捷鍵設定頁的類別頁籤 */
+export type ShortcutCategory = 'node' | 'view' | 'notes' | 'text' | 'general'
+
+/** 類別頁籤的順序 */
+export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view', 'notes', 'text', 'general']
+
+export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
+  node: '節點',
+  view: '選取與檢視',
+  notes: '備註',
+  text: '編輯文字',
+  general: '一般',
+}
+
 export interface ShortcutDefinition {
   action: ShortcutAction
   context: ShortcutContext
+  category: ShortcutCategory
   label: string
   defaults: string[]
 }
@@ -52,43 +67,43 @@ export interface ShortcutDefinition {
  * Mod 代表 Ctrl 或 ⌘；按鍵名稱取自 KeyboardEvent.code（字母、數字去掉前綴）。
  */
 export const SHORTCUTS: ShortcutDefinition[] = [
-  { action: 'startEditing', context: 'node', label: '進入編輯', defaults: ['F2', 'Space'] },
-  { action: 'addChild', context: 'node', label: '新增子節點', defaults: ['Tab'] },
-  { action: 'addSibling', context: 'node', label: '新增同層節點', defaults: ['Enter'] },
-  { action: 'deleteNode', context: 'node', label: '刪除節點', defaults: ['Delete', 'Backspace'] },
-  { action: 'moveUp', context: 'node', label: '上移', defaults: ['Alt+ArrowUp'] },
-  { action: 'moveDown', context: 'node', label: '下移', defaults: ['Alt+ArrowDown'] },
-  { action: 'selectUp', context: 'node', label: '選取上方節點', defaults: ['ArrowUp'] },
-  { action: 'selectDown', context: 'node', label: '選取下方節點', defaults: ['ArrowDown'] },
-  { action: 'selectLeft', context: 'node', label: '選取左方節點', defaults: ['ArrowLeft'] },
-  { action: 'selectRight', context: 'node', label: '選取右方節點', defaults: ['ArrowRight'] },
-  { action: 'moveTo', context: 'node', label: '搬到…', defaults: ['Alt+M'] },
-  { action: 'unifyWidth', context: 'node', label: '統一寬度', defaults: ['Alt+W'] },
-  { action: 'resetWidth', context: 'node', label: '恢復自動寬度', defaults: [] },
-  { action: 'toggleCollapsed', context: 'node', label: '收合／展開', defaults: ['Mod+Slash'] },
-  { action: 'toggleAllCollapsed', context: 'node', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
-  { action: 'addRelation', context: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
-  { action: 'toggleNoteShown', context: 'node', label: '顯示／隱藏備註', defaults: [] },
-  { action: 'showSubtreeNotes', context: 'node', label: '展開子節點備註', defaults: [] },
-  { action: 'hideSubtreeNotes', context: 'node', label: '收起子節點備註', defaults: [] },
-  { action: 'showAllNotes', context: 'node', label: '全部展開備註', defaults: [] },
-  { action: 'hideAllNotes', context: 'node', label: '全部收起備註', defaults: [] },
-  { action: 'undo', context: 'node', label: '上一步', defaults: ['Mod+Z'] },
-  { action: 'redo', context: 'node', label: '下一步', defaults: ['Mod+Shift+Z'] },
-  { action: 'search', context: 'node', label: '搜尋', defaults: ['Mod+F'] },
-  { action: 'finishEditing', context: 'editing', label: '結束編輯', defaults: ['Mod+Enter'] },
-  { action: 'newLine', context: 'editing', label: '換行', defaults: ['Enter'] },
-  { action: 'indent', context: 'editing', label: '增加縮排', defaults: ['Tab'] },
-  { action: 'outdent', context: 'editing', label: '減少縮排', defaults: ['Shift+Tab'] },
-  { action: 'insertLink', context: 'editing', label: '插入連結', defaults: ['Mod+K'] },
-  { action: 'editAddChild', context: 'editing', label: '新增子節點', defaults: [] },
-  { action: 'editAddSibling', context: 'editing', label: '新增同層節點', defaults: [] },
-  { action: 'editMoveUp', context: 'editing', label: '上移', defaults: [] },
-  { action: 'editMoveDown', context: 'editing', label: '下移', defaults: [] },
-  { action: 'editDeleteNode', context: 'editing', label: '刪除節點', defaults: [] },
-  { action: 'toggleEditFocus', context: 'editing', label: '切換焦點', defaults: ['F6'] },
-  { action: 'addFormula', context: 'formula', label: '加入公式', defaults: ['Mod+Enter'] },
-  { action: 'confirmTarget', context: 'target', label: '確認目標', defaults: ['Enter'] },
+  { action: 'startEditing', context: 'node', category: 'node', label: '進入編輯', defaults: ['F2', 'Space'] },
+  { action: 'addChild', context: 'node', category: 'node', label: '新增子節點', defaults: ['Tab'] },
+  { action: 'addSibling', context: 'node', category: 'node', label: '新增同層節點', defaults: ['Enter'] },
+  { action: 'deleteNode', context: 'node', category: 'node', label: '刪除節點', defaults: ['Delete', 'Backspace'] },
+  { action: 'moveUp', context: 'node', category: 'node', label: '上移', defaults: ['Alt+ArrowUp'] },
+  { action: 'moveDown', context: 'node', category: 'node', label: '下移', defaults: ['Alt+ArrowDown'] },
+  { action: 'selectUp', context: 'node', category: 'view', label: '選取上方節點', defaults: ['ArrowUp'] },
+  { action: 'selectDown', context: 'node', category: 'view', label: '選取下方節點', defaults: ['ArrowDown'] },
+  { action: 'selectLeft', context: 'node', category: 'view', label: '選取左方節點', defaults: ['ArrowLeft'] },
+  { action: 'selectRight', context: 'node', category: 'view', label: '選取右方節點', defaults: ['ArrowRight'] },
+  { action: 'moveTo', context: 'node', category: 'node', label: '搬到…', defaults: ['Alt+M'] },
+  { action: 'unifyWidth', context: 'node', category: 'node', label: '統一寬度', defaults: ['Alt+W'] },
+  { action: 'resetWidth', context: 'node', category: 'node', label: '恢復自動寬度', defaults: [] },
+  { action: 'toggleCollapsed', context: 'node', category: 'view', label: '收合／展開', defaults: ['Mod+Slash'] },
+  { action: 'toggleAllCollapsed', context: 'node', category: 'view', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
+  { action: 'addRelation', context: 'node', category: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
+  { action: 'toggleNoteShown', context: 'node', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
+  { action: 'showSubtreeNotes', context: 'node', category: 'notes', label: '展開子節點備註', defaults: [] },
+  { action: 'hideSubtreeNotes', context: 'node', category: 'notes', label: '收起子節點備註', defaults: [] },
+  { action: 'showAllNotes', context: 'node', category: 'notes', label: '全部展開備註', defaults: [] },
+  { action: 'hideAllNotes', context: 'node', category: 'notes', label: '全部收起備註', defaults: [] },
+  { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
+  { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
+  { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
+  { action: 'finishEditing', context: 'editing', category: 'text', label: '結束編輯', defaults: ['Mod+Enter'] },
+  { action: 'newLine', context: 'editing', category: 'text', label: '換行', defaults: ['Enter'] },
+  { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },
+  { action: 'outdent', context: 'editing', category: 'text', label: '減少縮排', defaults: ['Shift+Tab'] },
+  { action: 'insertLink', context: 'editing', category: 'text', label: '插入連結', defaults: ['Mod+K'] },
+  { action: 'editAddChild', context: 'editing', category: 'node', label: '新增子節點', defaults: [] },
+  { action: 'editAddSibling', context: 'editing', category: 'node', label: '新增同層節點', defaults: [] },
+  { action: 'editMoveUp', context: 'editing', category: 'node', label: '上移', defaults: [] },
+  { action: 'editMoveDown', context: 'editing', category: 'node', label: '下移', defaults: [] },
+  { action: 'editDeleteNode', context: 'editing', category: 'node', label: '刪除節點', defaults: [] },
+  { action: 'toggleEditFocus', context: 'editing', category: 'text', label: '切換焦點', defaults: ['F6'] },
+  { action: 'addFormula', context: 'formula', category: 'text', label: '加入公式', defaults: ['Mod+Enter'] },
+  { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]
 
 export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
