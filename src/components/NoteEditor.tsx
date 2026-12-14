@@ -12,6 +12,7 @@ import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { LoadImage } from './imageUrl'
 import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
+import { useAnimationStore } from './animationContext'
 import { formatLink } from '../core/linkSyntax'
 
 interface Props {
@@ -33,6 +34,7 @@ interface Props {
 /** 備註編輯器：以原始語法編輯；失去焦點、按「結束編輯」或卸載時保存；按鍵依快捷鍵設定的「編輯中」情境 */
 export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft, onEscape, actionsRef }: Props) {
   const shortcuts = useShortcutStore()
+  const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const initial = useRef({ note, loadImage })
   const [link, setLink] = useState<LinkTarget | null>(null)
@@ -88,8 +90,7 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
         if (actions.commit()) ref.current?.blur()
         break
       case 'newLine':
-        document.execCommand('insertLineBreak')
-        actions.update()
+        actions.newLine(animation.getState().autoNumber.note)
         break
       case 'indent':
       case 'outdent':

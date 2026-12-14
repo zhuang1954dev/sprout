@@ -118,8 +118,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         actions.commit()
         break
       case 'newLine':
-        document.execCommand('insertLineBreak')
-        actions.update()
+        actions.newLine(animation.getState().autoNumber.node)
         break
       case 'indent':
       case 'outdent':

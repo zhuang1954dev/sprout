@@ -37,6 +37,7 @@ import { ModeSwitch } from './ModeSwitch'
 import { usePanelMode } from './usePanelMode'
 import { NodeContent } from './NodeContent'
 import { useShortcutStore } from './shortcutKeys'
+import { useAnimationStore } from './animationContext'
 import { SidePanel } from './SidePanel'
 import { NodeStyleFields, styleOptionClass } from './StylePanel'
 
@@ -149,6 +150,7 @@ interface SourceProps {
 /** 原始語法編輯區：輸入即同步到節點；焦點移到節點不算結束編輯，移到其他地方則結束 */
 function SourceEditor({ store, session, initial }: SourceProps) {
   const shortcuts = useShortcutStore()
+  const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const start = useRef(initial)
   const [link, setLink] = useState<LinkTarget | null>(null)
@@ -228,8 +230,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         actions.commit()
         break
       case 'newLine':
-        document.execCommand('insertLineBreak')
-        actions.update()
+        actions.newLine(animation.getState().autoNumber.editPanel)
         break
       case 'indent':
       case 'outdent':
