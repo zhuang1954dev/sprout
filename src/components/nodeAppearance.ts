@@ -223,6 +223,17 @@ export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
   return { width: size.width + (padding.x + border) * 2, height: size.height + (padding.y + border) * 2 }
 }
 
+/** 節點內備註框之間的間距（px），對應 gap-1 */
+export const NOTE_GAP = 4
+
+/** 備註依空行分成的多個框往下疊放：每個框的大小與整疊的大小 */
+export function measureNoteStack(blocks: readonly Segment[][], style: NodeStyle = {}): { boxes: Size[]; size: Size } {
+  const boxes = blocks.map((block) => measureNoteBox(block, style))
+  const width = Math.max(0, ...boxes.map((box) => box.width))
+  const height = boxes.reduce((sum, box) => sum + box.height, 0) + NOTE_GAP * Math.max(0, boxes.length - 1)
+  return { boxes, size: { width, height } }
+}
+
 /**
  * 節點與標籤膠囊的排列；編輯器量測原始文字時 formatted 為 false；
  * tags 為節點的標籤與類型樣式，依類型位置放在內容的上下左右、節點外或框線上；

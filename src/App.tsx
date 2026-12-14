@@ -22,6 +22,7 @@ import { SideResizer } from './components/SideResizer'
 import { useSideWidth } from './components/useSideWidth'
 import { NotePanel } from './components/NotePanel'
 import { NOTE_PANEL } from './core/features'
+import { mergeNoteLines } from './core/noteLines'
 import { StylePanel } from './components/StylePanel'
 import { TagPanel } from './components/TagPanel'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
@@ -117,7 +118,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [])
   const closePanel = useCallback(() => setPanelState(null), [])
   const closeNote = useCallback(() => setNoteOpenState(false), [])
-  const openNote = useCallback(() => setNoteOpen(true), [setNoteOpen])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
   const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
@@ -312,7 +312,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 bottomInset={cover}
                 onViewChange={recorder.setView}
                 initialView={restored?.view}
-                onOpenNote={openNote}
                 search={search}
                 onSearchChange={setSearch}
               />
@@ -325,7 +324,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 <SideResizer onChange={setSideWidth} />
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
                 {showEdit && (
-                  <EditPanel key={editingNode.id} store={store} session={session} content={editingNode.content} tabs={editingNode && mobileTabs} />
+                  <EditPanel key={editingNode.id} store={store} session={session} content={mergeNoteLines(editingNode.content, editingNode.note)} tabs={editingNode && mobileTabs} />
                 )}
                 {showNote && (
                   <NotePanel

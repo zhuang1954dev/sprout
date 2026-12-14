@@ -35,7 +35,11 @@ import { LinkDialog } from './LinkDialog'
 import { isMobile } from './mobile'
 import { ModeSwitch } from './ModeSwitch'
 import { usePanelMode } from './usePanelMode'
-import { NodeContent } from './NodeContent'
+import { ContentWithNotes } from './ContentWithNotes'
+import { NoteTypeSelect } from './NoteTypeSelect'
+import { useNoteTypes } from './noteTypeContext'
+import { resolveNoteStyle } from '../core/note'
+import { hasNoteLines, imageOrder, splitNoteLines } from '../core/noteLines'
 import { useShortcutStore } from './shortcutKeys'
 import { useAnimationStore } from './animationContext'
 import { SidePanel } from './SidePanel'
@@ -70,7 +74,16 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
     saveMode(next)
   }
 
-  const modes = <ModeSwitch mode={mode} onChange={setMode} />
+  const noteTypes = useNoteTypes()
+  const split = splitNoteLines(content)
+  /** 編輯區有 > 行時才能選備註類型 */
+  const typeSelect = node && hasNoteLines(content) && <NoteTypeSelect store={store} target={{ kind: 'node', id: node.id }} typeId={node.noteType} />
+  const modes = (
+    <>
+      {typeSelect && <span className="hidden mobile:contents">{typeSelect}</span>}
+      <ModeSwitch mode={mode} onChange={setMode} />
+    </>
+  )
   const picked = imageAt === null ? undefined : content[imageAt]
   /** 渲染結果中調整圖片：改變編輯中的內容，節點與原始碼跟著更新，結束編輯時一起保存 */
   const changeContent = (next: Segment[]) => publishDraft(next, {})
@@ -78,7 +91,10 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
   return (
     <SidePanel ref={ref} title="編輯" onClose={commitEditing} headerExtra={modes} panel="edit" keepFocus fullScreenOnMobile mobileTitle={tabs}>
       <div className="relative flex h-full flex-col">
-        <p className="m-0 flex-none truncate px-4 pt-2 pb-1 text-12 text-subtle">節點：{plainText(content) || '（空白）'}</p>
+        <div className="flex flex-none items-center gap-2 px-4 pt-2 pb-1">
+          <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">節點：{plainText(split.content) || '（空白）'}</p>
+          {typeSelect && <span className="contents mobile:hidden">{typeSelect}</span>}
+        </div>
         <EditToolbar
           target={inputEditor}
           saveImage={session.saveImage}
@@ -103,9 +119,13 @@ export function EditPanel({ store, session, content: initial, tabs }: Props) {
               className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer ${
                 mode === 'both' ? 'border-l border-l-divider mobile:border-t mobile:border-l-0 mobile:border-t-divider' : ''
               }`}
-              onClick={(e) => setImageAt(clickedImage(e.currentTarget, e.target, content))}
+              onClick={(e) => setImageAt(clickedImage(e.currentTarget, e.target, content, imageOrder(content)))}
             >
-              {content.length > 0 ? <NodeContent content={content} loadImage={session.loadImage} /> : <span className="text-faint">（空白）</span>}
+              {content.length > 0 ? (
+                <ContentWithNotes content={content} noteStyle={resolveNoteStyle(node ?? {}, noteTypes)} loadImage={session.loadImage} />
+              ) : (
+                <span className="text-faint">（空白）</span>
+              )}
             </div>
           )}
           {imageAt !== null && picked?.type === 'image' && mode !== 'source' && (

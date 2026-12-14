@@ -64,7 +64,7 @@ function splitTags(line: string): { text: string; tags: string[] } {
 }
 
 function unescapeLine(line: string): string {
-  if (/^\\(#|[-*+>](\s|$)|```|~~~)/.test(line)) return line.slice(1)
+  if (/^\\(#|[-*+](\s|$)|```|~~~)/.test(line)) return line.slice(1)
   return line.replace(/^(\d+)\\([.)])(?=\s|$)/, '$1$2')
 }
 

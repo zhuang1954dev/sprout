@@ -30,13 +30,14 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteStack, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
 import { useAnimationStore } from './animationContext'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
+import { mergeNoteLines, noteBlocks } from '../core/noteLines'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
 import { useShortcutKeys, withKey } from './shortcutKeys'
@@ -128,13 +129,11 @@ interface Props {
   onViewChange?: (view: ViewCenter) => void
   /** 掛載時的畫面位置；沒有時置中 */
   initialView?: ViewCenter
-  /** 點節點或關聯線的備註圖示時開啟備註面板 */
-  onOpenNote?: () => void
   search: SearchState
   onSearchChange: Dispatch<SetStateAction<SearchState>>
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, onOpenNote, search, onSearchChange }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
@@ -142,9 +141,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
-  /** 展開的備註框大小；沒有展開時為 undefined */
-  const shownNote = (node: MindNode) => (node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined)
-  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node))
+  /** 展開的備註依空行分成的框與各框大小；沒有展開時為 undefined */
+  const shownNote = (node: MindNode) => {
+    if (!node.note || !isNoteShown(node, noteTypes)) return undefined
+    const blocks = noteBlocks(node.note)
+    const style = resolveNoteStyle(node, noteTypes)
+    return { blocks, style, ...measureNoteStack(blocks, style) }
+  }
+  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
   const measure = useNodeMeasure(tagSource, noteTypes)
   const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
   const searching = isSearchActive(search.query)
@@ -251,7 +255,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const node = currentCanvas(store.getState()).nodes[id]
     if (!node) return
     cancelPreview()
-    setEditPos((prev) => ({ id, pos: { segment: node.content.length, offset: 0 }, session: (prev?.session ?? 0) + 1 }))
+    setEditPos((prev) => ({ id, pos: { segment: mergeNoteLines(node.content, node.note).length, offset: 0 }, session: (prev?.session ?? 0) + 1 }))
     store.startEditing(id)
   }
 
@@ -694,6 +698,13 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   }
 
   /** 點備註框：點連結直接跳轉；其他地方選取該節點或線並開啟備註面板 */
+  /** 選取有備註的節點或線並進入編輯（備註在編輯區最後的 > 行） */
+  const editNote = (target: NoteTarget) => {
+    commitEditing()
+    if (target.kind === 'node') startEditingAtEnd(target.id)
+    else startLabelEditing(target.id)
+  }
+
   const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
     e.stopPropagation()
     const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
@@ -701,10 +712,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       followLink(store, href)
       return
     }
-    commitEditing()
-    if (target.kind === 'node') store.select(target.id)
-    else store.selectRelation(target.id)
-    onOpenNote?.()
+    editNote(target)
   }
 
   const nodeClass = (id: string) => {
@@ -855,22 +863,23 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 {relation.note && !noteShown && (
                   <NoteIcon
                     className="ml-0.5 border-none bg-transparent align-middle"
-                    onOpen={() => {
-                      commitEditing()
-                      store.selectRelation(relation.id)
-                      onOpenNote?.()
-                    }}
+                    onOpen={() => editNote({ kind: 'relation', id: relation.id })}
                   />
                 )}
               </div>
             )}
             {noteStyle && (
-              <div
-                className={`mind-note-box cursor-pointer ${relation.label ? 'mt-1' : ''} ${noteBoxClass(noteStyle)}`}
-                style={noteBoxStyle(noteStyle)}
-                onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
-              >
-                <NodeContent content={relation.note!} loadImage={loadImage} />
+              <div className={`flex flex-col gap-1 ${relation.label ? 'mt-1' : ''}`}>
+                {noteBlocks(relation.note!).map((block, i) => (
+                  <div
+                    key={i}
+                    className={`mind-note-box cursor-pointer ${noteBoxClass(noteStyle)}`}
+                    style={noteBoxStyle(noteStyle)}
+                    onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
+                  >
+                    <NodeContent content={block} loadImage={loadImage} />
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -949,7 +958,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {Object.entries(boxes).map(([id, box]) => {
           const node = canvas.nodes[id]
           const collapsible = box.side !== 'root' && node.children.length > 0
-          const noteRect = node.note ? frameOf(node).note : undefined
+          const stack = id === editingId ? undefined : shownNote(node)
+          const noteRect = stack ? frameOf(node).note : undefined
           return [
             <div
               key={id}
@@ -967,32 +977,30 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
               <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
             </div>,
-            node.note && noteRect && (
+            stack && noteRect && (
               <div
                 key={`${id}-note-box`}
-                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(resolveNoteStyle(node, noteTypes))}`}
-                style={{
-                  ...noteBoxStyle(resolveNoteStyle(node, noteTypes)),
-                  left: box.x + noteRect.x,
-                  top: box.y + noteRect.y,
-                  width: noteRect.width,
-                  height: noteRect.height,
-                }}
-                onClick={(e) => openNoteBox(e, { kind: 'node', id })}
+                className="absolute flex flex-col gap-1"
+                style={{ left: box.x + noteRect.x, top: box.y + noteRect.y, width: noteRect.width }}
               >
-                <NodeContent content={node.note} loadImage={loadImage} />
+                {stack.blocks.map((block, i) => (
+                  <div
+                    key={i}
+                    className={`mind-note-box cursor-pointer ${noteBoxClass(stack.style)}`}
+                    style={{ ...noteBoxStyle(stack.style), height: stack.boxes[i].height }}
+                    onClick={(e) => openNoteBox(e, { kind: 'node', id })}
+                  >
+                    <NodeContent content={block} loadImage={loadImage} />
+                  </div>
+                ))}
               </div>
             ),
-            node.note && !noteRect && id !== editingId && (
+            node.note && !isNoteShown(node, noteTypes) && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"
                 style={{ left: box.x + box.width - 2, top: box.y + 2 }}
-                onOpen={() => {
-                  commitEditing()
-                  store.select(id)
-                  onOpenNote?.()
-                }}
+                onOpen={() => editNote({ kind: 'node', id })}
               />
             ),
             collapsible && (

@@ -11,6 +11,7 @@ import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
+import { updateContentWithNote } from '../core/noteLines'
 import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
@@ -87,6 +88,8 @@ export interface EditorStore {
   /** 以新的節點樹取代目前畫布（一步復原）；超過節點上限時不套用並回傳 false */
   replaceTree(root: ClipNode): boolean
   updateContent(id: string, content: Segment[]): void
+  /** 結束編輯：編輯區的 `>` 行拆成備註，和節點文字一起算一步；都沒有改變時只結束編輯 */
+  updateContentWithNote(id: string, edited: Segment[]): void
   /** 保存節點或關聯線的備註（預設為目前畫布）；內容有改變才算一步，保留選取與編輯狀態；清空即刪除備註 */
   setNote(target: NoteTarget, note: Segment[], canvasId?: string): void
   /** 設定備註的類型（undefined 為無類型），算一步 */
@@ -507,6 +510,14 @@ export function createEditorStore(
     },
     updateContent(id, content) {
       const next = ops.updateContent(canvas(), id, content)
+      if (next === canvas()) {
+        stopEditing()
+        return
+      }
+      applyCanvas(next)
+    },
+    updateContentWithNote(id, edited) {
+      const next = updateContentWithNote(canvas(), id, edited)
       if (next === canvas()) {
         stopEditing()
         return

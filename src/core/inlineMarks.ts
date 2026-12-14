@@ -8,7 +8,7 @@ export interface InlineLeaf {
   link?: string
 }
 
-const ESCAPABLE = new Set(['\\', '*', '~', '`', '[', ']', '(', ')'])
+const ESCAPABLE = new Set(['\\', '*', '~', '`', '[', ']', '(', ')', '>'])
 export const SAFE_LINK = /^(https?:\/\/|mailto:|canvas:)\S+$/
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
 

@@ -227,9 +227,9 @@ describe('Markdown 備註', () => {
     expect(tree).toEqual(stripRefs(extractTree(canvas, canvas.rootId)!))
   })
 
-  it('段落開頭的 > 跳脫後仍是內容，程式碼區塊內的 > 不是備註', () => {
+  it('段落開頭的 \\> 保留在內容（顯示為 >），程式碼區塊內的 > 不是備註', () => {
     const tree = parseMarkdownDoc('# 根\n\\> 引用\n```\n> 程式\n```\n> 備註', [])!
-    expect(tree.content).toEqual([text('根\n> 引用\n```\n> 程式\n```')])
+    expect(tree.content).toEqual([text('根\n\\> 引用\n```\n> 程式\n```')])
     expect(tree.note).toEqual([text('備註')])
   })
 })
