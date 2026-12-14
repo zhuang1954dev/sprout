@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { EditFocus, FocusMove } from '../core/animation'
+import type { AutoNumberEditor, EditFocus, FocusMove } from '../core/animation'
 import {
+  AUTO_NUMBER_EDITORS,
   EDIT_FOCUSES,
   FOCUS_MOVES,
   MAX_ANIMATION_MS,
@@ -20,6 +21,16 @@ const EDIT_FOCUS_LABELS: Record<EditFocus, string> = {
   panel: '編輯面板',
   node: '節點',
 }
+
+const AUTO_NUMBER_LABELS: Record<AutoNumberEditor, string> = {
+  node: '節點',
+  editPanel: '編輯面板',
+  note: '備註',
+  relationLabel: '關聯線標籤',
+}
+
+const switchButton =
+  'relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) aria-checked:bg-accent aria-checked:after:translate-x-4'
 
 const radioButton =
   'flex-1 cursor-pointer rounded-sm border border-line bg-white px-2 py-1 font-family-inherit text-13 text-ink aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:font-semibold mobile:min-h-10'
@@ -98,7 +109,7 @@ export function ViewSettings({ onClose }: { onClose: () => void }) {
             role="switch"
             aria-checked={settings.enabled}
             aria-labelledby="animation-enabled-label"
-            className="relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) aria-checked:bg-accent aria-checked:after:translate-x-4"
+            className={switchButton}
             onClick={() => store.update({ enabled: !settings.enabled })}
           />
         </div>
@@ -152,7 +163,7 @@ export function ViewSettings({ onClose }: { onClose: () => void }) {
             role="switch"
             aria-checked={settings.editScaleEnabled}
             aria-labelledby="edit-scale-label"
-            className="relative h-5 w-9 flex-none cursor-pointer rounded-full border-none bg-line p-0 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-segment after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) aria-checked:bg-accent aria-checked:after:translate-x-4"
+            className={switchButton}
             onClick={() => store.update({ editScaleEnabled: !settings.editScaleEnabled })}
           />
         </div>
@@ -185,8 +196,24 @@ export function ViewSettings({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </div>
+        <div className="py-2 text-14">
+          <div className="mb-0.5">換行自動編號</div>
+          {AUTO_NUMBER_EDITORS.map((editor) => (
+            <div key={editor} className="flex items-center justify-between gap-3 py-1.5 pl-3 text-14">
+              <span id={`auto-number-${editor}`}>{AUTO_NUMBER_LABELS[editor]}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.autoNumber[editor]}
+                aria-labelledby={`auto-number-${editor}`}
+                className={switchButton}
+                onClick={() => store.update({ autoNumber: { [editor]: !settings.autoNumber[editor] } })}
+              />
+            </div>
+          ))}
+        </div>
         <p className="mt-1 mb-0 text-12 text-muted">
-          縮放比例範圍 {MIN_EDIT_SCALE_PERCENT}～{MAX_EDIT_SCALE_PERCENT}%；關閉後進入編輯不調整縮放。以上設定登入時跨裝置同步。
+          縮放比例範圍 {MIN_EDIT_SCALE_PERCENT}～{MAX_EDIT_SCALE_PERCENT}%；關閉後進入編輯不調整縮放。換行自動編號：在「1. 」開頭的行換行時補上下一個編號。以上設定登入時跨裝置同步。
         </p>
       </div>
       <div className="flex justify-end gap-1.5 border-t border-t-line-soft px-3.5 py-2.5">

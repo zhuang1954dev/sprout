@@ -25,7 +25,7 @@ describe('animation', () => {
   })
 
   it('parseAnimation：合法資料通過，欄位錯誤或超出範圍回傳 undefined', () => {
-    const ok = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'none', editScaleEnabled: false, editScalePercent: 150, editFocus: 'node', updatedAt: 5 }
+    const ok = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'none', editScaleEnabled: false, editScalePercent: 150, editFocus: 'node', autoNumber: { node: false, editPanel: true, note: true, relationLabel: false }, updatedAt: 5 }
     expect(parseAnimation(ok)).toEqual(ok)
     expect(parseAnimation({ ...ok, enabled: 'yes' })).toBeUndefined()
     expect(parseAnimation({ ...ok, durationMs: 2001 })).toBeUndefined()
@@ -37,6 +37,9 @@ describe('animation', () => {
     expect(parseAnimation({ ...ok, editScaleEnabled: 1 })).toBeUndefined()
     expect(parseAnimation({ ...ok, editFocus: 'both' })).toBeUndefined()
     expect(parseAnimation({ ...ok, editFocus: undefined })).toBeUndefined()
+    expect(parseAnimation({ ...ok, autoNumber: undefined })).toBeUndefined()
+    expect(parseAnimation({ ...ok, autoNumber: { node: true, editPanel: true, note: true } })).toBeUndefined()
+    expect(parseAnimation({ ...ok, autoNumber: { ...ok.autoNumber, note: 'yes' } })).toBeUndefined()
     expect(parseAnimation({ enabled: true, delayMs: 0, durationMs: 200, updatedAt: 1 })).toBeUndefined()
     expect(parseAnimation(null)).toBeUndefined()
   })
@@ -58,5 +61,15 @@ describe('animation', () => {
     expect(updateAnimation(DEFAULT_ANIMATION, { editFocus: 'node' }, 8)).toMatchObject({ editFocus: 'node', updatedAt: 8 })
     expect(updateAnimation(DEFAULT_ANIMATION, { editFocus: 'panel' }, 8)).toBe(DEFAULT_ANIMATION)
     expect(updateAnimation(DEFAULT_ANIMATION, { editFocus: 'x' as never }, 8)).toBe(DEFAULT_ANIMATION)
+  })
+
+  it('換行自動編號預設全部開啟，可以個別切換', () => {
+    expect(DEFAULT_ANIMATION.autoNumber).toEqual({ node: true, editPanel: true, note: true, relationLabel: true })
+    expect(updateAnimation(DEFAULT_ANIMATION, { autoNumber: { note: false } }, 9)).toMatchObject({
+      autoNumber: { node: true, editPanel: true, note: false, relationLabel: true },
+      updatedAt: 9,
+    })
+    expect(updateAnimation(DEFAULT_ANIMATION, { autoNumber: { note: true } }, 9)).toBe(DEFAULT_ANIMATION)
+    expect(updateAnimation(DEFAULT_ANIMATION, { autoNumber: { node: 'x' as never } }, 9)).toBe(DEFAULT_ANIMATION)
   })
 })

@@ -8,6 +8,14 @@ export type EditFocus = 'panel' | 'node'
 
 export const EDIT_FOCUSES: readonly EditFocus[] = ['panel', 'node']
 
+/** 換行自動編號的編輯器：節點、編輯面板、備註、關聯線標籤 */
+export type AutoNumberEditor = 'node' | 'editPanel' | 'note' | 'relationLabel'
+
+export const AUTO_NUMBER_EDITORS: readonly AutoNumberEditor[] = ['node', 'editPanel', 'note', 'relationLabel']
+
+/** 各編輯器是否在換行時自動編號 */
+export type AutoNumberSettings = Record<AutoNumberEditor, boolean>
+
 /** 動畫與聚焦設定：動畫開關、延遲與時間（毫秒）、聚焦的畫面移動、進入編輯的縮放；跟著帳號跨裝置同步 */
 export interface AnimationSettings {
   enabled: boolean
@@ -20,6 +28,8 @@ export interface AnimationSettings {
   editScalePercent: number
   /** 進入編輯時的輸入焦點 */
   editFocus: EditFocus
+  /** 換行自動編號 */
+  autoNumber: AutoNumberSettings
   updatedAt: number
 }
 
@@ -37,6 +47,7 @@ export const DEFAULT_ANIMATION: AnimationSettings = {
   editScaleEnabled: true,
   editScalePercent: 100,
   editFocus: 'panel',
+  autoNumber: { node: true, editPanel: true, note: true, relationLabel: true },
   updatedAt: 0,
 }
 
@@ -55,7 +66,7 @@ export function clampEditScalePercent(value: number): number | undefined {
 export type AnimationPatch = Partial<
   Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs' | 'focusMove' | 'editScaleEnabled' | 'editScalePercent' | 'editFocus'
   >
->
+> & { autoNumber?: Partial<AutoNumberSettings> }
 
 /** 套用修改；沒有實際變化或數字不合法時不變 */
 export function updateAnimation(settings: AnimationSettings, patch: AnimationPatch, now: number): AnimationSettings {
@@ -64,6 +75,14 @@ export function updateAnimation(settings: AnimationSettings, patch: AnimationPat
   if (patch.editScaleEnabled !== undefined) next.editScaleEnabled = patch.editScaleEnabled
   if (patch.focusMove !== undefined && FOCUS_MOVES.includes(patch.focusMove)) next.focusMove = patch.focusMove
   if (patch.editFocus !== undefined && EDIT_FOCUSES.includes(patch.editFocus)) next.editFocus = patch.editFocus
+  if (patch.autoNumber !== undefined) {
+    const autoNumber = { ...settings.autoNumber }
+    for (const editor of AUTO_NUMBER_EDITORS) {
+      const value = patch.autoNumber[editor]
+      if (typeof value === 'boolean') autoNumber[editor] = value
+    }
+    next.autoNumber = autoNumber
+  }
   for (const key of ['delayMs', 'durationMs'] as const) {
     const value = patch[key]
     if (value === undefined) continue
@@ -83,7 +102,10 @@ export function updateAnimation(settings: AnimationSettings, patch: AnimationPat
 /** 驗證外部資料（雲端、本機）；欄位型別不對或超出範圍就回傳 undefined */
 export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, editFocus, updatedAt } = value as Record<string, unknown>
+  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, editFocus, autoNumber, updatedAt } = value as Record<
+    string,
+    unknown
+  >
   if (typeof enabled !== 'boolean' || typeof editScaleEnabled !== 'boolean') return undefined
   if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return undefined
   const inRange = (v: unknown, min: number, max: number): v is number =>
@@ -92,6 +114,9 @@ export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (!inRange(editScalePercent, MIN_EDIT_SCALE_PERCENT, MAX_EDIT_SCALE_PERCENT)) return undefined
   if (!FOCUS_MOVES.some((m) => m === focusMove)) return undefined
   if (!EDIT_FOCUSES.some((f) => f === editFocus)) return undefined
+  if (typeof autoNumber !== 'object' || autoNumber === null) return undefined
+  const flags = autoNumber as Record<string, unknown>
+  if (!AUTO_NUMBER_EDITORS.every((editor) => typeof flags[editor] === 'boolean')) return undefined
   return {
     enabled,
     delayMs,
@@ -100,6 +125,12 @@ export function parseAnimation(value: unknown): AnimationSettings | undefined {
     editScaleEnabled,
     editScalePercent,
     editFocus: editFocus as EditFocus,
+    autoNumber: {
+      node: flags.node as boolean,
+      editPanel: flags.editPanel as boolean,
+      note: flags.note as boolean,
+      relationLabel: flags.relationLabel as boolean,
+    },
     updatedAt,
   }
 }
