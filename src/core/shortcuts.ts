@@ -31,6 +31,9 @@ export type ShortcutAction =
   | 'indent'
   | 'outdent'
   | 'insertLink'
+  | 'convertNoteBelow'
+  | 'convertNoteParagraph'
+  | 'convertNoteLine'
   | 'editAddChild'
   | 'editAddSibling'
   | 'editMoveUp'
@@ -96,6 +99,9 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },
   { action: 'outdent', context: 'editing', category: 'text', label: '減少縮排', defaults: ['Shift+Tab'] },
   { action: 'insertLink', context: 'editing', category: 'text', label: '插入連結', defaults: ['Mod+K'] },
+  { action: 'convertNoteBelow', context: 'editing', category: 'text', label: '以下轉為備註', defaults: [] },
+  { action: 'convertNoteParagraph', context: 'editing', category: 'text', label: '段落轉為備註', defaults: [] },
+  { action: 'convertNoteLine', context: 'editing', category: 'text', label: '該行轉為備註', defaults: [] },
   { action: 'editAddChild', context: 'editing', category: 'node', label: '新增子節點', defaults: [] },
   { action: 'editAddSibling', context: 'editing', category: 'node', label: '新增同層節點', defaults: [] },
   { action: 'editMoveUp', context: 'editing', category: 'node', label: '上移', defaults: [] },

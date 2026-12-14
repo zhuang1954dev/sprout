@@ -16,6 +16,7 @@ import { createActions, hydrateImages, noteBackspaceListener, padImages, placeCa
 import { isMobile } from './mobile'
 import { useAnimationStore } from './animationContext'
 import {
+  NOTE_CONVERT_ACTIONS,
   focusEditor,
   focusPanelOnStart,
   isInEditPanel,
@@ -131,6 +132,11 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         break
       case 'insertLink':
         actions.openLink()
+        break
+      case 'convertNoteBelow':
+      case 'convertNoteParagraph':
+      case 'convertNoteLine':
+        actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
         break
       case 'editAddChild':
         actions.commit()

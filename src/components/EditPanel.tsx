@@ -15,6 +15,7 @@ import type { LinkTarget } from './contentEditor'
 import { createActions, hydrateImages, noteBackspaceListener, padImages, skipPadding } from './contentEditor'
 import {
   commitEditing,
+  NOTE_CONVERT_ACTIONS,
   currentDraft,
   focusEditor,
   focusNodeEditor,
@@ -286,6 +287,11 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         break
       case 'insertLink':
         actions.openLink()
+        break
+      case 'convertNoteBelow':
+      case 'convertNoteParagraph':
+      case 'convertNoteLine':
+        actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
         break
       case 'toggleEditFocus':
         toggleEditFocus('panel')

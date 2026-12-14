@@ -2,6 +2,8 @@ import type { IndentDirection } from '../core/lineIndent'
 import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
 import { noteBackspace, noteNewLine } from '../core/noteLineEdit'
+import type { NoteConvertMode } from '../core/noteLines'
+import { convertNoteLines } from '../core/noteLines'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -194,6 +196,15 @@ export function createActions(
     update()
   }
 
+  /** 以新內容取代編輯器的內容 */
+  const replace = (content: Segment[]) => {
+    const el = root()
+    el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
+    hydrateImages(el, load)
+    padImages(el)
+    saved = null
+  }
+
   return {
     attach(el: HTMLElement) {
       element = el
@@ -211,11 +222,23 @@ export function createActions(
     },
     /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
     reset(content: Segment[]) {
-      const el = root()
-      el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
-      hydrateImages(el, load)
-      padImages(el)
-      saved = null
+      replace(content)
+      update()
+    },
+    /** 把起點（選取範圍的第一行或游標所在行）起的行轉為備註（規則見 core/noteLines），仍在編輯中 */
+    convertNote(mode: NoteConvertMode) {
+      if (done) return
+      const [start, end] = units(currentRange())
+      const text = unitText(root())
+      const lineOf = (pos: number) => text.slice(0, pos).split('\n').length - 1
+      const result = convertNoteLines(read(), lineOf(start), lineOf(end), mode)
+      root().focus({ preventScroll: true })
+      if (!result) {
+        placeCaretAt(currentRange())
+        return
+      }
+      replace(result.content)
+      placeCaretAt(rangeAtUnits(root(), result.caret))
       update()
     },
     /** 焦點回到編輯器，游標放回上次的位置 */
