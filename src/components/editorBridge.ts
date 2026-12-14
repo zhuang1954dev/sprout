@@ -1,5 +1,6 @@
 import type { IndentDirection } from '../core/lineIndent'
 import type { Segment } from '../core/model'
+import type { NoteConvertMode } from '../core/noteLines'
 import type { ShortcutAction } from '../core/shortcuts'
 
 /** 可以輸入的編輯器（節點或編輯面板）；縮排、連結、行內格式與插入作用在最後取得焦點的那一個 */
@@ -8,7 +9,15 @@ export interface InputEditor {
   openLink(): void
   wrap?(marker: string): void
   insertContent?(content: Segment[]): void
+  convertNote?(mode: NoteConvertMode): void
   focus?(): void
+}
+
+/** 「轉為備註」快捷鍵動作對應的轉換方式 */
+export const NOTE_CONVERT_ACTIONS: Partial<Record<ShortcutAction, NoteConvertMode>> = {
+  convertNoteBelow: 'below',
+  convertNoteParagraph: 'paragraph',
+  convertNoteLine: 'line',
 }
 
 /** 編輯中的節點編輯器，供工具列、畫布與編輯面板結束編輯或執行編輯中的動作 */

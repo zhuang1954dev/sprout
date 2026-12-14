@@ -12,10 +12,11 @@ import { currentCanvas, currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
 import { contentToHtml } from './contentDom'
 import type { LinkTarget, SaveImage } from './contentEditor'
-import { createActions, hydrateImages, padImages, placeCaret, skipPadding } from './contentEditor'
+import { createActions, hydrateImages, noteBackspaceListener, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
 import { useAnimationStore } from './animationContext'
 import {
+  NOTE_CONVERT_ACTIONS,
   focusEditor,
   focusPanelOnStart,
   isInEditPanel,
@@ -91,6 +92,8 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     placeCaret(el, content, pos)
     actions.saveSelection()
     document.addEventListener('selectionchange', actions.saveSelection)
+    const onBeforeInput = noteBackspaceListener(actions)
+    el.addEventListener('beforeinput', onBeforeInput)
     const unregister = registerEditor({ ...actions, run: (action) => runRef.current(action) })
     const unregisterFocus = registerFocusTarget('node', actions)
     publishDraft(content, self)
@@ -98,6 +101,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     if (!isMobile() && animation.getState().editFocus === 'panel') focusPanelOnStart()
     return () => {
       document.removeEventListener('selectionchange', actions.saveSelection)
+      el.removeEventListener('beforeinput', onBeforeInput)
       unregisterFocus()
       unregister()
       clearFormulaHighlight(el)
@@ -128,6 +132,11 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         break
       case 'insertLink':
         actions.openLink()
+        break
+      case 'convertNoteBelow':
+      case 'convertNoteParagraph':
+      case 'convertNoteLine':
+        actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
         break
       case 'editAddChild':
         actions.commit()

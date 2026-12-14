@@ -161,3 +161,60 @@ export function updateRelationWithNote(canvas: Canvas, relationId: string, edite
   const next = setNote(updateRelation(canvas, relationId, { label: labelOf(edited) }, now), target, note, now)
   return note.length === 0 ? setNoteType(next, target, undefined, now) : next
 }
+
+export type NoteConvertMode = 'below' | 'paragraph' | 'line'
+
+/** 編輯器中的長度：文字每字 1、圖片 1（編輯器中公式已是 $...$ 文字） */
+const unitLength = (line: Line) => line.reduce((sum, segment) => sum + (segment.type === 'text' ? segment.text.length : 1), 0)
+
+const toNoteLine = (line: Line): Line => (isNoteLine(line) ? line : [{ type: 'text', text: '> ' }, ...line])
+
+/** 把 moved 移到最後；前面最後一行是一般文字時先空一行 */
+function moveToEnd(rest: Line[], moved: Line[]): Line[] {
+  const last = rest[rest.length - 1]
+  const gap = last && !isBlank(last) && !isNoteLine(last) ? [[] as Line] : []
+  return [...rest, ...gap, ...moved]
+}
+
+/**
+ * 編輯器內容中把行轉為備註（first、last 為起點與選取最後一行的行號）：
+ * - below：起點到最後一行，每行加「> 」
+ * - paragraph：起點到段落結尾（空行或內容最後）每行加「> 」；這段已全部是備註時改為移到內容最後
+ * - line：起點到 last 每行加「> 」，依序移到內容最後
+ * 已是備註的行不重複加；沒有改變時回傳 null。caret 為起點那一行行尾的位置（編輯器單位）
+ */
+export function convertNoteLines(
+  content: Segment[],
+  first: number,
+  last: number,
+  mode: NoteConvertMode,
+): { content: Segment[]; caret: number } | null {
+  const lines = splitLines(content)
+  let next: Line[]
+  let target: number
+  if (mode === 'below') {
+    next = [...lines.slice(0, first), ...lines.slice(first).map(toNoteLine)]
+    target = first
+  } else if (mode === 'paragraph') {
+    let end = first
+    while (end + 1 < lines.length && !isBlank(lines[end + 1])) end += 1
+    const block = lines.slice(first, end + 1)
+    if (block.every(isNoteLine)) {
+      if (end === lines.length - 1) return null
+      next = moveToEnd([...lines.slice(0, first), ...lines.slice(end + 1)], block)
+      target = next.length - block.length
+    } else {
+      next = [...lines.slice(0, first), ...block.map(toNoteLine), ...lines.slice(end + 1)]
+      target = first
+    }
+  } else {
+    const moved = lines.slice(first, last + 1).map(toNoteLine)
+    if (last === lines.length - 1) next = [...lines.slice(0, first), ...moved]
+    else next = moveToEnd([...lines.slice(0, first), ...lines.slice(last + 1)], moved)
+    target = next.length - moved.length
+  }
+  const result = joinLines(next)
+  if (JSON.stringify(result) === JSON.stringify(joinLines(lines))) return null
+  const caret = next.slice(0, target + 1).reduce((sum, line) => sum + unitLength(line) + 1, 0) - 1
+  return { content: result, caret }
+}

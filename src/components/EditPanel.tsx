@@ -12,9 +12,10 @@ import { useEditorState } from '../store/useEditor'
 import type { FileSession } from '../store/fileSession'
 import { contentToHtml } from './contentDom'
 import type { LinkTarget } from './contentEditor'
-import { createActions, hydrateImages, padImages, skipPadding } from './contentEditor'
+import { createActions, hydrateImages, noteBackspaceListener, padImages, skipPadding } from './contentEditor'
 import {
   commitEditing,
+  NOTE_CONVERT_ACTIONS,
   currentDraft,
   focusEditor,
   focusNodeEditor,
@@ -227,6 +228,8 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       release = focusEditor(actions)
     }
     el.addEventListener('focus', onFocus)
+    const onBeforeInput = noteBackspaceListener(actions)
+    el.addEventListener('beforeinput', onBeforeInput)
     // 桌面才在節點與面板之間交換焦點（手機只在面板輸入）
     const unregisterFocus = isMobile() ? undefined : registerFocusTarget('panel', actions)
     // 手機在面板輸入：開啟時游標放在內容最後（先放好選取範圍，取得焦點時才不會跑到開頭）
@@ -241,6 +244,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     return () => {
       document.removeEventListener('selectionchange', actions.saveSelection)
       el.removeEventListener('focus', onFocus)
+      el.removeEventListener('beforeinput', onBeforeInput)
       unregisterFocus?.()
       release?.()
       clearFormulaHighlight(el)
@@ -283,6 +287,11 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         break
       case 'insertLink':
         actions.openLink()
+        break
+      case 'convertNoteBelow':
+      case 'convertNoteParagraph':
+      case 'convertNoteLine':
+        actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
         break
       case 'toggleEditFocus':
         toggleEditFocus('panel')

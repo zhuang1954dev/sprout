@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TextAlign } from '../core/model'
+import type { NoteConvertMode } from '../core/noteLines'
+import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { SaveImage } from './contentEditor'
 import type { InputEditor } from './editorBridge'
@@ -39,12 +41,18 @@ const ALIGNS: { icon: IconName; label: string; value: TextAlign }[] = [
   { icon: 'alignRight', label: '靠右', value: 'right' },
 ]
 
+const NOTE_CONVERTS: { icon: IconName; label: string; action: ShortcutAction; mode: NoteConvertMode }[] = [
+  { icon: 'noteBelow', label: '以下轉為備註', action: 'convertNoteBelow', mode: 'below' },
+  { icon: 'noteParagraph', label: '段落轉為備註', action: 'convertNoteParagraph', mode: 'paragraph' },
+  { icon: 'noteLine', label: '該行轉為備註', action: 'convertNoteLine', mode: 'line' },
+]
+
 const iconButton =
   'flex size-8 mobile:size-10 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-strong'
 
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
-/** 編輯面板的工具列：行內格式、對齊、縮排、連結、公式、圖片、樣式；插入的內容放在游標位置 */
+/** 編輯面板的工具列：行內格式、對齊、縮排、連結、公式、圖片、轉為備註、樣式；插入的內容放在游標位置 */
 export function EditToolbar({ target, saveImage, style, align, formulaRequests = false, onDeleteNode }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -126,6 +134,10 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         >
           <Icon name="image" size={17} />
         </button>
+        {divider}
+        {NOTE_CONVERTS.map(({ icon, label, action, mode }) =>
+          button(icon, label, withKey(label, keys, action), () => target()?.convertNote?.(mode)),
+        )}
         {style && (
           <>
             {divider}

@@ -53,6 +53,8 @@
   --color-warn-line: #fbd38d;
   --color-warn-text: #9c4221;
   --color-highlight: #fefcbf;
+  --color-note-line: #fffbe6;
+  --color-note-line-border: #f6d365;
   --color-code: rgba(127, 127, 127, 0.18);
   --color-backdrop: rgba(0, 0, 0, 0.15);
   --color-scrim: rgba(20, 20, 19, 0.35);
@@ -113,5 +115,9 @@
 
   ::highlight(mind-inline-marker) {
     color: var(--color-faint);
+  }
+
+  ::highlight(mind-note-marker) {
+    color: transparent;
   }
 }

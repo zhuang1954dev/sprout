@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Segment } from './model'
 import { addChild, createFile } from './operations'
 import { setNoteType } from './note'
-import { hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, noteBlocks, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
+import { plainText } from './content'
+import { convertNoteLines, hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, noteBlocks, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
 import { addRelation, relationsOf } from './relations'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
@@ -137,5 +138,59 @@ describe('關聯線標籤與備註', () => {
     expect(relationsOf(saved)[relationId]).toMatchObject({ label: '依據', note: text('出處'), updatedAt: 500 })
     expect(updateRelationWithNote(saved, relationId, text('依據\n> 出處'))).toBe(saved)
     expect(relationsOf(updateRelationWithNote(saved, relationId, text('依據')))[relationId].note).toBeUndefined()
+  })
+})
+
+describe('convertNoteLines', () => {
+  const run = (value: string, first: number, last: number, mode: 'below' | 'paragraph' | 'line') => {
+    const result = convertNoteLines(text(value), first, last, mode)
+    return result && { text: plainText(result.content), caret: result.caret }
+  }
+  const sample = '需求分析\n訪談\n記錄痛點\n\n下一步'
+
+  it('以下轉為備註：起點到最後一行都加上「> 」', () => {
+    expect(run(sample, 1, 1, 'below')).toEqual({ text: '需求分析\n> 訪談\n> 記錄痛點\n> \n> 下一步', caret: 9 })
+  })
+
+  it('段落轉為備註：起點到段落結尾原地加上「> 」', () => {
+    expect(run(sample, 1, 1, 'paragraph')).toEqual({ text: '需求分析\n> 訪談\n> 記錄痛點\n\n下一步', caret: 9 })
+  })
+
+  it('段落轉為備註：這段已全部是備註時移到最後，前面空一行', () => {
+    expect(run('需求分析\n> 訪談\n> 記錄痛點\n\n下一步', 1, 1, 'paragraph')).toEqual({
+      text: '需求分析\n\n下一步\n\n> 訪談\n> 記錄痛點',
+      caret: 15,
+    })
+  })
+
+  it('段落轉為備註：已在最後的備註段落沒有作用', () => {
+    expect(run('需求分析\n\n> 訪談', 2, 2, 'paragraph')).toBeNull()
+  })
+
+  it('該行轉為備註：起點那一行加上「> 」移到最後', () => {
+    expect(run(sample, 1, 1, 'line')).toEqual({ text: '需求分析\n記錄痛點\n\n下一步\n\n> 訪談', caret: 20 })
+  })
+
+  it('該行轉為備註：選取涵蓋的行依序移到最後，接在既有的備註之後', () => {
+    expect(run('a\nb\nc\n\n> 備註', 0, 1, 'line')).toEqual({ text: 'c\n\n> 備註\n> a\n> b', caret: 11 })
+  })
+
+  it('該行轉為備註：最後一行原地加上「> 」', () => {
+    expect(run('需求\n訪談', 1, 1, 'line')).toEqual({ text: '需求\n> 訪談', caret: 7 })
+  })
+
+  it('已是備註的行不重複加；沒有改變時回傳 null', () => {
+    expect(run('需求\n> 訪談', 1, 1, 'below')).toBeNull()
+    expect(run('需求\n> 訪談', 1, 1, 'line')).toBeNull()
+  })
+
+  it('圖片算一個位置', () => {
+    const result = convertNoteLines(
+      [{ type: 'text', text: 'a\n' }, { type: 'image', assetId: 'x', width: 10, height: 10 }, { type: 'text', text: 'b' }],
+      1,
+      1,
+      'below',
+    )
+    expect(result?.caret).toBe(6)
   })
 })

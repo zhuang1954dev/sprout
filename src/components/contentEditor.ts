@@ -1,5 +1,9 @@
 import type { IndentDirection } from '../core/lineIndent'
+import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
+import { noteBackspace, noteNewLine } from '../core/noteLineEdit'
+import type { NoteConvertMode } from '../core/noteLines'
+import { convertNoteLines } from '../core/noteLines'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -169,6 +173,38 @@ export function createActions(
     update()
   }
 
+  const units = (range: Range): [number, number] => [
+    unitsAt(root(), range.startContainer, range.startOffset),
+    unitsAt(root(), range.endContainer, range.endOffset),
+  ]
+
+  /** 套用文字修改（以「\n」開頭的插入用換行指令，維持換行的 DOM），游標移到 caret */
+  const apply = (result: AutoNumberResult) => {
+    for (const { at, remove, insert } of [...result.edits].reverse()) {
+      if (!insert.startsWith('\n')) {
+        replaceUnits(root(), at, remove, insert)
+        continue
+      }
+      const target = rangeAtUnits(root(), at)
+      const until = rangeAtUnits(root(), at + remove)
+      target.setEnd(until.startContainer, until.startOffset)
+      placeCaretAt(target)
+      document.execCommand('insertLineBreak')
+      replaceUnits(root(), at + 1, 0, insert.slice(1))
+    }
+    placeCaretAt(rangeAtUnits(root(), result.caret))
+    update()
+  }
+
+  /** 以新內容取代編輯器的內容 */
+  const replace = (content: Segment[]) => {
+    const el = root()
+    el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
+    hydrateImages(el, load)
+    padImages(el)
+    saved = null
+  }
+
   return {
     attach(el: HTMLElement) {
       element = el
@@ -186,11 +222,23 @@ export function createActions(
     },
     /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
     reset(content: Segment[]) {
-      const el = root()
-      el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
-      hydrateImages(el, load)
-      padImages(el)
-      saved = null
+      replace(content)
+      update()
+    },
+    /** 把起點（選取範圍的第一行或游標所在行）起的行轉為備註（規則見 core/noteLines），仍在編輯中 */
+    convertNote(mode: NoteConvertMode) {
+      if (done) return
+      const [start, end] = units(currentRange())
+      const text = unitText(root())
+      const lineOf = (pos: number) => text.slice(0, pos).split('\n').length - 1
+      const result = convertNoteLines(read(), lineOf(start), lineOf(end), mode)
+      root().focus({ preventScroll: true })
+      if (!result) {
+        placeCaretAt(currentRange())
+        return
+      }
+      replace(result.content)
+      placeCaretAt(rangeAtUnits(root(), result.caret))
       update()
     },
     /** 焦點回到編輯器，游標放回上次的位置 */
@@ -236,36 +284,27 @@ export function createActions(
       placeCaretAt(inner)
       update()
     },
-    /** 換行；autoNumber 為 true 且游標在「數字. 」開頭的行時自動編號（規則見 core/autoNumber） */
+    /** 換行；autoNumber 為 true 時，「數字. 」開頭的行自動編號、備註行接續備註（規則見 core/autoNumber、core/noteLineEdit） */
     newLine(autoNumber: boolean) {
       if (done) return
-      const range = currentRange()
-      const result = autoNumber
-        ? autoNumberNewLine(
-            unitText(root()),
-            unitsAt(root(), range.startContainer, range.startOffset),
-            unitsAt(root(), range.endContainer, range.endOffset),
-          )
-        : null
+      const [start, end] = units(currentRange())
+      const text = unitText(root())
+      const result = autoNumber ? (autoNumberNewLine(text, start, end) ?? noteNewLine(text, start, end)) : null
       if (!result) {
         document.execCommand('insertLineBreak')
         update()
         return
       }
-      for (const { at, remove, insert } of [...result.edits].reverse()) {
-        if (!insert.startsWith('\n')) {
-          replaceUnits(root(), at, remove, insert)
-          continue
-        }
-        const target = rangeAtUnits(root(), at)
-        const until = rangeAtUnits(root(), at + remove)
-        target.setEnd(until.startContainer, until.startOffset)
-        placeCaretAt(target)
-        document.execCommand('insertLineBreak')
-        replaceUnits(root(), at + 1, 0, insert.slice(1))
-      }
-      placeCaretAt(rangeAtUnits(root(), result.caret))
-      update()
+      apply(result)
+    },
+    /** 游標在備註行的記號之後按 Backspace：移除記號，回傳是否已處理 */
+    backspace(): boolean {
+      if (done) return false
+      const [start, end] = units(currentRange())
+      const result = noteBackspace(unitText(root()), start, end)
+      if (!result) return false
+      apply(result)
+      return true
     },
     indent(direction: IndentDirection) {
       if (done) return
@@ -368,3 +407,10 @@ export function createActions(
 }
 
 export type ContentEditorActions = ReturnType<typeof createActions>
+
+/** 刪除前一個字（含手機鍵盤的刪除鍵）時，先交給備註記號的 Backspace 規則 */
+export function noteBackspaceListener(actions: ContentEditorActions) {
+  return (e: InputEvent) => {
+    if (e.inputType === 'deleteContentBackward' && !e.isComposing && actions.backspace()) e.preventDefault()
+  }
+}
