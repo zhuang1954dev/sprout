@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
-import type { BindingCheck, ShortcutAction, ShortcutContext } from '../core/shortcuts'
-import { bindingsOf, CONTEXT_LABELS, comboFromEvent, definitionOf, isCustomized, SHORTCUTS } from '../core/shortcuts'
+import type { BindingCheck, ShortcutAction, ShortcutCategory, ShortcutContext } from '../core/shortcuts'
+import {
+  bindingsOf,
+  CATEGORY_LABELS,
+  CONTEXT_LABELS,
+  comboFromEvent,
+  definitionOf,
+  isCustomized,
+  SHORTCUT_CATEGORIES,
+  SHORTCUTS,
+} from '../core/shortcuts'
 import { comboLabel, IS_MAC, useShortcutKeys, useShortcutStore } from './shortcutKeys'
 import { showToast } from './toast'
 import { panelButton } from './ui'
@@ -27,11 +36,14 @@ function rejectMessage(check: Exclude<BindingCheck, { ok: true }>, combo: string
   }
 }
 
-/** 設定視窗的「快捷鍵」頁籤：修改立即生效 */
+/** 設定視窗的「快捷鍵」頁籤：依類別分頁籤、頁籤內依情境分區塊；每次開啟停在「節點」；修改立即生效 */
 export function ShortcutSettings({ onClose }: { onClose: () => void }) {
   const store = useShortcutStore()
   const settings = useShortcutKeys()
   const [recording, setRecording] = useState<ShortcutAction | null>(null)
+  const [category, setCategory] = useState<ShortcutCategory>('node')
+  const actions = SHORTCUTS.filter((s) => s.category === category)
+  const contexts = CONTEXTS.filter((context) => actions.some((s) => s.context === context))
 
   useEffect(() => {
     // 視窗開著時，按鍵不觸發畫布的快捷鍵
@@ -61,14 +73,40 @@ export function ShortcutSettings({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-2">
-        {CONTEXTS.map((context) => (
-          <section key={context}>
-            <h3 className="mt-3 mb-1 text-12 font-semibold text-subtle">{CONTEXT_LABELS[context]}</h3>
-            {SHORTCUTS.filter((s) => s.context === context).map(({ action, label }) => {
+      <div
+        role="tablist"
+        aria-label="快捷鍵類別"
+        className="flex flex-none gap-1 overflow-x-auto border-b border-b-line-soft px-2.5 py-2"
+      >
+        {SHORTCUT_CATEGORIES.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={category === value}
+            className="flex-none cursor-pointer rounded-md border-none bg-transparent px-2.5 py-1 font-family-inherit text-13 whitespace-nowrap text-muted hover:bg-hover aria-selected:bg-accent-soft aria-selected:font-semibold aria-selected:text-accent mobile:min-h-10"
+            onClick={() => {
+              setRecording(null)
+              setCategory(value)
+            }}
+          >
+            {CATEGORY_LABELS[value]}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={CATEGORY_LABELS[category]} className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-2">
+        {contexts.map((context) => (
+          <section key={context} className="mt-3 rounded-md border border-line">
+            <h3 className="m-0 rounded-t-md border-b border-b-line-soft bg-tile px-3 py-1.5 text-12 font-semibold text-subtle">
+              {CONTEXT_LABELS[context]}
+            </h3>
+            {actions.filter((s) => s.context === context).map(({ action, label }) => {
               const combos = bindingsOf(settings, action)
               return (
-                <div key={action} className="flex min-h-10 items-center gap-2 border-t border-t-divider py-1 mobile:min-h-12">
+                <div
+                  key={action}
+                  className="flex min-h-10 items-center gap-2 border-t border-t-divider px-3 py-1 first-of-type:border-t-0 mobile:min-h-12"
+                >
                   <span className="flex-1 text-14">{label}</span>
                   <span className="flex flex-wrap items-center justify-end gap-1">
                     {isCustomized(settings, action) && (
