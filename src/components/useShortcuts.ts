@@ -1,4 +1,3 @@
-import { INDEPENDENT_NOTES } from '../core/features'
 import { useEffect, useRef } from 'react'
 import type { NodeBox } from '../core/layout'
 import type { Direction } from '../core/navigation'
@@ -160,21 +159,20 @@ export function useShortcuts(
         case 'toggleAllCollapsed':
           store.setAllCollapsed(!canSetAllCollapsed(currentCanvas(state), false))
           break
-        // 獨立備註關閉時，備註顯示的快捷鍵沒有作用
         case 'toggleNoteShown':
-          if (INDEPENDENT_NOTES) store.toggleNoteShown()
+          store.toggleNoteShown()
           break
         case 'showSubtreeNotes':
-          if (INDEPENDENT_NOTES) store.setSubtreeNoteShown(true)
+          store.setSubtreeNoteShown(true)
           break
         case 'hideSubtreeNotes':
-          if (INDEPENDENT_NOTES) store.setSubtreeNoteShown(false)
+          store.setSubtreeNoteShown(false)
           break
         case 'showAllNotes':
-          if (INDEPENDENT_NOTES) store.setAllNoteShown(true)
+          store.setAllNoteShown(true)
           break
         case 'hideAllNotes':
-          if (INDEPENDENT_NOTES) store.setAllNoteShown(false)
+          store.setAllNoteShown(false)
           break
         case 'addRelation':
           store.startConnecting()

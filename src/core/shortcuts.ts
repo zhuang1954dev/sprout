@@ -1,4 +1,3 @@
-import { INDEPENDENT_NOTES } from './features'
 /** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、選擇目標（搬到…、統一寬度之後） */
 export type ShortcutContext = 'node' | 'editing' | 'formula' | 'target'
 
@@ -44,8 +43,8 @@ export type ShortcutAction =
 /** 快捷鍵設定頁的類別頁籤 */
 export type ShortcutCategory = 'node' | 'view' | 'notes' | 'text' | 'general'
 
-/** 類別頁籤的順序；獨立備註關閉時不顯示「備註」 */
-export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view', ...(INDEPENDENT_NOTES ? (['notes'] as const) : []), 'text', 'general']
+/** 類別頁籤的順序 */
+export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view', 'notes', 'text', 'general']
 
 export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
   node: '節點',

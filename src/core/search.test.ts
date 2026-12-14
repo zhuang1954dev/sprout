@@ -61,10 +61,10 @@ describe('searchCanvas', () => {
     expect(ids(canvas, 'a b', [], boxes)).toEqual([a])
   })
 
-  it('獨立備註關閉時，關鍵字不比對節點備註', () => {
+  it('關鍵字比對節點備註', () => {
     let { canvas, b, boxes } = setup()
     canvas = patch(canvas, b, { note: text('會議紀錄') })
-    expect(ids(canvas, '紀錄', [], boxes)).toEqual([])
+    expect(ids(canvas, '紀錄', [], boxes)).toEqual([b])
   })
 
   it('不比對公式與圖片', () => {
@@ -91,7 +91,7 @@ describe('searchCanvas', () => {
     expect(ids(canvas, '重要事項', [], boxes)).toEqual([b])
   })
 
-  it('關鍵字比對線的標籤，不比對線的獨立備註', () => {
+  it('關鍵字比對線的標籤與備註', () => {
     const { canvas: base, a, b, a1, boxes } = setup()
     const first = addRelation(base, a, b, 1)
     const second = addRelation(first.canvas, a1, b, 1)
@@ -99,7 +99,7 @@ describe('searchCanvas', () => {
     canvas = updateRelation(canvas, second.relationId!, { note: text('依賴說明') }, 2)
     const hits = searchCanvas(canvas, { keyword: '依賴', tagIds: [] }, boxes)
     expect(hits.every((hit) => hit.kind === 'relation')).toBe(true)
-    expect(hits.map((hit) => hit.id)).toEqual([first.relationId])
+    expect(hits.map((hit) => hit.id).sort()).toEqual([first.relationId, second.relationId].sort())
   })
 
   it('標籤為任一符合', () => {

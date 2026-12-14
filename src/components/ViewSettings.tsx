@@ -1,5 +1,5 @@
-import { INDEPENDENT_NOTES } from '../core/features'
 import { useEffect, useState } from 'react'
+import { NOTE_PANEL } from '../core/features'
 import type { AutoNumberEditor, EditFocus, FocusMove } from '../core/animation'
 import {
   AUTO_NUMBER_EDITORS,
@@ -199,7 +199,7 @@ export function ViewSettings({ onClose }: { onClose: () => void }) {
         </div>
         <div className="py-2 text-14">
           <div className="mb-0.5">換行自動編號</div>
-          {AUTO_NUMBER_EDITORS.filter((editor) => INDEPENDENT_NOTES || editor !== 'note').map((editor) => (
+          {AUTO_NUMBER_EDITORS.filter((editor) => NOTE_PANEL || editor !== 'note').map((editor) => (
             <div key={editor} className="flex items-center justify-between gap-3 py-1.5 pl-3 text-14">
               <span id={`auto-number-${editor}`}>{AUTO_NUMBER_LABELS[editor]}</span>
               <button

@@ -4,7 +4,7 @@ import type { Layout } from '../core/model'
 import type { ShortcutSettings } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
 import type { FileSession } from '../store/fileSession'
-import { INDEPENDENT_NOTES } from '../core/features'
+import { NOTE_PANEL } from '../core/features'
 import { getAvailableActions, getNoteDisplayActions } from '../store/availableActions'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
@@ -189,7 +189,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       keepEditing: true,
       run: () => imageInput?.click(),
     },
-    ...(INDEPENDENT_NOTES
+    ...(NOTE_PANEL
       ? [
           {
             icon: 'note' as const,
@@ -293,21 +293,17 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
         { icon: 'collapseAll', label: '全部收合', disabled: !available.collapseAll, run: thenClose(() => store.setAllCollapsed(true)) },
       ],
     },
-    ...(INDEPENDENT_NOTES
-      ? [
-          {
-            name: '備註顯示',
-            items: noteDisplayItems.map(({ icon, label, short, disabled, run }) => ({ icon, label: short, title: label, disabled, run: thenClose(run) })),
-          },
-        ]
-      : []),
+    {
+      name: '備註顯示',
+      items: noteDisplayItems.map(({ icon, label, short, disabled, run }) => ({ icon, label: short, title: label, disabled, run: thenClose(run) })),
+    },
     {
       name: '插入內容',
       items: [
         { icon: 'formula', label: '公式', disabled: !canInsert, run: thenClose(addFormula) },
         { icon: 'image', label: '圖片', disabled: !canInsert, run: thenClose(() => imageInput?.click()) },
         { icon: 'relation', label: '關聯線', disabled: editing || !available.addRelation, run: thenClose(store.startConnecting) },
-        ...(INDEPENDENT_NOTES ? [{ icon: 'note' as const, label: '備註', disabled: !hasTarget, run: thenClose(() => setNoteOpen(true)) }] : []),
+        ...(NOTE_PANEL ? [{ icon: 'note' as const, label: '備註', disabled: !hasTarget, run: thenClose(() => setNoteOpen(true)) }] : []),
         { icon: 'tag', label: '標籤', run: () => setPanel('tag') },
       ],
     },
@@ -365,7 +361,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
             {[relationAction, ...panelActions].map((action) => (
               <Fragment key={action.label}>
                 <ActionButton action={action} className={iconButton} />
-                {action.icon === 'note' && <ItemMenu label="備註顯示" icon="noteShow" buttonClassName={iconButton} items={noteDisplayMenu} />}
+                {action.icon === (NOTE_PANEL ? 'note' : 'image') && <ItemMenu label="備註顯示" icon="noteShow" buttonClassName={iconButton} items={noteDisplayMenu} />}
               </Fragment>
             ))}
           </div>

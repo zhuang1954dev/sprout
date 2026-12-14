@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Measure, Size } from '../core/layout'
 import type { MindNode } from '../core/model'
-import { INDEPENDENT_NOTES } from '../core/features'
 import { resolveNoteStyle } from '../core/note'
 import { isNoteShown } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
@@ -30,7 +29,7 @@ export function useNodeMeasure(tags: TagSource, noteTypes: NoteTypeSettings): Me
   }, [])
   return useMemo(
     () => (node: MindNode) => {
-      const note = INDEPENDENT_NOTES && node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined
+      const note = node.note && isNoteShown(node, noteTypes) ? measureNoteBox(node.note, resolveNoteStyle(node, noteTypes)) : undefined
       const frame = measure(node, styledNodeTags(tags, node), note)
       return { ...frame.size, margin: frame.margin }
     },

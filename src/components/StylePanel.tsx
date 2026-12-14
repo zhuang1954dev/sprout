@@ -16,7 +16,6 @@ import { useShortcutKeys, withKey } from './shortcutKeys'
 import { FONT_SIZES } from '../core/nodeStyle'
 import type { StyleFallbacks } from './nodeAppearance'
 import { NOTE_STYLE_FALLBACKS } from './nodeAppearance'
-import { INDEPENDENT_NOTES } from '../core/features'
 import type { StyleItem } from './styleItems'
 import { STYLE_ITEMS } from './styleItems'
 
@@ -87,10 +86,9 @@ export function StylePanel({ store, onClose, onCoverChange }: Props) {
   const [tab, setTab] = useState<StyleTab>('item')
   const item = relation ?? node
   /** 選取的項目有備註時才能切到備註 */
-  const hasNote = INDEPENDENT_NOTES && item?.note !== undefined
-  const noteTab = tab === 'note' && hasNote
-  const tabs = hasNote && (
-    <StyleTabs itemLabel={relation ? '線' : '節點'} tab={noteTab ? 'note' : 'item'} onChange={setTab} />
+  const noteTab = tab === 'note' && item?.note !== undefined
+  const tabs = item?.note !== undefined && (
+    <StyleTabs itemLabel={relation ? '關聯線' : '節點'} tab={noteTab ? 'note' : 'item'} onChange={setTab} />
   )
   const noteFields = item && noteTab && (
     <div className="flex flex-col gap-1 px-4 py-3">
