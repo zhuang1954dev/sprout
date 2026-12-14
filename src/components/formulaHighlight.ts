@@ -1,8 +1,15 @@
 import { inlineMarkers } from '../core/inlineMarks'
+import type { NoteLineRange } from '../core/noteLineEdit'
+import { noteLineRanges } from '../core/noteLineEdit'
 import { formulaRanges } from '../core/plainTextFormula'
+import { rangeAtUnits } from './contentDom'
+import { unitText } from './editorIndent'
 
 const NAME = 'mind-formula-source'
 const MARKER_NAME = 'mind-inline-marker'
+const NOTE_MARKER_NAME = 'mind-note-marker'
+/** 備註行左邊框的寬度 */
+const NOTE_BORDER = 3
 
 const supported = () => typeof Highlight !== 'undefined' && 'highlights' in CSS
 
@@ -61,17 +68,65 @@ function markerRanges(text: string, formulas: [number, number][]): [number, numb
   return result
 }
 
+/** 編輯器中 [start, end]（編輯器單位）的範圍 */
+function unitRange(root: HTMLElement, [start, end]: [number, number]): Range {
+  const range = rangeAtUnits(root, start)
+  const until = rangeAtUnits(root, end)
+  range.setEnd(until.startContainer, until.startOffset)
+  return range
+}
+
+const fill = (color: string) => `linear-gradient(${color}, ${color})`
+
+/** 以背景畫出備註行的底色與左邊框（橫跨整個編輯器寬度，隨內容捲動） */
+function paintNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
+  const box = root.getBoundingClientRect()
+  const scale = root.offsetWidth > 0 ? box.width / root.offsetWidth : 1
+  const lineHeight = parseFloat(getComputedStyle(root).lineHeight)
+  const images: string[] = []
+  const positions: string[] = []
+  const sizes: string[] = []
+  for (const { line } of lines) {
+    let top = Infinity
+    let bottom = -Infinity
+    for (const rect of unitRange(root, line).getClientRects()) {
+      const half = Number.isNaN(lineHeight) ? rect.height / scale / 2 : lineHeight / 2
+      const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale - root.clientTop + root.scrollTop
+      top = Math.min(top, middle - half)
+      bottom = Math.max(bottom, middle + half)
+    }
+    if (top === Infinity) continue
+    const height = bottom - top
+    images.push(fill('var(--color-note-line-border)'), fill('var(--color-note-line)'))
+    positions.push(`0 ${top}px`, `0 ${top}px`)
+    sizes.push(`${NOTE_BORDER}px ${height}px`, `100% ${height}px`)
+  }
+  root.style.backgroundImage = images.join(', ')
+  root.style.backgroundPosition = positions.join(', ')
+  root.style.backgroundSize = sizes.join(', ')
+  root.style.backgroundRepeat = images.length > 0 ? 'no-repeat' : ''
+  root.style.backgroundAttachment = images.length > 0 ? 'local' : ''
+}
+
 /** 正在標示的編輯器（節點與編輯面板可能同時開著） */
 const roots = new Set<HTMLElement>()
+
+/** 編輯器大小改變（換行位置改變）時重畫備註行 */
+const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => refresh())
 
 function refresh() {
   const formulas: Range[] = []
   const markers: Range[] = []
+  const noteMarkers: Range[] = []
   for (const root of roots) {
     if (!root.isConnected) {
       roots.delete(root)
+      resize?.unobserve(root)
       continue
     }
+    const lines = noteLineRanges(unitText(root))
+    noteMarkers.push(...lines.map(({ marker }) => unitRange(root, marker)))
+    paintNoteLines(root, lines)
     for (const run of textRuns(root)) {
       const ranges = formulaRanges(run.text)
       formulas.push(...ranges.map((range) => toRange(run, range)))
@@ -80,11 +135,13 @@ function refresh() {
   }
   CSS.highlights.set(NAME, new Highlight(...formulas))
   CSS.highlights.set(MARKER_NAME, new Highlight(...markers))
+  CSS.highlights.set(NOTE_MARKER_NAME, new Highlight(...noteMarkers))
 }
 
-/** 標示編輯器中會轉為公式的 $...$ 文字，以及行內格式的記號 */
+/** 標示編輯器中會轉為公式的 $...$ 文字、行內格式的記號，以及備註行（隱藏開頭的 >） */
 export function highlightFormulas(root: HTMLElement) {
   if (!supported()) return
+  if (!roots.has(root)) resize?.observe(root)
   roots.add(root)
   refresh()
 }
@@ -92,12 +149,16 @@ export function highlightFormulas(root: HTMLElement) {
 /** 停止標示該編輯器；沒有指定時全部清除 */
 export function clearFormulaHighlight(root?: HTMLElement) {
   if (!supported()) return
-  if (root) roots.delete(root)
-  else roots.clear()
+  for (const target of root ? [root] : [...roots]) {
+    roots.delete(target)
+    resize?.unobserve(target)
+    paintNoteLines(target, [])
+  }
   if (roots.size > 0) {
     refresh()
     return
   }
   CSS.highlights.delete(NAME)
   CSS.highlights.delete(MARKER_NAME)
+  CSS.highlights.delete(NOTE_MARKER_NAME)
 }
