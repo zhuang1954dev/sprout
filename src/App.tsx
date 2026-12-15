@@ -28,6 +28,7 @@ import { useEditingRelation } from './components/relationEditing'
 import { StylePanel } from './components/StylePanel'
 import { TagPanel } from './components/TagPanel'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
+import { useShortcutCommand } from './components/shortcutCommands'
 import { ToastHost } from './components/ToastHost'
 import { showToast } from './components/toast'
 import { createEditorStore, currentCanvas, currentFile } from './store/editorStore'
@@ -121,6 +122,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const closePanel = useCallback(() => setPanelState(null), [])
   const closeNote = useCallback(() => setNoteOpenState(false), [])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+  useShortcutCommand('toggleSidebar', () => {
+    if (isMobile()) setDrawerOpen((open) => !open)
+    else setCollapsed((value) => !value)
+  })
   const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const editorState = useEditorState(store)
