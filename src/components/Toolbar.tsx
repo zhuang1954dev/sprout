@@ -152,6 +152,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     if (!canInsert) return false
     addFormula()
   })
+  useShortcutCommand('toggleLayout', () => store.setLayout(otherLayout))
   useShortcutCommand('insertImage', () => {
     if (!canInsert || !imageInput) return false
     imageInput.click()
@@ -372,7 +373,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
               <button
                 key={layout}
                 type="button"
-                title={`切換為${LAYOUT_NAMES[layout]}`}
+                title={layout === otherLayout ? withKey(`切換為${LAYOUT_NAMES[layout]}`, keys, 'toggleLayout') : `切換為${LAYOUT_NAMES[layout]}`}
                 aria-pressed={canvas.layout === layout}
                 className="h-7.5 cursor-pointer rounded-md border-none bg-transparent px-3 font-family-inherit text-13 text-muted aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-segment"
                 onMouseDown={(e) => e.preventDefault()}

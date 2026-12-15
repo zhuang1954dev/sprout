@@ -45,6 +45,10 @@ export type ShortcutAction =
   | 'toggleTagPanel'
   | 'insertFormula'
   | 'insertImage'
+  | 'toggleLayout'
+  | 'centerView'
+  | 'zoomIn'
+  | 'zoomOut'
   | 'confirmTarget'
 
 /** 快捷鍵設定頁的類別頁籤 */
@@ -102,6 +106,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
+  { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
+  { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
+  { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
+  { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
   { action: 'finishEditing', context: 'editing', category: 'text', label: '結束編輯', defaults: ['Mod+Enter'] },
   { action: 'newLine', context: 'editing', category: 'text', label: '換行', defaults: ['Enter'] },
   { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },

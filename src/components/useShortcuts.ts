@@ -30,6 +30,10 @@ const RELATION_ACTIONS = new Set<ShortcutAction>([
   'redo',
   'search',
   'toggleStylePanel',
+  'toggleLayout',
+  'centerView',
+  'zoomIn',
+  'zoomOut',
 ])
 
 export function isTextInput(target: EventTarget | null): boolean {

@@ -62,7 +62,7 @@ describe('快捷鍵', () => {
         '刪除節點',
         '確認目標',
       ],
-      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋'],
+      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '置中', '放大', '縮小'],
       notes: [
         '收合／展開',
         '全部展開／全部收合',
@@ -77,9 +77,9 @@ describe('快捷鍵', () => {
     })
   })
 
-  it('共 44 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(44)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(28)
+  it('共 48 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(48)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(32)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(14)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
