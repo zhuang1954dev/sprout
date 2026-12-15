@@ -163,7 +163,13 @@ function indentNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
   const blocks = lineBlocks(root)
   if (blocks.length !== lines.length) return
   blocks.forEach((block, i) => {
-    const width = `${unitRange(root, lines[i].marker).getBoundingClientRect().width / scale}px`
+    // 在區塊內的第一個文字節點量記號：從編輯器位置換算的範圍可能從上一行行尾開始，Safari 量到的寬度會包含上一行
+    const text = document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode() as Text | null
+    if (!text) return
+    const marker = document.createRange()
+    marker.setStart(text, 0)
+    marker.setEnd(text, Math.min(lines[i].marker[1] - lines[i].marker[0], text.data.length))
+    const width = `${marker.getBoundingClientRect().width / scale}px`
     if (block.style.paddingLeft === width) return
     block.style.paddingLeft = width
     block.style.textIndent = `-${width}`
