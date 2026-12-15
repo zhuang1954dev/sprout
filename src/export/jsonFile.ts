@@ -1,4 +1,5 @@
 import { isNoteField, isSegment } from '../core/content'
+import { sanitizeTextStyles } from '../core/inlineMarks'
 import { remapCanvasLinks } from '../core/linkSyntax'
 import type { Canvas, MindFile, MindNode, NodeStyle, Relation, Segment } from '../core/model'
 import { parseNodeWidth, parseNoteStyle, sanitizeStyle } from '../core/nodeStyle'
@@ -202,7 +203,7 @@ interface IdMaps {
 
 function renewSegment(segment: Segment, ids: IdMaps): Segment {
   if (segment.type === 'image' && ids.assets.has(segment.assetId)) return { ...segment, assetId: ids.assets.get(segment.assetId)! }
-  if (segment.type === 'text') return { ...segment, text: remapCanvasLinks(segment.text, ids.canvases, ids.nodes) }
+  if (segment.type === 'text') return { ...segment, text: sanitizeTextStyles(remapCanvasLinks(segment.text, ids.canvases, ids.nodes)) }
   return segment
 }
 

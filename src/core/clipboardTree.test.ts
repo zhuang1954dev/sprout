@@ -99,6 +99,14 @@ describe('clipboardTree', () => {
     expect(stripRefs(extractTree(next, ids[0])!)).toEqual(stripRefs(tree))
   })
 
+  it('insertTrees 清理內容與備註的文字樣式標籤', () => {
+    const { file } = sample()
+    const tree = { ...leaf([text('<span style="color:#e03131;x:1">甲</span>')]), note: [text('<span style="y">乙</span>')] }
+    const { canvas: next, ids } = insertTrees(file, file.rootId, [tree], T1)
+    expect(next.nodes[ids[0]].content).toEqual([text('<span style="color:#e03131">甲</span>')])
+    expect(next.nodes[ids[0]].note).toEqual([text('乙')])
+  })
+
   it('複製分支帶上兩端都在分支內的關聯線，貼上後改連到新節點', () => {
     const { file, a, b } = sample()
     const inside = addRelation(file, a, b, T0)

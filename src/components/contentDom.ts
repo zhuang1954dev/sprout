@@ -1,5 +1,5 @@
 import { normalizeContent } from '../core/content'
-import { parseInline } from '../core/inlineMarks'
+import { parseInline, parseTextStyle, textStyleSpans } from '../core/inlineMarks'
 import type { Segment } from '../core/model'
 import { renderFormula } from './formula'
 
@@ -26,22 +26,46 @@ export function inlineHtml(text: string): string {
         const tag = MARK_TAGS[mark]
         html = `<${tag}>${html}</${tag.split(' ')[0]}>`
       }
+      if (leaf.style) {
+        const css = [leaf.style.color && `color:${leaf.style.color}`, leaf.style.fontSize && `font-size:${leaf.style.fontSize}px`].filter(Boolean).join(';')
+        html = `<span style="${escapeHtml(css)}">${html}</span>`
+      }
       if (leaf.link) html = `<span class="mind-link cursor-pointer underline" data-href="${escapeHtml(leaf.link)}">${html}</span>`
       return html
     })
     .join('')
 }
 
+/** 原始文字，但文字樣式標籤不顯示、標籤內的文字套用樣式（量測編輯中的節點，和編輯器的顯示相同） */
+function rawStyledHtml(text: string): string {
+  const cuts: { at: number; skip: number; html: string }[] = []
+  for (const { open, close, raw } of textStyleSpans(text)) {
+    const style = parseTextStyle(raw)
+    const css = [style.color && `color:${style.color}`, style.fontSize && `font-size:${style.fontSize}px`].filter(Boolean).join(';')
+    cuts.push({ at: open[0], skip: open[1] - open[0], html: `<span style="${escapeHtml(css)}">` }, { at: close[0], skip: close[1] - close[0], html: '</span>' })
+  }
+  cuts.sort((a, b) => a.at - b.at)
+  let html = ''
+  let from = 0
+  for (const { at, skip, html: tag } of cuts) {
+    html += escapeHtml(text.slice(from, at)) + tag
+    from = at + skip
+  }
+  return html + escapeHtml(text.slice(from))
+}
+
 /**
  * 內容轉 HTML（量測與編輯器使用）；公式與圖片為不可編輯的區塊。
- * formatted 時文字依行內 Markdown 顯示（與節點顯示相同），否則為原始文字（編輯器）
+ * formatted 時文字依行內 Markdown 顯示（與節點顯示相同），否則為原始文字（編輯器）；
+ * hideStyleTags 時原始文字中的文字樣式標籤不顯示（量測編輯中的節點）
  */
-export function contentToHtml(content: Segment[], { filler = false, formatted = false } = {}): string {
+export function contentToHtml(content: Segment[], { filler = false, formatted = false, hideStyleTags = false } = {}): string {
   const html = content
     .map((segment) => {
       switch (segment.type) {
         case 'text':
-          return formatted ? `<span class="mind-text">${inlineHtml(segment.text)}</span>` : escapeHtml(segment.text)
+          if (formatted) return `<span class="mind-text">${inlineHtml(segment.text)}</span>`
+          return hideStyleTags ? rawStyledHtml(segment.text) : escapeHtml(segment.text)
         case 'formula':
           return `<span class="inline-block leading-[normal] whitespace-nowrap" contenteditable="false" data-latex="${escapeHtml(segment.latex)}">${renderFormula(segment.latex)}</span>`
         case 'image': {
@@ -160,6 +184,17 @@ export function rangeAtUnits(root: HTMLElement, units: number): Range {
       return false
     }
     if (!(node instanceof HTMLElement)) return false
+    if (node.dataset.styleTag !== undefined) {
+      // 編輯中隱藏的文字樣式標籤：位置不落在標籤裡，標籤結尾的位置交給下一個節點（標籤內文字的開頭）
+      if (remaining === 0) {
+        range.setStartBefore(node)
+        return true
+      }
+      const length = (node.textContent ?? '').length
+      if (remaining < length) return Array.from(node.childNodes).some(walk)
+      remaining -= length
+      return false
+    }
     if (node.dataset.assetId !== undefined || node.tagName === 'BR') {
       if (remaining === 0) {
         range.setStartBefore(node)

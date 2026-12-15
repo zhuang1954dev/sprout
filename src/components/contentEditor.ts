@@ -18,6 +18,10 @@ import { imageFromClipboard, storeImage } from './imageFile'
 import type { LoadImage } from './imageUrl'
 import { imageUrl } from './imageUrl'
 import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
+import type { TextStylePatch } from '../core/textStyleEdit'
+import { applyTextStyle, deleteKeepingTags, removeEmptyTextStyles } from '../core/textStyleEdit'
+import type { Mark } from '../core/inlineMarks'
+import { removeFormatAt } from '../core/inlineFormatToggle'
 
 export type SaveImage = (blob: Blob) => Promise<string>
 
@@ -34,6 +38,9 @@ export interface LinkTarget {
 
 /** 編輯器中錢號以 \$ 表示，視窗中顯示為 $ */
 const fromEditorText = (text: string) => text.replaceAll('\\$', '$')
+
+/** 行內格式記號對應的格式 */
+const MARKS: Record<string, Mark> = { '**': 'bold', '*': 'italic', '~~': 'strike', '`': 'code' }
 
 function hydrateImage(span: HTMLElement, load: LoadImage) {
   void imageUrl(load, span.dataset.assetId!).then((url) => {
@@ -114,6 +121,9 @@ export function createActions(
   let saved: Range | null = null
   const root = () => element!
   const read = () => contentFromDom(root(), { editor: true })
+  /** 保存的內容：移除刪空了的文字樣式標籤 */
+  const finalContent = () =>
+    textToFormula(read().map((segment) => (segment.type === 'text' ? { ...segment, text: removeEmptyTextStyles(segment.text) } : segment)))
   const update = () => {
     setDraft(read())
     highlightFormulas(root())
@@ -196,6 +206,16 @@ export function createActions(
     update()
   }
 
+  /** 選取範圍碰到隱藏的文字樣式標籤時，只刪範圍內看得到的字、保留標籤，游標留在範圍開頭；回傳是否已處理 */
+  const clearSelectionKeepingTags = (): boolean => {
+    const [start, end] = units(currentRange())
+    if (start === end) return false
+    const result = deleteKeepingTags(unitText(root()), start, end, true)
+    if (!result) return false
+    apply(result)
+    return true
+  }
+
   /** 以新內容取代編輯器的內容 */
   const replace = (content: Segment[]) => {
     const el = root()
@@ -217,7 +237,7 @@ export function createActions(
       if (linkOpen) return false
       if (done) return true
       if (once) done = true
-      onCommit(textToFormula(read()))
+      onCommit(finalContent())
       return true
     },
     /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
@@ -266,11 +286,22 @@ export function createActions(
       root().focus({ preventScroll: true })
       insert(content, range)
     },
-    /** 行內格式：選取文字前後加上記號；沒有選取時插入成對記號，游標放在中間 */
+    /** 行內格式：游標或選取範圍在該格式內時移除那組記號；否則選取文字前後加上記號，沒有選取時插入成對記號，游標放在中間 */
     wrap(marker: string) {
       if (done) return
       const range = currentRange()
       root().focus({ preventScroll: true })
+      const [start, finish] = units(range)
+      const removed = removeFormatAt(unitText(root()), start, finish, MARKS[marker], OBJECT_CHAR)
+      if (removed) {
+        for (const { at, remove } of [...removed.edits].reverse()) replaceUnits(root(), at, remove, '')
+        const selected = rangeAtUnits(root(), removed.caret)
+        const until = rangeAtUnits(root(), removed.end)
+        selected.setEnd(until.startContainer, until.startOffset)
+        placeCaretAt(selected)
+        update()
+        return
+      }
       const end = document.createRange()
       end.setStart(range.endContainer, range.endOffset)
       const closing = document.createTextNode(marker)
@@ -297,13 +328,61 @@ export function createActions(
       }
       apply(result)
     },
-    /** 游標在備註行的記號之後按 Backspace：移除記號，回傳是否已處理 */
+    /** 游標在備註行的記號之後按 Backspace：移除記號；刪除範圍碰到隱藏的文字樣式標籤：只刪看得到的字。回傳是否已處理 */
     backspace(): boolean {
       if (done) return false
       const [start, end] = units(currentRange())
-      const result = noteBackspace(unitText(root()), start, end)
+      const text = unitText(root())
+      const result = noteBackspace(text, start, end) ?? deleteKeepingTags(text, start, end, true)
       if (!result) return false
       apply(result)
+      return true
+    },
+    /** 刪除範圍碰到隱藏的文字樣式標籤時按 Delete：只刪看得到的字，回傳是否已處理 */
+    deleteForward(): boolean {
+      if (done) return false
+      const [start, end] = units(currentRange())
+      const result = deleteKeepingTags(unitText(root()), start, end, false)
+      if (!result) return false
+      apply(result)
+      return true
+    },
+    /** 選取了文字時輸入：選取範圍碰到隱藏的文字樣式標籤時，先刪看得到的字再輸入，回傳是否已處理 */
+    replaceSelection(text: string): boolean {
+      if (done || !clearSelectionKeepingTags()) return false
+      document.execCommand('insertText', false, text)
+      update()
+      return true
+    },
+    /** 是否選取了文字（不含只有游標） */
+    hasSelection(): boolean {
+      if (done) return false
+      const [start, end] = units(currentRange())
+      return start !== end
+    },
+    /** 把文字色、字體大小套用到選取的文字；沒有選取時不改變，回傳 false */
+    applyTextStyle(patch: TextStylePatch): boolean {
+      if (done) return false
+      const [start, end] = units(currentRange())
+      if (start === end) return false
+      const text = unitText(root())
+      const result = applyTextStyle(text, start, end, patch, OBJECT_CHAR)
+      root().focus({ preventScroll: true })
+      if (result.text !== text) {
+        // 依編輯器文字（圖片為一個字）重建內容，圖片照原順序放回
+        const images = read().filter((segment) => segment.type === 'image')
+        const segments: Segment[] = []
+        result.text.split(OBJECT_CHAR).forEach((piece, i) => {
+          if (i > 0 && images[i - 1]) segments.push(images[i - 1])
+          if (piece) segments.push({ type: 'text', text: piece })
+        })
+        replace(segments)
+      }
+      const range = rangeAtUnits(root(), result.start)
+      const until = rangeAtUnits(root(), result.end)
+      range.setEnd(until.startContainer, until.startOffset)
+      placeCaretAt(range)
+      update()
       return true
     },
     indent(direction: IndentDirection) {
@@ -377,12 +456,13 @@ export function createActions(
       const fileId = currentFile(store.getState()).id
       data.setData('text/plain', text)
       data.setData('text/html', payloadHtml({ kind: 'content', fileId, content }, text))
-      if (cut) {
+      if (cut && !clearSelectionKeepingTags()) {
         range.deleteContents()
         update()
       }
     },
     paste(data: DataTransfer) {
+      clearSelectionKeepingTags()
       const range = currentRange()
       const later = (task: Promise<Segment[]>) =>
         void task.then(
@@ -408,9 +488,12 @@ export function createActions(
 
 export type ContentEditorActions = ReturnType<typeof createActions>
 
-/** 刪除前一個字（含手機鍵盤的刪除鍵）時，先交給備註記號的 Backspace 規則 */
+/** 刪除（含手機鍵盤的刪除鍵）與取代選取的文字時，先交給備註記號與文字樣式標籤的規則 */
 export function noteBackspaceListener(actions: ContentEditorActions) {
   return (e: InputEvent) => {
-    if (e.inputType === 'deleteContentBackward' && !e.isComposing && actions.backspace()) e.preventDefault()
+    if (e.isComposing) return
+    if (e.inputType === 'deleteContentBackward' && actions.backspace()) e.preventDefault()
+    if (e.inputType === 'deleteContentForward' && actions.deleteForward()) e.preventDefault()
+    if ((e.inputType === 'insertText' || e.inputType === 'insertReplacementText') && e.data && actions.replaceSelection(e.data)) e.preventDefault()
   }
 }

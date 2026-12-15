@@ -1,6 +1,7 @@
 import type { ClipNode } from '../core/clipboardTree'
 import { extractTree } from '../core/clipboardTree'
 import { normalizeContent } from '../core/content'
+import { sanitizeContentStyles } from '../core/inlineMarks'
 import { normalizeNote } from '../core/note'
 import type { Canvas, ImageSegment, Segment, Tag } from '../core/model'
 import { formulaToText, parseFormulaText } from '../core/plainTextFormula'
@@ -258,8 +259,8 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
     return content
   }
   const toClip = (draft: Draft): ClipNode => {
-    const clip: ClipNode = { content: normalizeContent(joinLines(draft.lines)), style: {}, collapsed: false, children: [] }
-    const note = normalizeNote(joinLines(draft.note))
+    const clip: ClipNode = { content: normalizeContent(sanitizeContentStyles(joinLines(draft.lines))), style: {}, collapsed: false, children: [] }
+    const note = normalizeNote(sanitizeContentStyles(joinLines(draft.note)))
     if (note) clip.note = note
     if (draft.tags.length > 0) clip.tags = draft.tags.map((name) => ({ name }))
     return clip
