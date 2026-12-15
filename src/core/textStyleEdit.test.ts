@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyTextStyle, deleteKeepingTags, removeEmptyTextStyles } from './textStyleEdit'
+import { applyTextStyle, beforeOpenTags, deleteKeepingTags, removeEmptyTextStyles, styledBackspace } from './textStyleEdit'
 
 const OBJ = '￼'
 const apply = (text: string, start: number, end: number, patch: Parameters<typeof applyTextStyle>[3]) =>
@@ -95,5 +95,22 @@ describe('deleteKeepingTags', () => {
       ],
       caret: 0,
     })
+  })
+})
+
+describe('styledBackspace', () => {
+  const open = '<span style="color:#e53e3e">'
+  const text = `標題\n> ${open}重點</span>`
+
+  it('游標在備註行開頭標籤之後：移除 `> `，保留標籤', () => {
+    const at = text.indexOf('重')
+    expect(beforeOpenTags(text, at)).toBe(5)
+    expect(styledBackspace(text, at, at)).toEqual({ edits: [{ at: 3, remove: 2, insert: '' }], caret: 3 })
+  })
+
+  it('不是備註行時照保留標籤刪除前一個字', () => {
+    const plain = `甲${open}重點</span>`
+    const at = plain.indexOf('重')
+    expect(styledBackspace(plain, at, at)).toEqual({ edits: [{ at: 0, remove: 1, insert: '' }], caret: at - 1 })
   })
 })

@@ -1,7 +1,7 @@
 import type { IndentDirection } from '../core/lineIndent'
 import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
-import { noteBackspace, noteNewLine } from '../core/noteLineEdit'
+import { noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
 import { convertNoteLines } from '../core/noteLines'
 import { plainText } from '../core/content'
@@ -19,7 +19,7 @@ import type { LoadImage } from './imageUrl'
 import { imageUrl } from './imageUrl'
 import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
 import type { TextStylePatch } from '../core/textStyleEdit'
-import { applyTextStyle, deleteKeepingTags, removeEmptyTextStyles } from '../core/textStyleEdit'
+import { applyTextStyle, deleteKeepingTags, removeEmptyTextStyles, styledBackspace } from '../core/textStyleEdit'
 import type { Mark } from '../core/inlineMarks'
 import { removeFormatAt } from '../core/inlineFormatToggle'
 
@@ -333,7 +333,7 @@ export function createActions(
       if (done) return false
       const [start, end] = units(currentRange())
       const text = unitText(root())
-      const result = noteBackspace(text, start, end) ?? deleteKeepingTags(text, start, end, true)
+      const result = styledBackspace(text, start, end)
       if (!result) return false
       apply(result)
       return true
