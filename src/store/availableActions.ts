@@ -1,7 +1,6 @@
 import type { EditorState } from './editorStore'
 import { canSetAllCollapsed } from '../core/operations'
 import { canSetNoteShown, canToggleSubtree, canvasTargets, isNoteShown, isSubtreeAllExpandNext, isSubtreeExpandNext } from '../core/noteDisplay'
-import type { NoteTypeSettings } from '../core/noteTypes'
 import { relationsOf } from '../core/relations'
 import { currentCanvas } from './editorStore'
 import { canRedo, canUndo } from './history'
@@ -63,7 +62,7 @@ export interface NoteDisplayActions {
   hideAll: boolean
 }
 
-export function getNoteDisplayActions(state: EditorState, settings: NoteTypeSettings): NoteDisplayActions {
+export function getNoteDisplayActions(state: EditorState): NoteDisplayActions {
   const canvas = currentCanvas(state)
   const item = state.selectedRelationId
     ? relationsOf(canvas)[state.selectedRelationId]
@@ -73,11 +72,11 @@ export function getNoteDisplayActions(state: EditorState, settings: NoteTypeSett
   const all = canvasTargets(canvas)
   return {
     toggle: item?.note !== undefined,
-    shown: item ? isNoteShown(item, settings) : false,
+    shown: item ? isNoteShown(item) : false,
     subtree: state.selectedId ? canToggleSubtree(canvas, state.selectedId) : false,
-    subtreeExpand: state.selectedId ? isSubtreeExpandNext(canvas, state.selectedId, settings) : false,
-    subtreeAllExpand: state.selectedId ? isSubtreeAllExpandNext(canvas, state.selectedId, settings) : false,
-    showAll: canSetNoteShown(canvas, all, true, settings),
-    hideAll: canSetNoteShown(canvas, all, false, settings),
+    subtreeExpand: state.selectedId ? isSubtreeExpandNext(canvas, state.selectedId) : false,
+    subtreeAllExpand: state.selectedId ? isSubtreeAllExpandNext(canvas, state.selectedId) : false,
+    showAll: canSetNoteShown(canvas, all, true),
+    hideAll: canSetNoteShown(canvas, all, false),
   }
 }

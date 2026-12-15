@@ -30,7 +30,7 @@ export function useNodeMeasure(tags: TagSource, noteTypes: NoteTypeSettings): Me
   }, [])
   return useMemo(
     () => (node: MindNode) => {
-      const note = node.note && isNoteShown(node, noteTypes) ? measureNoteStack(noteBlocks(node.note), resolveNoteStyle(node, noteTypes)).size : undefined
+      const note = node.note && isNoteShown(node) ? measureNoteStack(noteBlocks(node.note), resolveNoteStyle(node, noteTypes)).size : undefined
       const frame = measure(node, styledNodeTags(tags, node), note)
       return { ...frame.size, margin: frame.margin }
     },

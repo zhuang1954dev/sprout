@@ -14,8 +14,6 @@ export interface NoteTypeStore {
   add(name: string): NoteTypeNameError | null
   rename(id: string, name: string): NoteTypeNameError | null
   remove(id: string): void
-  /** id 為 null 時設定無類型 */
-  setExpanded(id: string | null, expanded: boolean): void
   /** 修改類型（null 為無類型）的預設樣式並儲存；有預覽時以預覽前為基準 */
   setStyle(id: string | null, patch: Partial<NodeStyle>): void
   /** 預覽類型樣式：畫面立即更新，不儲存（例如拖曳透明度滑桿時） */
@@ -58,7 +56,6 @@ export function createNoteTypeStore(storage: NoteTypeStorage, now: () => number 
     add: (name) => apply(noteTypes.addNoteType(state, name, now())),
     rename: (id, name) => apply(noteTypes.renameNoteType(state, id, name, now())),
     remove: (id) => set(noteTypes.removeNoteType(state, id, now()), true),
-    setExpanded: (id, expanded) => set(noteTypes.setNoteTypeExpanded(state, id, expanded, now()), true),
     setStyle(id, patch) {
       const base = previewBase ?? state
       const next = noteTypes.setNoteTypeStyle(base, id, patch, now())

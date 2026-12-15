@@ -1,22 +1,16 @@
 import type { Canvas, MindNode, Relation } from './model'
 import type { NoteTarget } from './note'
-import { isNoteTypeExpanded } from './noteTypes'
-import type { NoteTypeSettings } from './noteTypes'
 import { setCollapsed } from './operations'
-import { relationsOf } from './relations'
+import { relationsOf, updateRelation } from './relations'
 
-/** 備註手動設定的展開狀態；沒有時依類型預設 */
+/** 備註的展開狀態：只記錄展開，沒有記錄時為收起 */
 export type NoteDisplay = NonNullable<MindNode['noteDisplay']>
 
-export const NOTE_DISPLAYS: readonly NoteDisplay[] = ['shown', 'hidden']
+type NoteHolder = Pick<MindNode | Relation, 'note' | 'noteDisplay'>
 
-type NoteHolder = Pick<MindNode | Relation, 'note' | 'noteType' | 'noteDisplay'>
-
-/** 備註是否展開在畫布上：沒有備註時為 false；沒有手動設定時依類型預設 */
-export function isNoteShown(item: NoteHolder, settings: NoteTypeSettings): boolean {
-  if (!item.note) return false
-  if (item.noteDisplay) return item.noteDisplay === 'shown'
-  return isNoteTypeExpanded(settings, item.noteType)
+/** 備註是否展開在畫布上：沒有備註或沒有記錄時為 false */
+export function isNoteShown(item: NoteHolder): boolean {
+  return item.note !== undefined && item.noteDisplay === 'shown'
 }
 
 function holderOf(canvas: Canvas, target: NoteTarget): NoteHolder | undefined {
@@ -48,10 +42,10 @@ export function canvasTargets(canvas: Canvas): NoteTarget[] {
 }
 
 /** 目標中是否有備註可以改成 shown 的狀態（例如全部展開時，有收起的備註才可以作用） */
-export function canSetNoteShown(canvas: Canvas, targets: NoteTarget[], shown: boolean, settings: NoteTypeSettings): boolean {
+export function canSetNoteShown(canvas: Canvas, targets: NoteTarget[], shown: boolean): boolean {
   return targets.some((target) => {
     const item = holderOf(canvas, target)
-    return item?.note !== undefined && isNoteShown(item, settings) !== shown
+    return item?.note !== undefined && isNoteShown(item) !== shown
   })
 }
 
@@ -68,30 +62,30 @@ export function canToggleSubtree(canvas: Canvas, nodeId: string): boolean {
 }
 
 /** 展開／收合子節點及其備註的下一步是展開：節點被收合，或它與子節點有收起的備註 */
-export function isSubtreeExpandNext(canvas: Canvas, nodeId: string, settings: NoteTypeSettings): boolean {
+export function isSubtreeExpandNext(canvas: Canvas, nodeId: string): boolean {
   const node = canvas.nodes[nodeId]
   if (!node) return false
-  return (isCollapsible(node) && node.collapsed === true) || canSetNoteShown(canvas, subtreeTargets(canvas, nodeId), true, settings)
+  return (isCollapsible(node) && node.collapsed === true) || canSetNoteShown(canvas, subtreeTargets(canvas, nodeId), true)
 }
 
 /**
  * 展開／收合子節點及其備註：下一步是展開時，取消節點的收合（只有這一層）並展開它與所有子節點的備註；
  * 否則收合節點（根節點不收合）並收起它與所有子節點的備註。沒有改變時回傳原畫布
  */
-export function toggleSubtree(canvas: Canvas, nodeId: string, settings: NoteTypeSettings, now: number = Date.now()): Canvas {
+export function toggleSubtree(canvas: Canvas, nodeId: string, now: number = Date.now()): Canvas {
   const node = canvas.nodes[nodeId]
   if (!node) return canvas
-  const expand = isSubtreeExpandNext(canvas, nodeId, settings)
+  const expand = isSubtreeExpandNext(canvas, nodeId)
   const collapsed = isCollapsible(node) ? setCollapsed(canvas, nodeId, !expand, now) : canvas
-  return setNoteShown(collapsed, subtreeTargets(canvas, nodeId), expand, settings, now)
+  return setNoteShown(collapsed, subtreeTargets(canvas, nodeId), expand, now)
 }
 
 /** 展開／收合全部子節點及其備註的下一步是展開：子樹中有收合的節點，或它與子節點有收起的備註 */
-export function isSubtreeAllExpandNext(canvas: Canvas, nodeId: string, settings: NoteTypeSettings): boolean {
+export function isSubtreeAllExpandNext(canvas: Canvas, nodeId: string): boolean {
   const targets = subtreeTargets(canvas, nodeId)
   return (
     targets.some(({ id }) => canvas.nodes[id].collapsed === true && canvas.nodes[id].children.length > 0) ||
-    canSetNoteShown(canvas, targets, true, settings)
+    canSetNoteShown(canvas, targets, true)
   )
 }
 
@@ -99,35 +93,26 @@ export function isSubtreeAllExpandNext(canvas: Canvas, nodeId: string, settings:
  * 展開／收合全部子節點及其備註：下一步是展開時，子樹所有節點取消收合（所有層級）並展開它與所有子節點的備註；
  * 否則只收合節點（根節點不收合，子孫的收合狀態不變）並收起它與所有子節點的備註。沒有改變時回傳原畫布
  */
-export function toggleSubtreeAll(canvas: Canvas, nodeId: string, settings: NoteTypeSettings, now: number = Date.now()): Canvas {
+export function toggleSubtreeAll(canvas: Canvas, nodeId: string, now: number = Date.now()): Canvas {
   const node = canvas.nodes[nodeId]
   if (!node) return canvas
   const targets = subtreeTargets(canvas, nodeId)
-  if (!isSubtreeAllExpandNext(canvas, nodeId, settings)) {
+  if (!isSubtreeAllExpandNext(canvas, nodeId)) {
     const collapsed = isCollapsible(node) ? setCollapsed(canvas, nodeId, true, now) : canvas
-    return setNoteShown(collapsed, targets, false, settings, now)
+    return setNoteShown(collapsed, targets, false, now)
   }
   const expanded = targets.reduce((result, { id }) => setCollapsed(result, id, false, now), canvas)
-  return setNoteShown(expanded, targets, true, settings, now)
+  return setNoteShown(expanded, targets, true, now)
 }
 
-/**
- * 把目標的備註設為展開或收起；沒有備註的目標略過。
- * 結果和類型預設相同時記成依類型預設（移除手動設定）。沒有改變時回傳原畫布
- */
-export function setNoteShown(
-  canvas: Canvas,
-  targets: NoteTarget[],
-  shown: boolean,
-  settings: NoteTypeSettings,
-  now: number = Date.now(),
-): Canvas {
+/** 把目標的備註設為展開或收起（收起時移除記錄）；沒有備註的目標略過。沒有改變時回傳原畫布 */
+export function setNoteShown(canvas: Canvas, targets: NoteTarget[], shown: boolean, now: number = Date.now()): Canvas {
   let nodes: Record<string, MindNode> | null = null
   let relations: Record<string, Relation> | null = null
   for (const target of targets) {
     const item = holderOf(canvas, target)
     if (!item?.note) continue
-    const display: NoteDisplay | undefined = isNoteTypeExpanded(settings, item.noteType) === shown ? undefined : shown ? 'shown' : 'hidden'
+    const display: NoteDisplay | undefined = shown ? 'shown' : undefined
     if (item.noteDisplay === display) continue
     const updated = { ...item, updatedAt: now } as MindNode & Relation
     if (display) updated.noteDisplay = display
@@ -142,7 +127,22 @@ export function setNoteShown(
   return next
 }
 
-/** 整理外部資料中的展開狀態：不合法時為 undefined（依類型預設） */
+/**
+ * 編輯中設定備註展開或收起：不要求已有備註（編輯區的 `>` 行在結束編輯時才存成備註），
+ * 結束編輯時沒有備註則一併移除。沒有改變或目標不存在時回傳原畫布
+ */
+export function setEditingNoteShown(canvas: Canvas, target: NoteTarget, shown: boolean, now: number = Date.now()): Canvas {
+  const noteDisplay: NoteDisplay | undefined = shown ? 'shown' : undefined
+  if (target.kind === 'relation') return updateRelation(canvas, target.id, { noteDisplay }, now)
+  const node = canvas.nodes[target.id]
+  if (!node || node.noteDisplay === noteDisplay) return canvas
+  const updated = { ...node, updatedAt: now }
+  if (noteDisplay) updated.noteDisplay = noteDisplay
+  else delete updated.noteDisplay
+  return { ...canvas, nodes: { ...canvas.nodes, [node.id]: updated }, updatedAt: now }
+}
+
+/** 整理外部資料中的展開狀態：不合法時為 undefined（收起） */
 export function parseNoteDisplay(value: unknown): NoteDisplay | undefined {
-  return NOTE_DISPLAYS.find((display) => display === value)
+  return value === 'shown' ? 'shown' : undefined
 }

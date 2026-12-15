@@ -146,7 +146,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const animationStore = useAnimationStore()
   /** 展開的備註依空行分成的框與各框大小；沒有展開時為 undefined */
   const shownNote = (node: MindNode) => {
-    if (!node.note || !isNoteShown(node, noteTypes)) return undefined
+    if (!node.note || !isNoteShown(node)) return undefined
     const blocks = noteBlocks(node.note)
     const style = resolveNoteStyle(node, noteTypes)
     return { blocks, style, ...measureNoteStack(blocks, style) }
@@ -895,7 +895,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {shapes.map(({ relation, curve }) => {
         if ((!relation.label && !relation.note) || relation.id === labelEditId) return null
         const at = pointAt(curve, relation.labelPosition ?? 0.5)
-        const noteShown = relation.note !== undefined && isNoteShown(relation, noteTypes)
+        const noteShown = relation.note !== undefined && isNoteShown(relation)
         const noteStyle = noteShown ? resolveNoteStyle(relation, noteTypes) : undefined
         return (
           // 標籤文字的中心在線上；展開的備註畫在標籤框裡、文字下方，寬度撐滿標籤內部
@@ -1046,7 +1046,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 ))}
               </div>
             ),
-            node.note && !isNoteShown(node, noteTypes) && id !== editingId && (
+            node.note && !isNoteShown(node) && id !== editingId && (
               <NoteIcon
                 key={`${id}-note`}
                 className="absolute -translate-1/2 border border-line bg-white"

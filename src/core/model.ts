@@ -53,8 +53,8 @@ export interface MindNode {
   note?: Segment[]
   /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
   noteType?: string
-  /** 備註手動設定的展開狀態（shown 展開、hidden 收起）；依類型預設時省略 */
-  noteDisplay?: 'shown' | 'hidden'
+  /** 備註的展開狀態：展開時為 shown，收起時省略 */
+  noteDisplay?: 'shown'
   /** 備註自己的樣式，覆蓋類型樣式；沒有設定的項目沿用類型樣式，全部沿用時省略 */
   noteStyle?: NodeStyle
   /** 貼上的標籤 ID（見檔案的標籤清單），依加入順序；沒有標籤時省略 */
@@ -95,8 +95,8 @@ export interface Relation {
   note?: Segment[]
   /** 備註的類型 ID（見帳號的備註類型設定）；無類型時省略 */
   noteType?: string
-  /** 備註手動設定的展開狀態（shown 展開、hidden 收起）；依類型預設時省略 */
-  noteDisplay?: 'shown' | 'hidden'
+  /** 備註的展開狀態：展開時為 shown，收起時省略 */
+  noteDisplay?: 'shown'
   /** 備註自己的樣式，覆蓋類型樣式；全部沿用類型樣式時省略 */
   noteStyle?: NodeStyle
   updatedAt: number

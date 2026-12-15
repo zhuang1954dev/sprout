@@ -12,7 +12,7 @@ import { addRelation, deleteRelation, relationsOf, updateRelation } from '../cor
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
 import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
-import { canvasTargets, isNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
+import { canvasTargets, isNoteShown, setEditingNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
@@ -129,6 +129,8 @@ export interface EditorStore {
   toggleSubtreeAll(): void
   /** 展開或收起目前畫布所有節點與關聯線的備註；算一步 */
   setAllNoteShown(shown: boolean): void
+  /** 編輯中切換備註展開：不要求已有備註；有改變才算一步，和內容的修改分開復原，仍在編輯中 */
+  setEditingNoteShown(target: NoteTarget, shown: boolean): void
   setLayout(layout: Layout): void
   /** 套用樣式到選取節點；有預覽時以預覽前的狀態為基準，算一步；編輯中時仍在編輯中 */
   setStyle(patch: Partial<NodeStyle>): void
@@ -223,7 +225,7 @@ export interface EditorStoreOptions {
   onNodeLimit?: () => void
   /** 貼上或套用 Markdown 時新增標籤所用的顏色（依序使用）；預設為預設色票的第 2～7 色 */
   tagColors?: () => readonly string[]
-  /** 帳號的備註類型設定：貼上時不在其中的類型改為無類型；備註顯示依類型預設展開 */
+  /** 帳號的備註類型設定：貼上時不在其中的類型改為無類型 */
   noteTypes?: () => NoteTypeSettings
 }
 
@@ -622,16 +624,19 @@ export function createEditorStore(
       if (!target) return
       const item = target.kind === 'node' ? canvas().nodes[target.id] : relationsOf(canvas())[target.id]
       if (!item?.note) return
-      commitNoteDisplay(setNoteShown(canvas(), [target], !isNoteShown(item, noteTypes()), noteTypes()))
+      commitNoteDisplay(setNoteShown(canvas(), [target], !isNoteShown(item)))
     },
     toggleSubtree() {
-      if (state.selectedId) commitNoteDisplay(toggleSubtree(canvas(), state.selectedId, noteTypes()))
+      if (state.selectedId) commitNoteDisplay(toggleSubtree(canvas(), state.selectedId))
     },
     toggleSubtreeAll() {
-      if (state.selectedId) commitNoteDisplay(toggleSubtreeAll(canvas(), state.selectedId, noteTypes()))
+      if (state.selectedId) commitNoteDisplay(toggleSubtreeAll(canvas(), state.selectedId))
     },
     setAllNoteShown(shown) {
-      commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown, noteTypes()))
+      commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown))
+    },
+    setEditingNoteShown(target, shown) {
+      commitNoteDisplay(setEditingNoteShown(canvas(), target, shown))
     },
     setLayout(layout) {
       applyCanvas(ops.setLayout(canvas(), layout))

@@ -12,7 +12,6 @@ import { commitEditing, indentEditing, insertWhenEditing, openLinkEditing, reque
 import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
-import { useNoteTypes } from './noteTypeContext'
 import { useShortcutCommand } from './shortcutCommands'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { cutSelected, pasteAsChildren, selectedClipData } from './nodeClipboard'
@@ -107,7 +106,7 @@ interface Props {
 export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOpen, onNoteOpenChange: setNoteOpen }: Props) {
   const state = useEditorState(store)
   const available = getAvailableActions(state)
-  const noteDisplay = getNoteDisplayActions(state, useNoteTypes())
+  const noteDisplay = getNoteDisplayActions(state)
   const keys = useShortcutKeys()
   const toggleLabel = available.collapsed ? '展開' : '收合'
   const canvas = currentCanvas(state)
