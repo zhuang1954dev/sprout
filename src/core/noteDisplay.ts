@@ -86,6 +86,31 @@ export function toggleSubtree(canvas: Canvas, nodeId: string, settings: NoteType
   return setNoteShown(collapsed, subtreeTargets(canvas, nodeId), expand, settings, now)
 }
 
+/** 展開／收合全部子節點及其備註的下一步是展開：子樹中有收合的節點，或它與子節點有收起的備註 */
+export function isSubtreeAllExpandNext(canvas: Canvas, nodeId: string, settings: NoteTypeSettings): boolean {
+  const targets = subtreeTargets(canvas, nodeId)
+  return (
+    targets.some(({ id }) => canvas.nodes[id].collapsed === true && canvas.nodes[id].children.length > 0) ||
+    canSetNoteShown(canvas, targets, true, settings)
+  )
+}
+
+/**
+ * 展開／收合全部子節點及其備註：下一步是展開時，子樹所有節點取消收合（所有層級）並展開它與所有子節點的備註；
+ * 否則只收合節點（根節點不收合，子孫的收合狀態不變）並收起它與所有子節點的備註。沒有改變時回傳原畫布
+ */
+export function toggleSubtreeAll(canvas: Canvas, nodeId: string, settings: NoteTypeSettings, now: number = Date.now()): Canvas {
+  const node = canvas.nodes[nodeId]
+  if (!node) return canvas
+  const targets = subtreeTargets(canvas, nodeId)
+  if (!isSubtreeAllExpandNext(canvas, nodeId, settings)) {
+    const collapsed = isCollapsible(node) ? setCollapsed(canvas, nodeId, true, now) : canvas
+    return setNoteShown(collapsed, targets, false, settings, now)
+  }
+  const expanded = targets.reduce((result, { id }) => setCollapsed(result, id, false, now), canvas)
+  return setNoteShown(expanded, targets, true, settings, now)
+}
+
 /**
  * 把目標的備註設為展開或收起；沒有備註的目標略過。
  * 結果和類型預設相同時記成依類型預設（移除手動設定）。沒有改變時回傳原畫布

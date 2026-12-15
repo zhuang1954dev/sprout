@@ -6,11 +6,13 @@ import {
   canToggleSubtree,
   canvasTargets,
   isNoteShown,
+  isSubtreeAllExpandNext,
   isSubtreeExpandNext,
   parseNoteDisplay,
   setNoteShown,
   subtreeTargets,
   toggleSubtree,
+  toggleSubtreeAll,
 } from './noteDisplay'
 import type { NoteTypeSettings } from './noteTypes'
 import { addChild, createFile, setCollapsed } from './operations'
@@ -160,6 +162,47 @@ describe('noteDisplay', () => {
       expect(canToggleSubtree(canvas, root)).toBe(true)
       expect(toggleSubtree(canvas, b, settings, 5)).toBe(canvas)
       expect(canToggleSubtree(canvas, 'missing')).toBe(false)
+    })
+  })
+  describe('展開／收合全部子節點及其備註', () => {
+    /** 在 setup 的甲一下再加一個子節點，並收合甲一 */
+    function withGrandchild() {
+      const base = setup()
+      const r = addChild(base.canvas, base.a1)
+      return { ...base, canvas: setCollapsed(r.canvas, base.a1, true, 1), a2: r.nodeId! }
+    }
+
+    it('子樹有收合的節點時展開：所有層級取消收合，它與子節點的備註全部展開', () => {
+      const { canvas, a, a1, relation } = withGrandchild()
+      const shown = setNoteShown(canvas, subtreeTargets(canvas, a), true, settings, 2)
+      expect(isSubtreeAllExpandNext(shown, a, settings)).toBe(true)
+      expect(isSubtreeExpandNext(shown, a, settings)).toBe(false)
+      const next = toggleSubtreeAll(shown, a, settings, 5)
+      expect(next.nodes[a1].collapsed).toBe(false)
+      expect(isNoteShown(next.nodes[a1], settings)).toBe(true)
+      expect(relationsOf(next)[relation].noteDisplay).toBeUndefined()
+    })
+
+    it('全部已展開時收合：只收合選取節點，子孫收合狀態不變，備註全部收起', () => {
+      const { canvas, a, a1 } = withGrandchild()
+      const expanded = toggleSubtreeAll(canvas, a, settings, 5)
+      expect(isSubtreeAllExpandNext(expanded, a, settings)).toBe(false)
+      const next = toggleSubtreeAll(expanded, a, settings, 6)
+      expect(next.nodes[a].collapsed).toBe(true)
+      expect(next.nodes[a1].collapsed).toBe(false)
+      expect(isNoteShown(next.nodes[a], settings)).toBe(false)
+      expect(isNoteShown(next.nodes[a1], settings)).toBe(false)
+      expect(isSubtreeAllExpandNext(next, a, settings)).toBe(true)
+    })
+
+    it('根節點不收合，只切換備註；沒有子節點也沒有備註時不改變', () => {
+      const { canvas, root, a1, b } = withGrandchild()
+      const expanded = toggleSubtreeAll(canvas, root, settings, 5)
+      const next = toggleSubtreeAll(expanded, root, settings, 6)
+      expect(next.nodes[root].collapsed).toBeFalsy()
+      expect(isNoteShown(next.nodes[a1], settings)).toBe(false)
+      expect(toggleSubtreeAll(canvas, b, settings, 5)).toBe(canvas)
+      expect(toggleSubtreeAll(canvas, 'missing', settings, 5)).toBe(canvas)
     })
   })
 })
