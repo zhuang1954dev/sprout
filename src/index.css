@@ -117,7 +117,9 @@
     color: var(--color-faint);
   }
 
-  ::highlight(mind-note-marker) {
-    color: transparent;
+  /* 編輯中備註行的 > 記號：隱藏且不佔寬度 */
+  [data-note-marker] {
+    font-size: 0;
+    line-height: 0;
   }
 }
