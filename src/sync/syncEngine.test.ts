@@ -358,6 +358,32 @@ describe('syncEngine', () => {
     expect(await (await session.loadImage('cloud'))?.text()).toBe('雲端圖')
   })
 
+  it('自己上傳的舊版本晚於新版本上傳才回傳時，畫面不退回', async () => {
+    const remote = fakeRemote()
+    const held: RemoteChange[][] = []
+    let hold = false
+    let deliver: (changes: RemoteChange[]) => void = () => {}
+    const watchFiles = remote.store.watchFiles
+    remote.store.watchFiles = (onChange, onError) => {
+      deliver = onChange
+      return watchFiles((changes) => (hold ? held.push(changes) : onChange(changes)), onError)
+    }
+    const { store, file, settle, engine } = await setup(remote)
+    const rootId = file().canvases[0].rootId
+    hold = true
+    store.updateContent(rootId, text('一'))
+    await settle()
+    store.updateContent(rootId, text('二'))
+    await settle()
+    expect(label(remote.files.get(file().id), rootId)).toBe('二')
+    const shown: (string | undefined)[] = []
+    store.subscribe(() => shown.push(label(file(), rootId)))
+    deliver(held[0])
+    await engine.idle()
+    expect(shown).not.toContain('一')
+    expect(label(file(), rootId)).toBe('二')
+  })
+
   it('新增節點後沒有重複上傳（雲端回傳的版本與本機相同）', async () => {
     const { remote, local, store, file, settle } = await setup()
     store.addChild()
