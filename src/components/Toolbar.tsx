@@ -236,8 +236,13 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
   const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'
   const noteDisplayItems: (MenuItem & { icon: IconName; short: string })[] = [
     { icon: 'note', label: noteToggleLabel, short: noteDisplay.shown ? '隱藏' : '顯示', disabled: !noteDisplay.toggle, run: store.toggleNoteShown },
-    { icon: 'noteShow', label: '展開子節點備註', short: '展開子節點', disabled: !noteDisplay.showSubtree, run: () => store.setSubtreeNoteShown(true) },
-    { icon: 'noteHide', label: '收起子節點備註', short: '收起子節點', disabled: !noteDisplay.hideSubtree, run: () => store.setSubtreeNoteShown(false) },
+    {
+      icon: noteDisplay.subtreeExpand ? 'noteShow' : 'noteHide',
+      label: noteDisplay.subtreeExpand ? '展開子節點及其備註' : '收合子節點及其備註',
+      short: '子節點及備註',
+      disabled: !noteDisplay.subtree,
+      run: store.toggleSubtree,
+    },
     { icon: 'expandAll', label: '全部展開備註', short: '全部展開', disabled: !noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
     { icon: 'collapseAll', label: '全部收起備註', short: '全部收起', disabled: !noteDisplay.hideAll, run: () => store.setAllNoteShown(false) },
   ]

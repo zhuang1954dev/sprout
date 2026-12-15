@@ -12,7 +12,7 @@ import { addRelation, deleteRelation, relationsOf, updateRelation } from '../cor
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
 import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
-import { canvasTargets, isNoteShown, setNoteShown, subtreeTargets } from '../core/noteDisplay'
+import { canvasTargets, isNoteShown, setNoteShown, toggleSubtree } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
@@ -123,8 +123,8 @@ export interface EditorStore {
   setAllCollapsed(collapsed: boolean): void
   /** 切換選取的節點或關聯線的備註顯示；算一步，選取與編輯狀態不變 */
   toggleNoteShown(): void
-  /** 展開或收起選取節點與所有子節點的備註；算一步 */
-  setSubtreeNoteShown(shown: boolean): void
+  /** 展開／收合選取節點的子節點及其備註（含選取節點的備註）；算一步，選取與編輯狀態不變 */
+  toggleSubtree(): void
   /** 展開或收起目前畫布所有節點與關聯線的備註；算一步 */
   setAllNoteShown(shown: boolean): void
   setLayout(layout: Layout): void
@@ -300,10 +300,8 @@ export function createEditorStore(
         ? { kind: 'node', id: state.selectedId }
         : null
 
-  const commitNoteShown = (targets: NoteTarget[], shown: boolean) => {
-    const current = canvas()
-    const next = setNoteShown(current, targets, shown, noteTypes())
-    if (next === current) return
+  const commitNoteDisplay = (next: Canvas) => {
+    if (next === canvas()) return
     previewBase = null
     setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
   }
@@ -622,13 +620,13 @@ export function createEditorStore(
       if (!target) return
       const item = target.kind === 'node' ? canvas().nodes[target.id] : relationsOf(canvas())[target.id]
       if (!item?.note) return
-      commitNoteShown([target], !isNoteShown(item, noteTypes()))
+      commitNoteDisplay(setNoteShown(canvas(), [target], !isNoteShown(item, noteTypes()), noteTypes()))
     },
-    setSubtreeNoteShown(shown) {
-      if (state.selectedId) commitNoteShown(subtreeTargets(canvas(), state.selectedId), shown)
+    toggleSubtree() {
+      if (state.selectedId) commitNoteDisplay(toggleSubtree(canvas(), state.selectedId, noteTypes()))
     },
     setAllNoteShown(shown) {
-      commitNoteShown(canvasTargets(canvas()), shown)
+      commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown, noteTypes()))
     },
     setLayout(layout) {
       applyCanvas(ops.setLayout(canvas(), layout))

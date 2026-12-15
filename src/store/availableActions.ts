@@ -1,6 +1,6 @@
 import type { EditorState } from './editorStore'
 import { canSetAllCollapsed } from '../core/operations'
-import { canSetNoteShown, canvasTargets, isNoteShown, subtreeTargets } from '../core/noteDisplay'
+import { canSetNoteShown, canToggleSubtree, canvasTargets, isNoteShown, isSubtreeExpandNext } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { relationsOf } from '../core/relations'
 import { currentCanvas } from './editorStore'
@@ -53,8 +53,10 @@ export interface NoteDisplayActions {
   toggle: boolean
   /** 選取項目的備註目前展開 */
   shown: boolean
-  showSubtree: boolean
-  hideSubtree: boolean
+  /** 展開／收合子節點及其備註可以作用 */
+  subtree: boolean
+  /** 展開／收合子節點及其備註的下一步是展開 */
+  subtreeExpand: boolean
   showAll: boolean
   hideAll: boolean
 }
@@ -66,13 +68,12 @@ export function getNoteDisplayActions(state: EditorState, settings: NoteTypeSett
     : state.selectedId
       ? canvas.nodes[state.selectedId]
       : undefined
-  const subtree = state.selectedId ? subtreeTargets(canvas, state.selectedId) : []
   const all = canvasTargets(canvas)
   return {
     toggle: item?.note !== undefined,
     shown: item ? isNoteShown(item, settings) : false,
-    showSubtree: canSetNoteShown(canvas, subtree, true, settings),
-    hideSubtree: canSetNoteShown(canvas, subtree, false, settings),
+    subtree: state.selectedId ? canToggleSubtree(canvas, state.selectedId) : false,
+    subtreeExpand: state.selectedId ? isSubtreeExpandNext(canvas, state.selectedId, settings) : false,
     showAll: canSetNoteShown(canvas, all, true, settings),
     hideAll: canSetNoteShown(canvas, all, false, settings),
   }

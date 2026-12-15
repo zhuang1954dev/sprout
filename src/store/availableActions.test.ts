@@ -124,17 +124,25 @@ describe('getAvailableActions', () => {
 describe('getNoteDisplayActions', () => {
   const settings = { untyped: { expanded: false, style: {} }, types: [], updatedAt: 1 }
 
-  it('沒有備註時全部停用', () => {
-    const { store, a } = setup()
-    store.select(a)
+  it('沒有備註時全部停用；沒有子節點時展開／收合子節點及其備註也停用', () => {
+    const { store, a1 } = setup()
+    store.select(a1)
     expect(getNoteDisplayActions(store.getState(), settings)).toEqual({
       toggle: false,
       shown: false,
-      showSubtree: false,
-      hideSubtree: false,
+      subtree: false,
+      subtreeExpand: false,
       showAll: false,
       hideAll: false,
     })
+  })
+
+  it('有子節點時可以收合子節點，沒有備註也可以', () => {
+    const { store, a } = setup()
+    store.select(a)
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ subtree: true, subtreeExpand: false })
+    store.toggleSubtree()
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ subtree: true, subtreeExpand: true })
   })
 
   it('依選取項目與子節點的備註狀態啟用', () => {
@@ -142,12 +150,12 @@ describe('getNoteDisplayActions', () => {
     const store = createEditorStore(currentFile(base.getState()), { noteTypes: () => settings })
     store.setNote({ kind: 'node', id: a1 }, [{ type: 'text', text: '說明' }])
     store.select(a)
-    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: false, showSubtree: true, hideSubtree: false, showAll: true })
-    store.setSubtreeNoteShown(true)
-    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ showSubtree: false, hideSubtree: true, hideAll: true })
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: false, subtree: true, subtreeExpand: true, showAll: true })
+    store.toggleSubtree()
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ subtree: true, subtreeExpand: false, hideAll: true })
     store.select(a1)
     expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: true, shown: true })
     store.select(root)
-    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: false, hideSubtree: true })
+    expect(getNoteDisplayActions(store.getState(), settings)).toMatchObject({ toggle: false, subtree: true, subtreeExpand: false })
   })
 })
