@@ -2,6 +2,7 @@ import type { Canvas, MindNode, Relation } from './model'
 import type { NoteTarget } from './note'
 import { isNoteTypeExpanded } from './noteTypes'
 import type { NoteTypeSettings } from './noteTypes'
+import { setCollapsed } from './operations'
 import { relationsOf } from './relations'
 
 /** 備註手動設定的展開狀態；沒有時依類型預設 */
@@ -52,6 +53,37 @@ export function canSetNoteShown(canvas: Canvas, targets: NoteTarget[], shown: bo
     const item = holderOf(canvas, target)
     return item?.note !== undefined && isNoteShown(item, settings) !== shown
   })
+}
+
+/** 節點可以收合：非根節點且有子節點 */
+function isCollapsible(node: MindNode): boolean {
+  return node.parentId !== null && node.children.length > 0
+}
+
+/** 展開／收合子節點及其備註是否可以作用：節點可以收合，或它與子節點有備註 */
+export function canToggleSubtree(canvas: Canvas, nodeId: string): boolean {
+  const node = canvas.nodes[nodeId]
+  if (!node) return false
+  return isCollapsible(node) || subtreeTargets(canvas, nodeId).some((target) => canvas.nodes[target.id]?.note !== undefined)
+}
+
+/** 展開／收合子節點及其備註的下一步是展開：節點被收合，或它與子節點有收起的備註 */
+export function isSubtreeExpandNext(canvas: Canvas, nodeId: string, settings: NoteTypeSettings): boolean {
+  const node = canvas.nodes[nodeId]
+  if (!node) return false
+  return (isCollapsible(node) && node.collapsed === true) || canSetNoteShown(canvas, subtreeTargets(canvas, nodeId), true, settings)
+}
+
+/**
+ * 展開／收合子節點及其備註：下一步是展開時，取消節點的收合（只有這一層）並展開它與所有子節點的備註；
+ * 否則收合節點（根節點不收合）並收起它與所有子節點的備註。沒有改變時回傳原畫布
+ */
+export function toggleSubtree(canvas: Canvas, nodeId: string, settings: NoteTypeSettings, now: number = Date.now()): Canvas {
+  const node = canvas.nodes[nodeId]
+  if (!node) return canvas
+  const expand = isSubtreeExpandNext(canvas, nodeId, settings)
+  const collapsed = isCollapsible(node) ? setCollapsed(canvas, nodeId, !expand, now) : canvas
+  return setNoteShown(collapsed, subtreeTargets(canvas, nodeId), expand, settings, now)
 }
 
 /**

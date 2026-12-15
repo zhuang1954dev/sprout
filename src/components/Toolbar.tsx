@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Layout } from '../core/model'
 import type { ShortcutSettings } from '../core/shortcuts'
@@ -11,7 +11,6 @@ import { useEditorState } from '../store/useEditor'
 import { commitEditing, indentEditing, insertWhenEditing, openLinkEditing, requestFormula, startEditingAtEnd } from './editorBridge'
 import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
-import { ItemMenu, type MenuItem } from './ItemMenu'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
 import { useNoteTypes } from './noteTypeContext'
 import { useShortcutKeys, withKey } from './shortcutKeys'
@@ -205,8 +204,24 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     { icon: 'tag', label: '標籤', title: '標籤', enabled: true, pressed: panel === 'tag', run: () => togglePanel('tag') },
   ]
 
+  const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'
+  const subtreeLabel = noteDisplay.subtreeExpand ? '展開子節點及其備註' : '收合子節點及其備註'
+  const subtreeAction: ActionSpec = {
+    icon: noteDisplay.subtreeExpand ? 'noteShow' : 'noteHide',
+    label: subtreeLabel,
+    title: withKey(subtreeLabel, keys, 'toggleSubtreeExpanded'),
+    enabled: noteDisplay.subtree,
+    run: store.toggleSubtree,
+  }
+  const noteActions: ActionSpec[] = [
+    { icon: 'note', label: noteToggleLabel, title: withKey(noteToggleLabel, keys, 'toggleNoteShown'), enabled: noteDisplay.toggle, run: store.toggleNoteShown },
+    { icon: 'noteShowAll', label: '全部展開備註', title: withKey('全部展開備註', keys, 'showAllNotes'), enabled: noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
+    { icon: 'noteHideAll', label: '全部收起備註', title: withKey('全部收起備註', keys, 'hideAllNotes'), enabled: noteDisplay.hideAll, run: () => store.setAllNoteShown(false) },
+  ]
+
   const desktopGroups: { name: string; actions: ActionSpec[] }[] = [
     { name: '節點', actions: nodeActions },
+    { name: '子節點及其備註', actions: [subtreeAction] },
     {
       name: '收合',
       actions: [
@@ -215,6 +230,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
         { icon: 'collapseAll', label: '全部收合', title: withKey('全部收合', keys, 'toggleAllCollapsed'), enabled: available.collapseAll, run: () => store.setAllCollapsed(true) },
       ],
     },
+    { name: '備註顯示', actions: noteActions },
     { name: '歷史', actions: historyActions(store, available, keys) },
     ...(editing ? [{ name: '編輯', actions: editingActions }] : []),
   ]
@@ -232,23 +248,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       run: () => setPanel(panel === 'more' ? null : 'more'),
     },
   ]
-
-  const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'
-  const noteDisplayItems: (MenuItem & { icon: IconName; short: string })[] = [
-    { icon: 'note', label: noteToggleLabel, short: noteDisplay.shown ? '隱藏' : '顯示', disabled: !noteDisplay.toggle, run: store.toggleNoteShown },
-    { icon: 'noteShow', label: '展開子節點備註', short: '展開子節點', disabled: !noteDisplay.showSubtree, run: () => store.setSubtreeNoteShown(true) },
-    { icon: 'noteHide', label: '收起子節點備註', short: '收起子節點', disabled: !noteDisplay.hideSubtree, run: () => store.setSubtreeNoteShown(false) },
-    { icon: 'expandAll', label: '全部展開備註', short: '全部展開', disabled: !noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
-    { icon: 'collapseAll', label: '全部收起備註', short: '全部收起', disabled: !noteDisplay.hideAll, run: () => store.setAllNoteShown(false) },
-  ]
-  const noteDisplayMenu: MenuItem[] = noteDisplayItems.map(({ label, disabled, run }) => ({
-    label,
-    disabled,
-    run: () => {
-      commitEditing()
-      run()
-    },
-  }))
 
   const imageIo = { load: session.loadImage, save: session.saveImage }
   const copyToClipboard = (data: ReturnType<typeof selectedClipData>) => {
@@ -268,6 +267,22 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
   }
   const moreGroups: MoreGroup[] = [
     {
+      name: '收合',
+      items: [
+        { icon: subtreeAction.icon, label: '子節點及備註', title: subtreeLabel, disabled: !noteDisplay.subtree, run: thenClose(store.toggleSubtree) },
+        { icon: 'expandAll', label: '全部展開', disabled: !available.expandAll, run: thenClose(() => store.setAllCollapsed(false)) },
+        { icon: 'collapseAll', label: '全部收合', disabled: !available.collapseAll, run: thenClose(() => store.setAllCollapsed(true)) },
+      ],
+    },
+    {
+      name: '備註顯示',
+      items: [
+        { icon: 'note', label: noteDisplay.shown ? '隱藏' : '顯示', title: noteToggleLabel, disabled: !noteDisplay.toggle, run: thenClose(store.toggleNoteShown) },
+        { icon: 'noteShowAll', label: '全部展開', title: '全部展開備註', disabled: !noteDisplay.showAll, run: thenClose(() => store.setAllNoteShown(true)) },
+        { icon: 'noteHideAll', label: '全部收起', title: '全部收起備註', disabled: !noteDisplay.hideAll, run: thenClose(() => store.setAllNoteShown(false)) },
+      ],
+    },
+    {
       name: '剪貼簿',
       items: [
         { icon: 'copy', label: '複製', disabled: !hasSelection, run: () => copyToClipboard(selectedClipData(store)) },
@@ -285,17 +300,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
           store.startMoving()
         }) },
       ],
-    },
-    {
-      name: '收合',
-      items: [
-        { icon: 'expandAll', label: '全部展開', disabled: !available.expandAll, run: thenClose(() => store.setAllCollapsed(false)) },
-        { icon: 'collapseAll', label: '全部收合', disabled: !available.collapseAll, run: thenClose(() => store.setAllCollapsed(true)) },
-      ],
-    },
-    {
-      name: '備註顯示',
-      items: noteDisplayItems.map(({ icon, label, short, disabled, run }) => ({ icon, label: short, title: label, disabled, run: thenClose(run) })),
     },
     {
       name: '插入內容',
@@ -359,10 +363,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
           </div>
           <div role="group" aria-label="面板" className="flex gap-0.5 border-l border-l-line-soft pl-2.5">
             {[relationAction, ...panelActions].map((action) => (
-              <Fragment key={action.label}>
-                <ActionButton action={action} className={iconButton} />
-                {action.icon === (NOTE_PANEL ? 'note' : 'image') && <ItemMenu label="備註顯示" icon="noteShow" buttonClassName={iconButton} items={noteDisplayMenu} />}
-              </Fragment>
+              <ActionButton key={action.label} action={action} className={iconButton} />
             ))}
           </div>
         </div>

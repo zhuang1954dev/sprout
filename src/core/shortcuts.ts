@@ -19,8 +19,7 @@ export type ShortcutAction =
   | 'toggleAllCollapsed'
   | 'addRelation'
   | 'toggleNoteShown'
-  | 'showSubtreeNotes'
-  | 'hideSubtreeNotes'
+  | 'toggleSubtreeExpanded'
   | 'showAllNotes'
   | 'hideAllNotes'
   | 'undo'
@@ -87,8 +86,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleAllCollapsed', context: 'node', category: 'view', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', category: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
   { action: 'toggleNoteShown', context: 'node', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
-  { action: 'showSubtreeNotes', context: 'node', category: 'notes', label: '展開子節點備註', defaults: [] },
-  { action: 'hideSubtreeNotes', context: 'node', category: 'notes', label: '收起子節點備註', defaults: [] },
+  { action: 'toggleSubtreeExpanded', context: 'node', category: 'notes', label: '展開／收合子節點及其備註', defaults: [] },
   { action: 'showAllNotes', context: 'node', category: 'notes', label: '全部展開備註', defaults: [] },
   { action: 'hideAllNotes', context: 'node', category: 'notes', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },

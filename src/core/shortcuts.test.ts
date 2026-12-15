@@ -57,15 +57,15 @@ describe('快捷鍵', () => {
         '確認目標',
       ],
       view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '收合／展開', '全部展開／全部收合', '搜尋'],
-      notes: ['顯示／隱藏備註', '展開子節點備註', '收起子節點備註', '全部展開備註', '全部收起備註'],
+      notes: ['顯示／隱藏備註', '展開／收合子節點及其備註', '全部展開備註', '全部收起備註'],
       text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '切換焦點', '加入公式'],
       general: ['上一步', '下一步'],
     })
   })
 
-  it('共 40 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(40)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(24)
+  it('共 39 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(39)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(23)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(14)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
