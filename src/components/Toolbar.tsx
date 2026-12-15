@@ -213,6 +213,14 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     enabled: noteDisplay.subtree,
     run: store.toggleSubtree,
   }
+  const subtreeAllLabel = noteDisplay.subtreeAllExpand ? '展開全部子節點及其備註' : '收合全部子節點及其備註'
+  const subtreeAllAction: ActionSpec = {
+    icon: noteDisplay.subtreeAllExpand ? 'subtreeAllShow' : 'subtreeAllHide',
+    label: subtreeAllLabel,
+    title: withKey(subtreeAllLabel, keys, 'toggleSubtreeAllExpanded'),
+    enabled: noteDisplay.subtree,
+    run: store.toggleSubtreeAll,
+  }
   const noteActions: ActionSpec[] = [
     { icon: 'note', label: noteToggleLabel, title: withKey(noteToggleLabel, keys, 'toggleNoteShown'), enabled: noteDisplay.toggle, run: store.toggleNoteShown },
     { icon: 'noteShowAll', label: '全部展開備註', title: withKey('全部展開備註', keys, 'showAllNotes'), enabled: noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
@@ -221,7 +229,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
 
   const desktopGroups: { name: string; actions: ActionSpec[] }[] = [
     { name: '節點', actions: nodeActions },
-    { name: '子節點及其備註', actions: [subtreeAction] },
+    { name: '子節點及其備註', actions: [subtreeAction, subtreeAllAction] },
     {
       name: '收合',
       actions: [
@@ -270,6 +278,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       name: '收合',
       items: [
         { icon: subtreeAction.icon, label: '子節點及備註', title: subtreeLabel, disabled: !noteDisplay.subtree, run: thenClose(store.toggleSubtree) },
+        { icon: subtreeAllAction.icon, label: '全部子節點及備註', title: subtreeAllLabel, disabled: !noteDisplay.subtree, run: thenClose(store.toggleSubtreeAll) },
         { icon: 'expandAll', label: '全部展開', disabled: !available.expandAll, run: thenClose(() => store.setAllCollapsed(false)) },
         { icon: 'collapseAll', label: '全部收合', disabled: !available.collapseAll, run: thenClose(() => store.setAllCollapsed(true)) },
       ],

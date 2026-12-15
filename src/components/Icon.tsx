@@ -42,6 +42,8 @@ const PATHS = {
   note: 'M6 3h9l4 4v14H6z M9 10h7 M9 14h7 M9 18h4',
   noteShow: 'M6 3h9l4 4v14H6z M9 11l3.5 3.5L16 11',
   noteHide: 'M6 3h9l4 4v14H6z M9 14.5l3.5-3.5 3.5 3.5',
+  subtreeAllShow: 'M6 3h9l4 4v14H6z M9 9l3.5 3.5L16 9 M9 13.5l3.5 3.5 3.5-3.5',
+  subtreeAllHide: 'M6 3h9l4 4v14H6z M9 12.5l3.5-3.5 3.5 3.5 M9 17l3.5-3.5 3.5 3.5',
   noteShowAll: 'M6 3h9l4 4v14H6z M9.5 9l3-2.5 3 2.5 M9.5 15l3 2.5 3-2.5',
   noteHideAll: 'M6 3h9l4 4v14H6z M9.5 7l3 2.5 3-2.5 M9.5 17.5l3-2.5 3 2.5',
   tag: 'M3 12V3h9l9 9-9 9z M7.5 7.5h.01',
