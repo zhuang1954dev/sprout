@@ -297,6 +297,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           account={account}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed((value) => !value)}
+          onReveal={() => {
+            setCollapsed(false)
+            if (isMobile()) setDrawerOpen(true)
+          }}
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
           onOpenMarkdown={() => setMarkdownOpen(true)}

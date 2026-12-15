@@ -49,10 +49,14 @@ export type ShortcutAction =
   | 'centerView'
   | 'zoomIn'
   | 'zoomOut'
+  | 'tagFilter'
   | 'toggleSidebar'
   | 'newFile'
   | 'newCanvas'
   | 'importFile'
+  | 'fileFilter'
+  | 'currentFolderOnly'
+  | 'selectMode'
   | 'bold'
   | 'italic'
   | 'strike'
@@ -124,11 +128,15 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'newFile', context: 'node', category: 'general', label: '新增檔案', defaults: [] },
   { action: 'newCanvas', context: 'node', category: 'general', label: '新增畫布', defaults: [] },
   { action: 'importFile', context: 'node', category: 'general', label: '匯入檔案', defaults: [] },
+  { action: 'fileFilter', context: 'node', category: 'general', label: '篩選與排序檔案', defaults: [] },
+  { action: 'currentFolderOnly', context: 'node', category: 'general', label: '只顯示目前資料夾', defaults: [] },
+  { action: 'selectMode', context: 'node', category: 'general', label: '選取模式', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
   { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
   { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
   { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
+  { action: 'tagFilter', context: 'node', category: 'view', label: '依標籤篩選', defaults: [] },
   { action: 'finishEditing', context: 'editing', category: 'text', label: '結束編輯', defaults: ['Mod+Enter'] },
   { action: 'newLine', context: 'editing', category: 'text', label: '換行', defaults: ['Enter'] },
   { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },

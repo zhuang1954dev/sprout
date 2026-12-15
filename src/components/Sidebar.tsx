@@ -57,6 +57,8 @@ interface Props {
   account: string
   collapsed: boolean
   onToggleCollapsed: () => void
+  /** 展開側欄（桌面）或開啟側欄（手機），讓快捷鍵的結果看得到 */
+  onReveal: () => void
   /** 手機抽屜是否開啟 */
   drawerOpen: boolean
   onCloseDrawer: () => void
@@ -68,7 +70,7 @@ interface Props {
 
 /** 左側欄：檔案、畫布與帳號；桌面可收合，手機為抽屜 */
 export function Sidebar(props: Props) {
-  const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenSettings, accountAction } =
+  const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, onReveal, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenSettings, accountAction } =
     props
   const noteTypeStore = useNoteTypeStore()
   /** 匯入時保留的備註類型：帳號類型清單中的類型 */
@@ -335,6 +337,15 @@ export function Sidebar(props: Props) {
   useShortcutCommand('newFile', () => void done(session.create)())
   useShortcutCommand('newCanvas', () => void done(() => addCanvas(store))())
   useShortcutCommand('importFile', () => importInput.current?.click())
+  useShortcutCommand('fileFilter', () => setFilterOpen(true))
+  useShortcutCommand('currentFolderOnly', () => {
+    onReveal()
+    toggleCurrentOnly()
+  })
+  useShortcutCommand('selectMode', () => {
+    onReveal()
+    setSelected(selected ? null : new Set())
+  })
 
   /** 側欄收合時也保留，讓「匯入檔案」快捷鍵可以開啟選擇檔案 */
   const importField = (
@@ -348,6 +359,11 @@ export function Sidebar(props: Props) {
         e.target.value = ''
       }}
     />
+  )
+
+  /** 側欄收合時也顯示，讓「篩選與排序檔案」快捷鍵可以開啟 */
+  const filterDialog = filterOpen && (
+    <FileFilterDialog filter={filter} sort={sort} onFilter={setFilter} onSort={setSort} onClose={() => setFilterOpen(false)} />
   )
 
   if (collapsed && !drawerOpen) {
@@ -369,6 +385,7 @@ export function Sidebar(props: Props) {
           {avatar}
         </span>
         {importField}
+        {filterDialog}
       </nav>
     )
   }
@@ -451,7 +468,7 @@ export function Sidebar(props: Props) {
               type="button"
               className={`${headerIcon} relative ${filtering ? 'bg-accent-soft! text-accent!' : ''}`}
               aria-label={filtering ? '篩選（套用中）' : '篩選'}
-              title="篩選"
+              title={withKey('篩選', keys, 'fileFilter')}
               onClick={() => setFilterOpen(true)}
             >
               <Icon name="filter" size={18} />
@@ -461,7 +478,7 @@ export function Sidebar(props: Props) {
               type="button"
               aria-pressed={currentOnly}
               aria-label="只顯示目前資料夾"
-              title="只顯示目前資料夾"
+              title={withKey('只顯示目前資料夾', keys, 'currentFolderOnly')}
               className={headerIcon}
               onClick={toggleCurrentOnly}
             >
@@ -471,7 +488,7 @@ export function Sidebar(props: Props) {
               type="button"
               aria-pressed={selected !== null}
               aria-label="選取"
-              title="選取"
+              title={withKey('選取', keys, 'selectMode')}
               className={headerIcon}
               onClick={() => setSelected(selected ? null : new Set())}
             >
@@ -542,9 +559,7 @@ export function Sidebar(props: Props) {
           }}
         />
       )}
-      {filterOpen && (
-        <FileFilterDialog filter={filter} sort={sort} onFilter={setFilter} onSort={setSort} onClose={() => setFilterOpen(false)} />
-      )}
+      {filterDialog}
       {moving && (
         <MoveToFolderDialog
           count={moving.ids.length}
