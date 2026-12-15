@@ -95,6 +95,8 @@ export function createSyncEngine(
   const absorb = async (incoming: MindFile): Promise<boolean> => {
     const record = await recordOf(incoming.id)
     if (record?.deleted) return false
+    // 雲端晚送達、比上次同步版本還舊的版本（自己先前上傳的）不合併，避免畫面退回
+    if (record?.base && incoming.updatedAt < record.base.updatedAt) return false
     const isOpen = target?.openFileId() === incoming.id
     if (isOpen) {
       await target!.whenIdle()
