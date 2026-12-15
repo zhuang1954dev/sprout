@@ -41,6 +41,14 @@ export type ShortcutAction =
   | 'editDeleteNode'
   | 'toggleEditFocus'
   | 'addFormula'
+  | 'toggleStylePanel'
+  | 'toggleTagPanel'
+  | 'insertFormula'
+  | 'insertImage'
+  | 'toggleLayout'
+  | 'centerView'
+  | 'zoomIn'
+  | 'zoomOut'
   | 'confirmTarget'
 
 /** 快捷鍵設定頁的類別頁籤 */
@@ -86,6 +94,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleCollapsed', context: 'node', category: 'notes', label: '收合／展開', defaults: ['Mod+Slash'] },
   { action: 'toggleAllCollapsed', context: 'node', category: 'notes', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', category: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
+  { action: 'toggleStylePanel', context: 'node', category: 'node', label: '開啟／關閉樣式面板', defaults: [] },
+  { action: 'toggleTagPanel', context: 'node', category: 'node', label: '開啟／關閉標籤面板', defaults: [] },
+  { action: 'insertFormula', context: 'node', category: 'node', label: '插入公式', defaults: [] },
+  { action: 'insertImage', context: 'node', category: 'node', label: '插入圖片', defaults: [] },
   { action: 'toggleSubtreeExpanded', context: 'node', category: 'notes', label: '展開／收合子節點及其備註', defaults: [] },
   { action: 'toggleSubtreeAllExpanded', context: 'node', category: 'notes', label: '展開／收合全部子節點及其備註', defaults: [] },
   { action: 'toggleNoteShown', context: 'node', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
@@ -94,6 +106,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
+  { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
+  { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
+  { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
+  { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
   { action: 'finishEditing', context: 'editing', category: 'text', label: '結束編輯', defaults: ['Mod+Enter'] },
   { action: 'newLine', context: 'editing', category: 'text', label: '換行', defaults: ['Enter'] },
   { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },

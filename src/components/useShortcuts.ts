@@ -8,6 +8,7 @@ import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
 import { moveToTarget } from './canvasActions'
+import { runShortcutCommand } from './shortcutCommands'
 import { useShortcutStore } from './shortcutKeys'
 
 const SELECT_DIRECTIONS: Partial<Record<ShortcutAction, Direction>> = {
@@ -28,6 +29,11 @@ const RELATION_ACTIONS = new Set<ShortcutAction>([
   'undo',
   'redo',
   'search',
+  'toggleStylePanel',
+  'toggleLayout',
+  'centerView',
+  'zoomIn',
+  'zoomOut',
 ])
 
 export function isTextInput(target: EventTarget | null): boolean {
@@ -186,6 +192,8 @@ export function useShortcuts(
         case 'search':
           searchRef.current()
           break
+        default:
+          runShortcutCommand(action)
       }
     }
     window.addEventListener('keydown', onKeyDown)

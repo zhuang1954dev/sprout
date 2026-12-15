@@ -51,6 +51,10 @@ describe('快捷鍵', () => {
         '統一寬度',
         '恢復自動寬度',
         '新增關聯線',
+        '開啟／關閉樣式面板',
+        '開啟／關閉標籤面板',
+        '插入公式',
+        '插入圖片',
         '新增子節點',
         '新增同層節點',
         '上移',
@@ -58,7 +62,7 @@ describe('快捷鍵', () => {
         '刪除節點',
         '確認目標',
       ],
-      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋'],
+      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '置中', '放大', '縮小'],
       notes: [
         '收合／展開',
         '全部展開／全部收合',
@@ -73,9 +77,9 @@ describe('快捷鍵', () => {
     })
   })
 
-  it('共 40 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(40)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(24)
+  it('共 48 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(48)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(32)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(14)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)

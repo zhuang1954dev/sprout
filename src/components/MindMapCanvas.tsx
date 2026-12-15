@@ -42,6 +42,7 @@ import { NodeContent } from './NodeContent'
 import { mergeLabelNote, mergeNoteLines, noteBlocks } from '../core/noteLines'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
+import { useShortcutCommand } from './shortcutCommands'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 
 type Gesture =
@@ -164,7 +165,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const hitIndex = hits.findIndex((hit) => hit.id === search.currentId)
   const dimmed = (id: string) => searching && !hitIds.has(id)
   const currentHit = hitIndex >= 0 ? search.currentId : null
-  const searchTitle = withKey('搜尋', useShortcutKeys(), 'search')
+  const keys = useShortcutKeys()
+  const searchTitle = withKey('搜尋', keys, 'search')
   const containerRef = useRef<HTMLDivElement>(null)
   const pointersRef = useRef(new Map<number, Point>())
   const gestureRef = useRef<Gesture | null>(null)
@@ -358,6 +360,16 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     stopAnimation()
     setViewport((v) => zoomAt(v, factor, { x: el.clientWidth / 2, y: el.clientHeight / 2 }))
   }
+
+  useShortcutCommand('centerView', center)
+  useShortcutCommand('zoomIn', () => {
+    if (viewport.scale >= MAX_SCALE) return false
+    zoomStep(ZOOM_STEP)
+  })
+  useShortcutCommand('zoomOut', () => {
+    if (viewport.scale <= MIN_SCALE) return false
+    zoomStep(1 / ZOOM_STEP)
+  })
 
   const initialViewRef = useRef(initialView)
 
@@ -1103,7 +1115,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         <button
           type="button"
           aria-label="縮小"
-          title="縮小"
+          title={withKey('縮小', keys, 'zoomOut')}
           className={`${zoomButton} mobile:hidden`}
           disabled={viewport.scale <= MIN_SCALE}
           onMouseDown={(e) => e.preventDefault()}
@@ -1115,7 +1127,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         <button
           type="button"
           aria-label="放大"
-          title="放大"
+          title={withKey('放大', keys, 'zoomIn')}
           className={`${zoomButton} mobile:hidden`}
           disabled={viewport.scale >= MAX_SCALE}
           onMouseDown={(e) => e.preventDefault()}
@@ -1126,7 +1138,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         <button
           type="button"
           aria-label="置中"
-          title="置中"
+          title={withKey('置中', keys, 'centerView')}
           className={`${zoomButton} gap-1.5 mobile:h-10 mobile:w-auto mobile:px-3`}
           onMouseDown={(e) => e.preventDefault()}
           onClick={center}
