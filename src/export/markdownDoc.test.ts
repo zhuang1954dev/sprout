@@ -123,6 +123,14 @@ describe('parseMarkdownDoc', () => {
         [[[text('*斜開頭*\n**粗開頭**\n\\*星號')], []]],
       ]),
     )
+    roundTrip(build([[text('甲<span style="color:#e03131;font-size:16px">重點</span>')], [[[text('<span style="font-size:20px">開頭</span>乙')], []]]]))
+  })
+
+  it('套用時清理文字樣式標籤：不合法的項目移除，沒有合法項目時只留文字', () => {
+    const tree = parseMarkdownDoc('# <span style="color:#e03131;background:#ffffff">甲</span>\n\n## <span style="x">乙</span>\n> <span style="font-size:15px">備註</span>', [])!
+    expect(tree.content).toEqual([text('<span style="color:#e03131">甲</span>')])
+    expect(tree.children[0].content).toEqual([text('乙')])
+    expect(tree.children[0].note).toEqual([text('備註')])
   })
 
   it('外部 Markdown：跳級標題、清單縮排、第一行不是標題', () => {

@@ -26,6 +26,10 @@ export function inlineHtml(text: string): string {
         const tag = MARK_TAGS[mark]
         html = `<${tag}>${html}</${tag.split(' ')[0]}>`
       }
+      if (leaf.style) {
+        const css = [leaf.style.color && `color:${leaf.style.color}`, leaf.style.fontSize && `font-size:${leaf.style.fontSize}px`].filter(Boolean).join(';')
+        html = `<span style="${escapeHtml(css)}">${html}</span>`
+      }
       if (leaf.link) html = `<span class="mind-link cursor-pointer underline" data-href="${escapeHtml(leaf.link)}">${html}</span>`
       return html
     })
