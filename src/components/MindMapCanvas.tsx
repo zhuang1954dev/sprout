@@ -362,6 +362,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   }
 
   useShortcutCommand('centerView', center)
+  useShortcutCommand('tagFilter', () =>
+    onSearchChange((prev) => ({ ...prev, open: true, tagMenuRequest: prev.tagMenuRequest + 1 })),
+  )
   useShortcutCommand('zoomIn', () => {
     if (viewport.scale >= MAX_SCALE) return false
     zoomStep(ZOOM_STEP)
@@ -1154,6 +1157,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           count={searching ? hits.length : null}
           index={hitIndex >= 0 ? hitIndex : null}
           focusRequest={search.focusRequest}
+          tagMenuRequest={search.tagMenuRequest}
           onQueryChange={(query) => onSearchChange((prev) => ({ ...prev, query }))}
           onNext={() => jumpSearch(1)}
           onPrev={() => jumpSearch(-1)}

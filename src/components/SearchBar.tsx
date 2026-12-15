@@ -4,7 +4,7 @@ import type { Tag } from '../core/model'
 import type { SearchQuery } from '../core/search'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { Icon } from './Icon'
-import { useShortcutKeys } from './shortcutKeys'
+import { useShortcutKeys, withKey } from './shortcutKeys'
 
 interface Props {
   query: SearchQuery
@@ -14,6 +14,7 @@ interface Props {
   /** 目前跳到第幾個（從 0 起算）；還沒跳轉時為 null */
   index: number | null
   focusRequest: number
+  tagMenuRequest: number
   onQueryChange: (query: SearchQuery) => void
   onNext: () => void
   onPrev: () => void
@@ -29,11 +30,16 @@ function statusText(count: number | null, index: number | null): string {
   return index === null ? `${count} 個符合` : `${index + 1} / ${count}`
 }
 
-export function SearchBar({ query, tags, count, index, focusRequest, onQueryChange, onNext, onPrev, onClose }: Props) {
+export function SearchBar({ query, tags, count, index, focusRequest, tagMenuRequest, onQueryChange, onNext, onPrev, onClose }: Props) {
   const shortcuts = useShortcutKeys()
   const inputRef = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(tagMenuRequest > 0)
+  const [seenMenuRequest, setSeenMenuRequest] = useState(tagMenuRequest)
+  if (seenMenuRequest !== tagMenuRequest) {
+    setSeenMenuRequest(tagMenuRequest)
+    if (tagMenuRequest > 0) setMenuOpen(true)
+  }
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -57,10 +63,16 @@ export function SearchBar({ query, tags, count, index, focusRequest, onQueryChan
       else onClose()
       return
     }
-    if (matchAction(shortcuts, 'node', comboFromEvent(e.nativeEvent)) === 'search') {
+    const action = matchAction(shortcuts, 'node', comboFromEvent(e.nativeEvent))
+    if (action === 'search') {
       e.preventDefault()
       inputRef.current?.focus()
       inputRef.current?.select()
+      return
+    }
+    if (action === 'tagFilter') {
+      e.preventDefault()
+      setMenuOpen(true)
       return
     }
     if (e.key === 'Enter' && e.target === inputRef.current) {
@@ -102,7 +114,7 @@ export function SearchBar({ query, tags, count, index, focusRequest, onQueryChan
           type="button"
           aria-label="依標籤篩選"
           aria-expanded={menuOpen}
-          title="標籤"
+          title={withKey('標籤', shortcuts, 'tagFilter')}
           className={`${barButton} w-auto gap-1 px-2 mobile:w-auto ${checked > 0 ? 'text-accent-strong' : ''}`}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setMenuOpen((open) => !open)}
