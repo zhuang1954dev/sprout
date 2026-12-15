@@ -179,6 +179,11 @@ export function subscribeDraft(listener: DraftListener): () => void {
   return () => draftListeners.delete(listener)
 }
 
+/** 結束編輯、保存內容後清除草稿，下一個編輯（同一個事件中進入）不會讀到上一個的內容 */
+export function clearDraft() {
+  draft = null
+}
+
 /** 目前編輯中的內容；沒有編輯時為 null */
 export function currentDraft(): Segment[] | null {
   return active ? draft : null

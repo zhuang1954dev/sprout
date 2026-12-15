@@ -23,7 +23,7 @@ import type { SearchState } from './searchState'
 import { CLOSED_SEARCH } from './searchState'
 import { TagChips } from './TagChips'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing, currentDraft, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
+import { clearDraft, commitEditing, currentDraft, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
 import { setEditingRelation } from './relationEditing'
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
@@ -273,6 +273,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       if (done) return
       done = true
       const edited = currentDraft() ?? initial
+      clearDraft()
       labelEditRef.current = null
       setLabelEditId(null)
       store.updateRelationWithNote(relation.id, edited)

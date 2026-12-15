@@ -22,6 +22,7 @@ import {
   isInEditPanel,
   publishDraft,
   registerEditor,
+  clearDraft,
   registerFocusTarget,
   subscribeDraft,
   toggleEditFocus,
@@ -62,7 +63,10 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   const [self] = useState(() => ({}))
   const [actions] = useState(() =>
     createActions(
-      (content) => store.updateContentWithNote(node.id, content),
+      (content) => {
+        clearDraft()
+        store.updateContentWithNote(node.id, content)
+      },
       true,
       store,
       loadImage,
