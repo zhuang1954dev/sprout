@@ -13,6 +13,7 @@ import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
 import { useNoteTypes } from './noteTypeContext'
+import { useShortcutCommand } from './shortcutCommands'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { cutSelected, pasteAsChildren, selectedClipData } from './nodeClipboard'
 import { readClipboard, writeClipboard } from './clipboardContent'
@@ -145,6 +146,17 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     )
   }
 
+  useShortcutCommand('toggleStylePanel', () => togglePanel('style'))
+  useShortcutCommand('toggleTagPanel', () => togglePanel('tag'))
+  useShortcutCommand('insertFormula', () => {
+    if (!canInsert) return false
+    addFormula()
+  })
+  useShortcutCommand('insertImage', () => {
+    if (!canInsert || !imageInput) return false
+    imageInput.click()
+  })
+
   const nodeActions: ActionSpec[] = [
     { icon: 'child', label: '子節點', title: withKey('新增子節點', keys, 'addChild'), enabled: available.addChild, run: store.addChild },
     { icon: 'sibling', label: '同層', title: withKey('新增同層節點', keys, 'addSibling'), enabled: available.addSibling, run: store.addSibling },
@@ -171,11 +183,11 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     run: () => (available.connecting ? store.cancelConnecting() : store.startConnecting()),
   }
   const panelActions: ActionSpec[] = [
-    { icon: 'style', label: '樣式', title: '樣式', enabled: true, pressed: panel === 'style', run: () => togglePanel('style') },
+    { icon: 'style', label: '樣式', title: withKey('樣式', keys, 'toggleStylePanel'), enabled: true, pressed: panel === 'style', run: () => togglePanel('style') },
     {
       icon: 'formula',
       label: '公式',
-      title: editing ? '插入公式' : '加入公式（進入編輯，加在內容最後）',
+      title: editing ? '插入公式' : withKey('加入公式（進入編輯，加在內容最後）', keys, 'insertFormula'),
       enabled: canInsert,
       keepEditing: true,
       run: addFormula,
@@ -183,7 +195,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     {
       icon: 'image',
       label: '圖片',
-      title: editing ? '插入圖片' : '加入圖片（進入編輯，加在內容最後）',
+      title: editing ? '插入圖片' : withKey('加入圖片（進入編輯，加在內容最後）', keys, 'insertImage'),
       enabled: canInsert,
       keepEditing: true,
       run: () => imageInput?.click(),
@@ -201,7 +213,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
           },
         ]
       : []),
-    { icon: 'tag', label: '標籤', title: '標籤', enabled: true, pressed: panel === 'tag', run: () => togglePanel('tag') },
+    { icon: 'tag', label: '標籤', title: withKey('標籤', keys, 'toggleTagPanel'), enabled: true, pressed: panel === 'tag', run: () => togglePanel('tag') },
   ]
 
   const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'

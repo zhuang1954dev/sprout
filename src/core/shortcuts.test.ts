@@ -51,6 +51,10 @@ describe('快捷鍵', () => {
         '統一寬度',
         '恢復自動寬度',
         '新增關聯線',
+        '開啟／關閉樣式面板',
+        '開啟／關閉標籤面板',
+        '插入公式',
+        '插入圖片',
         '新增子節點',
         '新增同層節點',
         '上移',
@@ -73,9 +77,9 @@ describe('快捷鍵', () => {
     })
   })
 
-  it('共 40 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(40)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(24)
+  it('共 44 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(44)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(28)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(14)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
