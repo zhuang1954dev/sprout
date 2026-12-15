@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** 可以輸入的元素：點擊時照常取得焦點 */
-const TEXT_INPUT = 'input, textarea, [contenteditable="true"]'
+const NATIVE_CONTROL = 'input, textarea, select, [contenteditable="true"]'
 
 const BOTTOM_SHEET = 'mobile:absolute mobile:inset-x-0 mobile:bottom-0 mobile:z-21 mobile:rounded-t-xl mobile:shadow-panel-up'
 /** 沒調整過：跟著內容變化，最高為可見高度的 60% */
@@ -46,7 +46,7 @@ export function SidePanel({ title, onClose, ref, fullScreenOnMobile = false, hea
       ref={ref}
       aria-label={title}
       data-panel={panel}
-      onMouseDown={keepFocus ? (e) => !(e.target as Element).closest(TEXT_INPUT) && e.preventDefault() : undefined}
+      onMouseDown={keepFocus ? (e) => !(e.target as Element).closest(NATIVE_CONTROL) && e.preventDefault() : undefined}
       style={isSheet && sheet.height !== null ? ({ '--sheet-height': `${sheet.height}px` } as CSSProperties) : undefined}
       className={`flex min-h-0 w-full flex-1 flex-col border-l border-l-line-soft bg-white not-first:border-t not-first:border-t-line-soft mobile:w-auto mobile:border-l-0 ${
         desktopOnly ? 'mobile:hidden' : fullScreenOnMobile ? FULL_SCREEN : sheetClass
