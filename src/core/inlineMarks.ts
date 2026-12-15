@@ -128,10 +128,18 @@ export interface SpanPair {
   raw: string
 }
 
+/** 一組行內格式記號：開頭與結尾記號在原始文字中的範圍 */
+export interface MarkPair {
+  mark: Mark
+  open: [number, number]
+  close: [number, number]
+}
+
 interface Result {
   leaves: InlineLeaf[]
   markers: [number, number][]
   spans: SpanPair[]
+  pairs: MarkPair[]
 }
 
 function parseRange(
@@ -175,6 +183,7 @@ function parseRange(
         flush()
         marker(i, i + 1)
         marker(end, end + 1)
+        result.pairs.push({ mark: 'code', open: [i, i + 1], close: [end, end + 1] })
         result.leaves.push({ text: text.slice(i + 1, end), start: i + 1, marks: [...marks, 'code'], ...extra() })
         i = end + 1
         continue
@@ -188,6 +197,7 @@ function parseRange(
         marker(i, i + pair.length)
         marker(end, end + pair.length)
         const mark: Mark = pair === '**' ? 'bold' : pair === '~~' ? 'strike' : 'italic'
+        result.pairs.push({ mark, open: [i, i + pair.length], close: [end, end + pair.length] })
         parseRange(text, i + pair.length, end, [...marks, mark], link, result, style)
         i = end + pair.length
         continue
@@ -227,7 +237,7 @@ function parseRange(
 }
 
 function parse(text: string): Result {
-  const result: Result = { leaves: [], markers: [], spans: [] }
+  const result: Result = { leaves: [], markers: [], spans: [], pairs: [] }
   parseRange(text, 0, text.length, [], undefined, result)
   return result
 }
@@ -257,6 +267,11 @@ export function stripTextStyles(text: string): string {
     from = b
   }
   return result + text.slice(from)
+}
+
+/** 文字中的行內格式記號配對（粗體、斜體、刪除線、程式碼），外層在前 */
+export function markPairs(text: string): MarkPair[] {
+  return parse(text).pairs
 }
 
 /** 文字中的文字樣式標籤，外層在前 */

@@ -20,6 +20,8 @@ import { imageUrl } from './imageUrl'
 import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
 import type { TextStylePatch } from '../core/textStyleEdit'
 import { applyTextStyle, deleteKeepingTags, removeEmptyTextStyles } from '../core/textStyleEdit'
+import type { Mark } from '../core/inlineMarks'
+import { removeFormatAt } from '../core/inlineFormatToggle'
 
 export type SaveImage = (blob: Blob) => Promise<string>
 
@@ -36,6 +38,9 @@ export interface LinkTarget {
 
 /** 編輯器中錢號以 \$ 表示，視窗中顯示為 $ */
 const fromEditorText = (text: string) => text.replaceAll('\\$', '$')
+
+/** 行內格式記號對應的格式 */
+const MARKS: Record<string, Mark> = { '**': 'bold', '*': 'italic', '~~': 'strike', '`': 'code' }
 
 function hydrateImage(span: HTMLElement, load: LoadImage) {
   void imageUrl(load, span.dataset.assetId!).then((url) => {
@@ -281,11 +286,22 @@ export function createActions(
       root().focus({ preventScroll: true })
       insert(content, range)
     },
-    /** 行內格式：選取文字前後加上記號；沒有選取時插入成對記號，游標放在中間 */
+    /** 行內格式：游標或選取範圍在該格式內時移除那組記號；否則選取文字前後加上記號，沒有選取時插入成對記號，游標放在中間 */
     wrap(marker: string) {
       if (done) return
       const range = currentRange()
       root().focus({ preventScroll: true })
+      const [start, finish] = units(range)
+      const removed = removeFormatAt(unitText(root()), start, finish, MARKS[marker], OBJECT_CHAR)
+      if (removed) {
+        for (const { at, remove } of [...removed.edits].reverse()) replaceUnits(root(), at, remove, '')
+        const selected = rangeAtUnits(root(), removed.caret)
+        const until = rangeAtUnits(root(), removed.end)
+        selected.setEnd(until.startContainer, until.startOffset)
+        placeCaretAt(selected)
+        update()
+        return
+      }
       const end = document.createRange()
       end.setStart(range.endContainer, range.endOffset)
       const closing = document.createTextNode(marker)
