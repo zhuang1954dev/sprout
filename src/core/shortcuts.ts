@@ -52,7 +52,7 @@ export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view',
 export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
   node: '節點',
   view: '選取與檢視',
-  notes: '節點/備註',
+  notes: '收合',
   text: '編輯文字',
   general: '一般',
 }

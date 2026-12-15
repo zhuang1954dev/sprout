@@ -30,7 +30,7 @@ const defaults = DEFAULT_SHORTCUT_SETTINGS
 
 describe('快捷鍵', () => {
   it('類別依序為節點、選取與檢視、備註、編輯文字、一般', () => {
-    expect(SHORTCUT_CATEGORIES.map((c) => CATEGORY_LABELS[c])).toEqual(['節點', '選取與檢視', '節點/備註', '編輯文字', '一般'])
+    expect(SHORTCUT_CATEGORIES.map((c) => CATEGORY_LABELS[c])).toEqual(['節點', '選取與檢視', '收合', '編輯文字', '一般'])
   })
 
   it('每個動作都屬於一個類別', () => {
