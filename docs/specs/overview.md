@@ -62,32 +62,17 @@
 - 4 秒後自動消失；點一下 toast 可以馬上關閉
 - 同時有多則訊息時一起排列顯示，各自計時消失
 
-### 預設快捷鍵
+### 固定按鍵
 
-標示 * 的不能自訂；其餘可在快捷鍵設定修改（見 `shortcuts.md`），下表為預設按鍵。
+以下按鍵不能自訂；其餘快捷鍵與預設按鍵見 `shortcuts.md`。
 
 | 按鍵 | 動作 | 規格 |
 |---|---|---|
-| F2、空白鍵 | 進入編輯（游標在內容最後） | editing.md |
-| Tab | 新增子節點 | editing.md |
-| Enter | 新增同層節點 | editing.md |
-| Delete／Backspace | 刪除選取的節點 | editing.md |
-| 方向鍵 | 移動選取 | editing.md |
-| Alt+↑／↓ | 上移／下移 | editing.md |
-| Ctrl/⌘+/ | 收合／展開 | view.md |
-| Ctrl/⌘+Alt+/ | 全部展開／全部收合 | view.md |
-| Alt+L | 新增關聯線 | relations.md |
-| Ctrl/⌘+C／X／V * | 複製／剪下／貼上 | clipboard.md |
-| Ctrl/⌘+Z／Shift+Z | 上一步／下一步 | overview.md |
-| Ctrl/⌘+F | 搜尋 | search.md |
-| Enter（編輯中） | 換行 | editing.md |
-| Esc *、Ctrl/⌘+Enter（編輯中） | 確認並結束編輯 | editing.md |
-| Tab／Shift+Tab（編輯中） | 增加／減少行首縮排 | editing.md |
-| Ctrl/⌘+K（編輯中） | 插入或修改連結 | content.md |
-| Esc（拖曳中）* | 取消拖曳 | editing.md |
-| Esc（連線模式中）* | 取消連線 | relations.md |
-| Ctrl/⌘+Enter（公式小視窗） | 插入公式 | content.md、edit-panel.md |
-| Enter／Shift+Enter（搜尋框）* | 下一個／上一個符合項目 | search.md |
+| Ctrl/⌘+C／X／V | 複製／剪下／貼上 | clipboard.md |
+| Esc（編輯中） | 確認並結束編輯 | editing.md |
+| Esc（拖曳中） | 取消拖曳 | editing.md |
+| Esc（連線模式中） | 取消連線 | relations.md |
+| Enter／Shift+Enter（搜尋框） | 下一個／上一個符合項目 | search.md |
 
 ## 不包含
 
