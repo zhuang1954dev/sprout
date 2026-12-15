@@ -1,7 +1,7 @@
 import type { Canvas, MindNode, Relation } from './model'
 import type { NoteTarget } from './note'
 import { setCollapsed } from './operations'
-import { relationsOf } from './relations'
+import { relationsOf, updateRelation } from './relations'
 
 /** 備註的展開狀態：只記錄展開，沒有記錄時為收起 */
 export type NoteDisplay = NonNullable<MindNode['noteDisplay']>
@@ -125,6 +125,21 @@ export function setNoteShown(canvas: Canvas, targets: NoteTarget[], shown: boole
   if (nodes) next.nodes = nodes
   if (relations) next.relations = relations
   return next
+}
+
+/**
+ * 編輯中設定備註展開或收起：不要求已有備註（編輯區的 `>` 行在結束編輯時才存成備註），
+ * 結束編輯時沒有備註則一併移除。沒有改變或目標不存在時回傳原畫布
+ */
+export function setEditingNoteShown(canvas: Canvas, target: NoteTarget, shown: boolean, now: number = Date.now()): Canvas {
+  const noteDisplay: NoteDisplay | undefined = shown ? 'shown' : undefined
+  if (target.kind === 'relation') return updateRelation(canvas, target.id, { noteDisplay }, now)
+  const node = canvas.nodes[target.id]
+  if (!node || node.noteDisplay === noteDisplay) return canvas
+  const updated = { ...node, updatedAt: now }
+  if (noteDisplay) updated.noteDisplay = noteDisplay
+  else delete updated.noteDisplay
+  return { ...canvas, nodes: { ...canvas.nodes, [node.id]: updated }, updatedAt: now }
 }
 
 /** 整理外部資料中的展開狀態：不合法時為 undefined（收起） */

@@ -12,7 +12,7 @@ import { addRelation, deleteRelation, relationsOf, updateRelation } from '../cor
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
 import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
-import { canvasTargets, isNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
+import { canvasTargets, isNoteShown, setEditingNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
@@ -129,6 +129,8 @@ export interface EditorStore {
   toggleSubtreeAll(): void
   /** 展開或收起目前畫布所有節點與關聯線的備註；算一步 */
   setAllNoteShown(shown: boolean): void
+  /** 編輯中切換備註展開：不要求已有備註；有改變才算一步，和內容的修改分開復原，仍在編輯中 */
+  setEditingNoteShown(target: NoteTarget, shown: boolean): void
   setLayout(layout: Layout): void
   /** 套用樣式到選取節點；有預覽時以預覽前的狀態為基準，算一步；編輯中時仍在編輯中 */
   setStyle(patch: Partial<NodeStyle>): void
@@ -632,6 +634,9 @@ export function createEditorStore(
     },
     setAllNoteShown(shown) {
       commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown))
+    },
+    setEditingNoteShown(target, shown) {
+      commitNoteDisplay(setEditingNoteShown(canvas(), target, shown))
     },
     setLayout(layout) {
       applyCanvas(ops.setLayout(canvas(), layout))

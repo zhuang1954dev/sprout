@@ -9,6 +9,7 @@ import {
   isSubtreeAllExpandNext,
   isSubtreeExpandNext,
   parseNoteDisplay,
+  setEditingNoteShown,
   setNoteShown,
   subtreeTargets,
   toggleSubtree,
@@ -95,6 +96,19 @@ describe('noteDisplay', () => {
     const { canvas, a1 } = setup()
     const shown = setNoteShown(canvas, [{ kind: 'node', id: a1 }], true)
     expect('noteDisplay' in setNote(shown, { kind: 'node', id: a1 }, []).nodes[a1]).toBe(false)
+  })
+
+  it('編輯中設定展開：還沒有備註也記錄，收起時移除記錄；關聯線同樣適用', () => {
+    const { canvas, b, relation } = setup()
+    const node = { kind: 'node' as const, id: b }
+    const shown = setEditingNoteShown(canvas, node, true, 5)
+    expect(shown.nodes[b].noteDisplay).toBe('shown')
+    expect(shown.nodes[b].updatedAt).toBe(5)
+    expect(setEditingNoteShown(shown, node, true, 6)).toBe(shown)
+    expect('noteDisplay' in setEditingNoteShown(shown, node, false, 7).nodes[b]).toBe(false)
+    const line = setEditingNoteShown(canvas, { kind: 'relation', id: relation }, true, 5)
+    expect(relationsOf(line)[relation].noteDisplay).toBe('shown')
+    expect(setEditingNoteShown(canvas, { kind: 'node', id: 'missing' }, true)).toBe(canvas)
   })
 
   it('外部資料中的展開狀態只保留 shown，其他都視為收起', () => {

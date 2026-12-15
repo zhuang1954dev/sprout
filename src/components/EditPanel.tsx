@@ -38,6 +38,7 @@ import { isMobile } from './mobile'
 import { ModeSwitch } from './ModeSwitch'
 import { usePanelMode } from './usePanelMode'
 import { ContentWithNotes } from './ContentWithNotes'
+import { NoteShownSwitch } from './NoteShownSwitch'
 import { NoteTypeSelect } from './NoteTypeSelect'
 import { useNoteTypes } from './noteTypeContext'
 import { resolveNoteStyle } from '../core/note'
@@ -99,9 +100,18 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
 
   const noteTypes = useNoteTypes()
   const split = splitNoteLines(content)
-  /** 編輯區有 > 行時才能選備註類型 */
-  const typeSelect = item && hasNoteLines(content) && (
-    <NoteTypeSelect store={store} target={{ kind: relation ? 'relation' : 'node', id: item.id }} typeId={item.noteType} />
+  /** 編輯區有 > 行時才能選備註類型、切換備註展開 */
+  const noteTarget = item && hasNoteLines(content) ? ({ kind: relation ? 'relation' : 'node', id: item.id } as const) : undefined
+  const noteShown = item?.noteDisplay === 'shown'
+  useShortcutCommand('toggleEditingNoteShown', () => {
+    if (!noteTarget) return false
+    store.setEditingNoteShown(noteTarget, !noteShown)
+  })
+  const typeSelect = item && noteTarget && (
+    <>
+      <NoteTypeSelect store={store} target={noteTarget} typeId={item.noteType} />
+      <NoteShownSwitch store={store} target={noteTarget} shown={noteShown} />
+    </>
   )
   const modes = (
     <>
