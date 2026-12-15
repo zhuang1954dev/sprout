@@ -53,6 +53,10 @@ export type ShortcutAction =
   | 'newFile'
   | 'newCanvas'
   | 'importFile'
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'code'
   | 'confirmTarget'
 
 /** 快捷鍵設定頁的類別頁籤 */
@@ -132,6 +136,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editMoveDown', context: 'editing', category: 'node', label: '下移', defaults: [] },
   { action: 'editDeleteNode', context: 'editing', category: 'node', label: '刪除節點', defaults: [] },
   { action: 'toggleEditFocus', context: 'editing', category: 'text', label: '切換焦點', defaults: ['F6'] },
+  { action: 'bold', context: 'editing', category: 'text', label: '粗體', defaults: ['Mod+B'] },
+  { action: 'italic', context: 'editing', category: 'text', label: '斜體', defaults: ['Mod+I'] },
+  { action: 'strike', context: 'editing', category: 'text', label: '刪除線', defaults: [] },
+  { action: 'code', context: 'editing', category: 'text', label: '程式碼', defaults: [] },
   { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
   { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]

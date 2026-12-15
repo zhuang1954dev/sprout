@@ -10,6 +10,7 @@ import { renderFormula } from './formula'
 import type { IconName } from './Icon'
 import { Icon } from './Icon'
 import { storeImage } from './imageFile'
+import { INLINE_FORMATS } from './inlineFormats'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { showToast } from './toast'
 import { panelButton } from './ui'
@@ -27,13 +28,6 @@ interface Props {
   /** 手機顯示「刪除節點」：結束編輯並刪除編輯中的節點（節點編輯面板） */
   onDeleteNode?: () => void
 }
-
-const FORMATS: { icon: IconName; label: string; marker: string }[] = [
-  { icon: 'bold', label: '粗體', marker: '**' },
-  { icon: 'italic', label: '斜體', marker: '*' },
-  { icon: 'strike', label: '刪除線', marker: '~~' },
-  { icon: 'code', label: '程式碼', marker: '`' },
-]
 
 const ALIGNS: { icon: IconName; label: string; value: TextAlign }[] = [
   { icon: 'alignLeft', label: '靠左', value: 'left' },
@@ -109,7 +103,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
   return (
     <div className="relative flex-none border-b border-b-divider mobile:order-last mobile:border-t mobile:border-b-0 mobile:border-t-divider">
       <div role="toolbar" aria-label="編輯工具" className="flex flex-wrap items-center gap-0.5 px-2 py-1 mobile:flex-nowrap mobile:overflow-x-auto mobile:pb-[calc(--spacing(1)+env(safe-area-inset-bottom))]">
-        {FORMATS.map(({ icon, label, marker }) => button(icon, label, label, () => target()?.wrap?.(marker)))}
+        {INLINE_FORMATS.map(({ action, icon, label, marker }) => button(icon, label, withKey(label, keys, action), () => target()?.wrap?.(marker)))}
         {align && (
           <>
             {divider}

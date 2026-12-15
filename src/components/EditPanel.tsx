@@ -29,6 +29,7 @@ import {
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import { EditToolbar } from './EditToolbar'
+import { formatMarker } from './inlineFormats'
 import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
 import { clickedImage } from './clickedImage'
@@ -272,6 +273,11 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
+    const marker = formatMarker(action)
+    if (marker) {
+      actions.wrap(marker)
+      return
+    }
     switch (action) {
       case undefined:
         break

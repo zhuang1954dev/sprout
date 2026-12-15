@@ -72,15 +72,15 @@ describe('快捷鍵', () => {
         '全部展開備註',
         '全部收起備註',
       ],
-      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '切換焦點', '插入公式'],
+      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '切換焦點', '粗體', '斜體', '刪除線', '程式碼', '插入公式'],
       general: ['上一步', '下一步', '收合／展開側欄', '新增檔案', '新增畫布', '匯入檔案'],
     })
   })
 
-  it('共 52 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(52)
+  it('共 56 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(56)
     expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(36)
-    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(14)
+    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(18)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
   })
