@@ -53,6 +53,17 @@ export type ShortcutAction =
   | 'newFile'
   | 'newCanvas'
   | 'importFile'
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'code'
+  | 'alignLeft'
+  | 'alignCenter'
+  | 'alignRight'
+  | 'toggleNodeStyle'
+  | 'showSource'
+  | 'showRender'
+  | 'showBoth'
   | 'confirmTarget'
 
 /** 快捷鍵設定頁的類別頁籤 */
@@ -132,6 +143,17 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editMoveDown', context: 'editing', category: 'node', label: '下移', defaults: [] },
   { action: 'editDeleteNode', context: 'editing', category: 'node', label: '刪除節點', defaults: [] },
   { action: 'toggleEditFocus', context: 'editing', category: 'text', label: '切換焦點', defaults: ['F6'] },
+  { action: 'bold', context: 'editing', category: 'text', label: '粗體', defaults: ['Mod+B'] },
+  { action: 'italic', context: 'editing', category: 'text', label: '斜體', defaults: ['Mod+I'] },
+  { action: 'strike', context: 'editing', category: 'text', label: '刪除線', defaults: [] },
+  { action: 'code', context: 'editing', category: 'text', label: '程式碼', defaults: [] },
+  { action: 'alignLeft', context: 'editing', category: 'text', label: '靠左對齊', defaults: [] },
+  { action: 'alignCenter', context: 'editing', category: 'text', label: '置中對齊', defaults: [] },
+  { action: 'alignRight', context: 'editing', category: 'text', label: '靠右對齊', defaults: [] },
+  { action: 'toggleNodeStyle', context: 'editing', category: 'text', label: '展開／收合節點樣式', defaults: [] },
+  { action: 'showSource', context: 'editing', category: 'text', label: '顯示原始碼', defaults: [] },
+  { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
+  { action: 'showBoth', context: 'editing', category: 'text', label: '顯示原始碼與渲染結果', defaults: [] },
   { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
   { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]

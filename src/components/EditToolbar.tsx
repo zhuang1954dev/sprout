@@ -10,6 +10,7 @@ import { renderFormula } from './formula'
 import type { IconName } from './Icon'
 import { Icon } from './Icon'
 import { storeImage } from './imageFile'
+import { INLINE_FORMATS } from './inlineFormats'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { showToast } from './toast'
 import { panelButton } from './ui'
@@ -28,17 +29,10 @@ interface Props {
   onDeleteNode?: () => void
 }
 
-const FORMATS: { icon: IconName; label: string; marker: string }[] = [
-  { icon: 'bold', label: '粗體', marker: '**' },
-  { icon: 'italic', label: '斜體', marker: '*' },
-  { icon: 'strike', label: '刪除線', marker: '~~' },
-  { icon: 'code', label: '程式碼', marker: '`' },
-]
-
-const ALIGNS: { icon: IconName; label: string; value: TextAlign }[] = [
-  { icon: 'alignLeft', label: '靠左', value: 'left' },
-  { icon: 'alignCenter', label: '置中', value: 'center' },
-  { icon: 'alignRight', label: '靠右', value: 'right' },
+const ALIGNS: { icon: IconName; label: string; value: TextAlign; action: ShortcutAction }[] = [
+  { icon: 'alignLeft', label: '靠左', value: 'left', action: 'alignLeft' },
+  { icon: 'alignCenter', label: '置中', value: 'center', action: 'alignCenter' },
+  { icon: 'alignRight', label: '靠右', value: 'right', action: 'alignRight' },
 ]
 
 const NOTE_CONVERTS: { icon: IconName; label: string; action: ShortcutAction; mode: NoteConvertMode }[] = [
@@ -109,12 +103,12 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
   return (
     <div className="relative flex-none border-b border-b-divider mobile:order-last mobile:border-t mobile:border-b-0 mobile:border-t-divider">
       <div role="toolbar" aria-label="編輯工具" className="flex flex-wrap items-center gap-0.5 px-2 py-1 mobile:flex-nowrap mobile:overflow-x-auto mobile:pb-[calc(--spacing(1)+env(safe-area-inset-bottom))]">
-        {FORMATS.map(({ icon, label, marker }) => button(icon, label, label, () => target()?.wrap?.(marker)))}
+        {INLINE_FORMATS.map(({ action, icon, label, marker }) => button(icon, label, withKey(label, keys, action), () => target()?.wrap?.(marker)))}
         {align && (
           <>
             {divider}
-            {ALIGNS.map(({ icon, label, value }) =>
-              button(icon, label, label, () => align.onChange(value), (align.value ?? 'center') === value),
+            {ALIGNS.map(({ icon, label, value, action }) =>
+              button(icon, label, withKey(label, keys, action), () => align.onChange(value), (align.value ?? 'center') === value),
             )}
           </>
         )}
@@ -141,7 +135,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         {style && (
           <>
             {divider}
-            {button('style', '樣式', style.open ? '收合節點樣式' : '展開節點樣式', style.onToggle, style.open)}
+            {button('style', '樣式', withKey(style.open ? '收合節點樣式' : '展開節點樣式', keys, 'toggleNodeStyle'), style.onToggle, style.open)}
           </>
         )}
         {onDeleteNode && (

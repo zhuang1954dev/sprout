@@ -14,6 +14,8 @@ import { contentToHtml } from './contentDom'
 import type { LinkTarget, SaveImage } from './contentEditor'
 import { createActions, hydrateImages, noteBackspaceListener, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
+import { formatMarker } from './inlineFormats'
+import { runShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
 import {
   NOTE_CONVERT_ACTIONS,
@@ -123,6 +125,11 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
 
   /** 快捷鍵設定「編輯中」情境的動作；編輯面板中按下時也由這裡執行 */
   const run = (action: ShortcutAction | undefined) => {
+    const marker = formatMarker(action)
+    if (marker) {
+      actions.wrap(marker)
+      return
+    }
     switch (action) {
       case 'finishEditing':
         actions.commit()
@@ -171,6 +178,8 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       case 'toggleEditFocus':
         if (!isMobile()) toggleEditFocus('node')
         break
+      default:
+        if (action) runShortcutCommand(action)
     }
   }
   useEffect(() => {
