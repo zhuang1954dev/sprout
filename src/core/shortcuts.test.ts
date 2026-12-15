@@ -66,7 +66,7 @@ describe('快捷鍵', () => {
         '全部展開備註',
         '全部收起備註',
       ],
-      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '切換焦點', '加入公式'],
+      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '切換焦點', '插入公式'],
       general: ['上一步', '下一步'],
     })
   })
@@ -77,6 +77,10 @@ describe('快捷鍵', () => {
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(14)
     expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
+  })
+
+  it('公式小視窗情境的動作名稱為「插入公式」', () => {
+    expect(SHORTCUTS.find((s) => s.action === 'addFormula')?.label).toBe('插入公式')
   })
 
   it('選擇目標情境：確認目標預設 Enter，可以設定字元鍵，不和未編輯情境衝突', () => {
