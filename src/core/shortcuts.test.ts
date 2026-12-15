@@ -3,6 +3,7 @@ import {
   addBinding,
   bindingsOf,
   CATEGORY_LABELS,
+  CONTEXT_LABELS,
   checkBinding,
   comboFromEvent,
   DEFAULT_SHORTCUT_SETTINGS,
@@ -16,6 +17,7 @@ import {
   SHORTCUT_CATEGORIES,
   SHORTCUTS,
 } from './shortcuts'
+import spec from '../../docs/specs/shortcuts.md?raw'
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => ({
   code,
@@ -191,5 +193,52 @@ describe('快捷鍵', () => {
     expect(formatCombo('Mod+Shift+Z', false)).toBe('Ctrl+Shift+Z')
     expect(formatCombo('Alt+ArrowUp', false)).toBe('Alt+↑')
     expect(formatCombo('Mod+Slash', true)).toBe('⌘/')
+  })
+})
+
+/** 規格的按鍵寫法轉成程式寫法，例如 `Ctrl/⌘+Alt+/` → `Mod+Alt+Slash`、`↑` → `ArrowUp` */
+const SPEC_KEYS: Record<string, string> = {
+  'Ctrl/⌘': 'Mod',
+  '↑': 'ArrowUp',
+  '↓': 'ArrowDown',
+  '←': 'ArrowLeft',
+  '→': 'ArrowRight',
+  空白鍵: 'Space',
+  '/': 'Slash',
+}
+
+function specCombos(cell: string): string[] {
+  if (cell === '無') return []
+  return cell.split('、').map((combo) => combo.split('+').map((part) => SPEC_KEYS[part] ?? part).join('+'))
+}
+
+/** 讀取 shortcuts.md 的預設按鍵表；空白的頁籤、情境欄同上一列 */
+function specRows() {
+  const lines = spec.split('\n')
+  const start = lines.findIndex((line) => line.startsWith('| 頁籤 | 情境 | 動作 | 預設按鍵 |'))
+  const rows: { tab: string; context: string; label: string; defaults: string[] }[] = []
+  let tab = ''
+  let context = ''
+  for (const line of lines.slice(start + 2)) {
+    if (!line.startsWith('|')) break
+    const [t, c, label, keys] = line.slice(1, -1).split('|').map((cell) => cell.trim())
+    tab = t || tab
+    context = c || context
+    rows.push({ tab, context, label, defaults: specCombos(keys) })
+  }
+  return rows
+}
+
+describe('shortcuts.md 預設按鍵表', () => {
+  it('與 SHORTCUTS 的頁籤、情境、名稱、預設按鍵一致', () => {
+    const fromCode = SHORTCUTS.map((s) => ({
+      tab: CATEGORY_LABELS[s.category],
+      context: CONTEXT_LABELS[s.context],
+      label: s.label,
+      defaults: s.defaults,
+    }))
+    const rowKey = (r: { tab: string; context: string; label: string }) => `${r.tab}｜${r.context}｜${r.label}`
+    const sort = <T extends { tab: string; context: string; label: string }>(rows: T[]) => [...rows].sort((a, b) => rowKey(a).localeCompare(rowKey(b)))
+    expect(sort(specRows())).toEqual(sort(fromCode))
   })
 })
