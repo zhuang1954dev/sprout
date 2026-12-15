@@ -29,6 +29,7 @@ import { Icon } from './Icon'
 import { Logo } from './Logo'
 import type { IconName } from './Icon'
 import { ItemMenu } from './ItemMenu'
+import { RailPopover } from './RailPopover'
 import { useShortcutCommand } from './shortcutCommands'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { useNoteTypeStore } from './noteTypeContext'
@@ -327,10 +328,26 @@ export function Sidebar(props: Props) {
     { label: '刪除', danger: true, run: () => setDeleting({ folder, count }) },
   ]
 
+  const accountMenu = [
+    {
+      label: '設定',
+      run: () => {
+        onCloseDrawer()
+        onOpenSettings()
+      },
+    },
+    { label: accountAction.label, run: accountAction.run },
+  ]
+
+  /** 頭像：點選開啟帳號選單 */
   const avatar = (
-    <span className="flex size-7.5 flex-none items-center justify-center rounded-full bg-accent text-13 text-white">
-      {account.slice(0, 1).toUpperCase()}
-    </span>
+    <ItemMenu
+      label={`${account}的帳號選單`}
+      items={accountMenu}
+      placement="right"
+      buttonClassName="flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-full border-none bg-accent p-0 font-inherit text-13 text-white"
+      trigger={account.slice(0, 1).toUpperCase()}
+    />
   )
 
   const keys = useShortcutKeys()
@@ -379,11 +396,49 @@ export function Sidebar(props: Props) {
       >
         {rail('sidebar', '展開側欄', onToggleCollapsed, withKey('展開側欄', keys, 'toggleSidebar'))}
         {rail('plus', '新增檔案', () => void done(session.create)(), withKey('新增檔案', keys, 'newFile'))}
-        {rail('canvas', '畫布', onToggleCollapsed)}
-        {rail('file', '檔案', onToggleCollapsed)}
-        <span className="mt-auto" title={account}>
-          {avatar}
-        </span>
+        <RailPopover icon="canvas" label="畫布" buttonClassName={railButton}>
+          {(close) => (
+            <>
+              <div className="mb-1 truncate px-2.5 text-12 text-subtle">{`畫布・${file.title}`}</div>
+              {file.canvases.map((item) => (
+                <div key={item.id} className={rowClass(item.id === canvas.id)}>
+                  <button
+                    type="button"
+                    className={rowButton}
+                    onClick={() => {
+                      close()
+                      void done(() => switchCanvas(store, item.id))()
+                    }}
+                  >
+                    <span className="max-w-full truncate">{item.title}</span>
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </RailPopover>
+        <RailPopover icon="file" label="檔案" buttonClassName={railButton}>
+          {(close) => (
+            <>
+              <div className="mb-1 truncate px-2.5 text-12 text-subtle">最近檔案</div>
+              <FileList
+                files={files}
+                folders={folders}
+                currentId={file.id}
+                expanded={expanded}
+                onToggle={toggleFolder}
+                onOpen={(id) => {
+                  close()
+                  void done(() => session.open(id))()
+                }}
+                sort={sort}
+                filter={filter}
+                currentFolderOnly={currentOnly}
+              />
+            </>
+          )}
+        </RailPopover>
+        <span className="mt-auto">{avatar}</span>
         {importField}
         {filterDialog}
       </nav>
@@ -529,19 +584,7 @@ export function Sidebar(props: Props) {
         <div className="flex flex-none items-center gap-2.5 border-t border-t-line-soft pt-2 pl-1.5">
           {avatar}
           <span className="min-w-0 flex-1 truncate text-14">{account}</span>
-          <ItemMenu
-            label="帳號選單"
-            items={[
-              {
-                label: '設定',
-                run: () => {
-                  onCloseDrawer()
-                  onOpenSettings()
-                },
-              },
-              { label: accountAction.label, run: accountAction.run },
-            ]}
-          />
+          <ItemMenu label="帳號選單" items={accountMenu} />
         </div>
       </nav>
       {colorFor && (
