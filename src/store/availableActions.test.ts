@@ -132,6 +132,7 @@ describe('getNoteDisplayActions', () => {
       shown: false,
       subtree: false,
       subtreeExpand: false,
+      subtreeAllExpand: false,
       showAll: false,
       hideAll: false,
     })

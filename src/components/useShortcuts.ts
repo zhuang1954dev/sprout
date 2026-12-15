@@ -165,6 +165,9 @@ export function useShortcuts(
         case 'toggleSubtreeExpanded':
           store.toggleSubtree()
           break
+        case 'toggleSubtreeAllExpanded':
+          store.toggleSubtreeAll()
+          break
         case 'showAllNotes':
           store.setAllNoteShown(true)
           break

@@ -557,6 +557,25 @@ describe('editorStore', () => {
       expect(file(store).nodes[b].noteDisplay).toBeUndefined()
     })
 
+    it('展開／收合全部子節點及其備註：展開所有層級，收合只收合選取節點，算一步', () => {
+      const { store, a, a1, root } = noted()
+      store.select(a)
+      store.toggleSubtree()
+      store.toggleSubtree()
+      store.select(root)
+      store.toggleSubtreeAll()
+      expect(file(store).nodes[a].collapsed).toBe(false)
+      expect(file(store).nodes[a1].noteDisplay).toBe('shown')
+      expect(store.getState().selectedId).toBe(root)
+      store.select(a)
+      store.toggleSubtreeAll()
+      expect(file(store).nodes[a].collapsed).toBe(true)
+      expect(file(store).nodes[a1].noteDisplay).toBeUndefined()
+      store.undo()
+      expect(file(store).nodes[a].collapsed).toBe(false)
+      expect(file(store).nodes[a1].noteDisplay).toBe('shown')
+    })
+
     it('子節點與全部：一次算一步', () => {
       const { store, a, a1, b } = noted()
       store.select(a)

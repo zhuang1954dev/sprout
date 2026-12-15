@@ -20,6 +20,7 @@ export type ShortcutAction =
   | 'addRelation'
   | 'toggleNoteShown'
   | 'toggleSubtreeExpanded'
+  | 'toggleSubtreeAllExpanded'
   | 'showAllNotes'
   | 'hideAllNotes'
   | 'undo'
@@ -51,7 +52,7 @@ export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view',
 export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
   node: '節點',
   view: '選取與檢視',
-  notes: '備註',
+  notes: '節點/備註',
   text: '編輯文字',
   general: '一般',
 }
@@ -87,6 +88,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'addRelation', context: 'node', category: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
   { action: 'toggleNoteShown', context: 'node', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'toggleSubtreeExpanded', context: 'node', category: 'notes', label: '展開／收合子節點及其備註', defaults: [] },
+  { action: 'toggleSubtreeAllExpanded', context: 'node', category: 'notes', label: '展開／收合全部子節點及其備註', defaults: [] },
   { action: 'showAllNotes', context: 'node', category: 'notes', label: '全部展開備註', defaults: [] },
   { action: 'hideAllNotes', context: 'node', category: 'notes', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },

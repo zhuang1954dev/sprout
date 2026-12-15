@@ -12,7 +12,7 @@ import { addRelation, deleteRelation, relationsOf, updateRelation } from '../cor
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
 import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
-import { canvasTargets, isNoteShown, setNoteShown, toggleSubtree } from '../core/noteDisplay'
+import { canvasTargets, isNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
 import * as tags from '../core/tags'
@@ -125,6 +125,8 @@ export interface EditorStore {
   toggleNoteShown(): void
   /** 展開／收合選取節點的子節點及其備註（含選取節點的備註）；算一步，選取與編輯狀態不變 */
   toggleSubtree(): void
+  /** 展開／收合選取節點的全部子節點及其備註：展開時所有層級取消收合，收合時只收合選取節點；算一步，選取與編輯狀態不變 */
+  toggleSubtreeAll(): void
   /** 展開或收起目前畫布所有節點與關聯線的備註；算一步 */
   setAllNoteShown(shown: boolean): void
   setLayout(layout: Layout): void
@@ -624,6 +626,9 @@ export function createEditorStore(
     },
     toggleSubtree() {
       if (state.selectedId) commitNoteDisplay(toggleSubtree(canvas(), state.selectedId, noteTypes()))
+    },
+    toggleSubtreeAll() {
+      if (state.selectedId) commitNoteDisplay(toggleSubtreeAll(canvas(), state.selectedId, noteTypes()))
     },
     setAllNoteShown(shown) {
       commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown, noteTypes()))
