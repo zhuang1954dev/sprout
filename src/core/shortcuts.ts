@@ -108,7 +108,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editMoveDown', context: 'editing', category: 'node', label: '下移', defaults: [] },
   { action: 'editDeleteNode', context: 'editing', category: 'node', label: '刪除節點', defaults: [] },
   { action: 'toggleEditFocus', context: 'editing', category: 'text', label: '切換焦點', defaults: ['F6'] },
-  { action: 'addFormula', context: 'formula', category: 'text', label: '加入公式', defaults: ['Mod+Enter'] },
+  { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
   { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]
 
