@@ -95,9 +95,18 @@ function paintNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
     const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale - root.clientTop + root.scrollTop
     return [middle - half, middle + half]
   }
+  // 隱藏的樣式標籤量不到位置：改量標籤外第一個與最後一個字
+  const tags = styleSpans(unitText(root)).flatMap(({ open, close }) => [open, close])
+  const visible = (at: number, step: 1 | -1) => {
+    let position = at
+    for (let tag = tags.find(([a, b]) => a <= position && position < b); tag; tag = tags.find(([a, b]) => a <= position && position < b)) {
+      position = step === 1 ? tag[1] : tag[0] - 1
+    }
+    return position
+  }
   for (const { line } of lines) {
-    const first = lineBox(line[0])
-    const last = lineBox(line[1] - 1)
+    const first = lineBox(visible(line[0], 1))
+    const last = lineBox(visible(line[1] - 1, -1))
     if (!first || !last) continue
     const top = first[0]
     const height = last[1] - top

@@ -1,7 +1,7 @@
 import type { AutoNumberResult } from './autoNumber'
 import type { TextStyle } from './inlineMarks'
 import { parseInline, parseTextStyle, textStyleSpans, textStyleTag } from './inlineMarks'
-import { noteLineRanges } from './noteLineEdit'
+import { noteBackspace, noteLineRanges } from './noteLineEdit'
 import { formulaRanges } from './plainTextFormula'
 
 /** 要修改的項目：有值為設定，值為 undefined 為移除（「預設」）；沒有列出的項目不變 */
@@ -113,6 +113,17 @@ export function removeEmptyTextStyles(text: string): string {
   }
 }
 
+/**
+ * 游標前緊接著文字樣式的開頭標籤時，退到第一個開頭標籤之前的位置；
+ * 例：`> <span …>重點</span>` 游標在「重」前面，退到 `> ` 後面（備註行的 Backspace 照游標在記號後處理）
+ */
+export function beforeOpenTags(text: string, at: number): number {
+  const opens = textStyleSpans(text).map(({ open }) => open)
+  let position = at
+  for (let tag = opens.find(([, b]) => b === position); tag; tag = opens.find(([, b]) => b === position)) position = tag[0]
+  return position
+}
+
 const isLowSurrogate = (c: string | undefined) => c !== undefined && c >= '\udc00' && c <= '\udfff'
 
 /**
@@ -122,6 +133,12 @@ const isLowSurrogate = (c: string | undefined) => c !== undefined && c >= '\udc0
  * 有選取（[start, end)）：刪掉範圍內標籤以外的字。
  * 刪除範圍和標籤沒有相鄰或重疊時回傳 null（照一般刪除）；沒有字可刪時不改變文字
  */
+/** Backspace：備註行記號後（含越過開頭標籤）移除記號，否則刪除時保留文字樣式標籤 */
+export function styledBackspace(text: string, start: number, end: number): AutoNumberResult | null {
+  const caret = start === end ? beforeOpenTags(text, start) : start
+  return noteBackspace(text, caret, start === end ? caret : end) ?? deleteKeepingTags(text, start, end, true)
+}
+
 export function deleteKeepingTags(text: string, start: number, end: number, backward: boolean): AutoNumberResult | null {
   const tags = textStyleSpans(text).flatMap(({ open, close }) => [open, close])
   if (tags.length === 0) return null
