@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
 import { formatLink } from '../core/linkSyntax'
-import type { Segment } from '../core/model'
+import type { Segment, TextAlign } from '../core/model'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditPanelMode } from '../storage/editPanelMode'
@@ -44,6 +44,7 @@ import { resolveNoteStyle } from '../core/note'
 import { hasNoteLines, imageOrder, labelOf, splitNoteLines } from '../core/noteLines'
 import { relationsOf } from '../core/relations'
 import { useShortcutStore } from './shortcutKeys'
+import { runShortcutCommand, useShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
 import { SidePanel } from './SidePanel'
 import { NodeStyleFields, styleOptionClass } from './StylePanel'
@@ -80,6 +81,21 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
     if (next === 'render' && !isMobile()) focusNodeEditor(ref.current)
     saveMode(next)
   }
+
+  const setAlign = (align: TextAlign) => {
+    if (relation) return false
+    store.setStyle({ align })
+  }
+  useShortcutCommand('alignLeft', () => setAlign('left'))
+  useShortcutCommand('alignCenter', () => setAlign('center'))
+  useShortcutCommand('alignRight', () => setAlign('right'))
+  useShortcutCommand('toggleNodeStyle', () => {
+    if (relation) return false
+    setStyleOpen((open) => !open)
+  })
+  useShortcutCommand('showSource', () => setMode('source'))
+  useShortcutCommand('showRender', () => setMode('render'))
+  useShortcutCommand('showBoth', () => setMode('both'))
 
   const noteTypes = useNoteTypes()
   const split = splitNoteLines(content)
@@ -303,7 +319,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         toggleEditFocus('panel')
         break
       default:
-        runEditingAction(action)
+        if (!runShortcutCommand(action)) runEditingAction(action)
     }
   }
 

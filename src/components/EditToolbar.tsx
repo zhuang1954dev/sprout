@@ -29,10 +29,10 @@ interface Props {
   onDeleteNode?: () => void
 }
 
-const ALIGNS: { icon: IconName; label: string; value: TextAlign }[] = [
-  { icon: 'alignLeft', label: '靠左', value: 'left' },
-  { icon: 'alignCenter', label: '置中', value: 'center' },
-  { icon: 'alignRight', label: '靠右', value: 'right' },
+const ALIGNS: { icon: IconName; label: string; value: TextAlign; action: ShortcutAction }[] = [
+  { icon: 'alignLeft', label: '靠左', value: 'left', action: 'alignLeft' },
+  { icon: 'alignCenter', label: '置中', value: 'center', action: 'alignCenter' },
+  { icon: 'alignRight', label: '靠右', value: 'right', action: 'alignRight' },
 ]
 
 const NOTE_CONVERTS: { icon: IconName; label: string; action: ShortcutAction; mode: NoteConvertMode }[] = [
@@ -107,8 +107,8 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         {align && (
           <>
             {divider}
-            {ALIGNS.map(({ icon, label, value }) =>
-              button(icon, label, label, () => align.onChange(value), (align.value ?? 'center') === value),
+            {ALIGNS.map(({ icon, label, value, action }) =>
+              button(icon, label, withKey(label, keys, action), () => align.onChange(value), (align.value ?? 'center') === value),
             )}
           </>
         )}
@@ -135,7 +135,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         {style && (
           <>
             {divider}
-            {button('style', '樣式', style.open ? '收合節點樣式' : '展開節點樣式', style.onToggle, style.open)}
+            {button('style', '樣式', withKey(style.open ? '收合節點樣式' : '展開節點樣式', keys, 'toggleNodeStyle'), style.onToggle, style.open)}
           </>
         )}
         {onDeleteNode && (
