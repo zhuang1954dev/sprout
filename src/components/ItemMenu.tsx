@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
 export interface MenuItem {
@@ -12,19 +12,25 @@ export interface MenuItem {
 const MORE_BUTTON =
   'flex size-8 flex-none cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 text-subtle hover:bg-sidebar-active mobile:size-10'
 
-/** 「⋯」按鈕與下拉選單；點選單外或按 Esc 關閉。icon、buttonClassName 可換成其他按鈕 */
+/** 「⋯」按鈕與下拉選單；點選單外或按 Esc 關閉。icon、trigger、buttonClassName 可換成其他按鈕 */
 export function ItemMenu({
   label,
   items,
   icon = 'more',
+  trigger,
   buttonClassName = MORE_BUTTON,
   disabled,
+  placement = 'below',
 }: {
   label: string
   items: MenuItem[]
   icon?: IconName
+  /** 按鈕內容；省略時顯示 icon */
+  trigger?: ReactNode
   buttonClassName?: string
   disabled?: boolean
+  /** below：按鈕下方（放不下時上方）靠右對齊；right：按鈕右邊，靠按鈕底部往上展開 */
+  placement?: 'below' | 'right'
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const [position, setPosition] = useState<CSSProperties | null>(null)
@@ -42,6 +48,10 @@ export function ItemMenu({
 
   const open = () => {
     const rect = button.current!.getBoundingClientRect()
+    if (placement === 'right') {
+      setPosition({ left: rect.right + 4, bottom: Math.max(8, window.innerHeight - rect.bottom) })
+      return
+    }
     const below = rect.bottom + 200 < window.innerHeight
     setPosition({
       right: Math.max(8, window.innerWidth - rect.right),
@@ -67,7 +77,7 @@ export function ItemMenu({
           else open()
         }}
       >
-        <Icon name={icon} />
+        {trigger ?? <Icon name={icon} />}
       </button>
       {position && (
         <>
