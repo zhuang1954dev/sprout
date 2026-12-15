@@ -4,13 +4,11 @@ import { mergeStyle, sanitizeStyle } from './nodeStyle'
 
 export const MAX_NOTE_TYPE_NAME_LENGTH = 20
 
-/** 備註類型：備註只記 ID，名稱與預設展開記在帳號的類型清單 */
+/** 備註類型：備註只記 ID，名稱與預設樣式記在帳號的類型清單 */
 export interface NoteType {
   id: string
   /** 去掉前後空白後不是空的，最多 20 個字；不分大小寫不重複 */
   name: string
-  /** 這個類型的備註預設在畫布上展開 */
-  expanded: boolean
   /** 這個類型的備註預設樣式（項目同節點樣式）；沒有設定的項目用備註框的預設外觀（淺灰底） */
   style: NodeStyle
 }
@@ -18,14 +16,14 @@ export interface NoteType {
 /** 備註類型設定：跟著帳號跨裝置同步，整份以 updatedAt 較晚的為準 */
 export interface NoteTypeSettings {
   /** 「無類型」：沒有類型或類型已不存在的備註 */
-  untyped: { expanded: boolean; style: NodeStyle }
+  untyped: { style: NodeStyle }
   /** 依顯示順序 */
   types: NoteType[]
   updatedAt: number
 }
 
 export const DEFAULT_NOTE_TYPE_SETTINGS: NoteTypeSettings = {
-  untyped: { expanded: false, style: {} },
+  untyped: { style: {} },
   types: [],
   updatedAt: 0,
 }
@@ -47,11 +45,6 @@ export function noteTypeOf(settings: NoteTypeSettings, id: string | undefined): 
   return id === undefined ? undefined : settings.types.find((type) => type.id === id)
 }
 
-/** 類型的備註預設是否展開；沒有類型或類型已被刪除時依「無類型」 */
-export function isNoteTypeExpanded(settings: NoteTypeSettings, id: string | undefined): boolean {
-  return (noteTypeOf(settings, id) ?? settings.untyped).expanded
-}
-
 function checkName(settings: NoteTypeSettings, name: string, exceptId?: string): string | NoteTypeNameError {
   const normalized = normalizeNoteTypeName(name)
   if (normalized === null) return 'invalid'
@@ -60,11 +53,11 @@ function checkName(settings: NoteTypeSettings, name: string, exceptId?: string):
   return taken ? 'duplicate' : normalized
 }
 
-/** 新增類型，加在最後；新類型預設不展開 */
+/** 新增類型，加在最後 */
 export function addNoteType(settings: NoteTypeSettings, name: string, now: number, id: string = createId()): NoteTypeResult {
   const checked = checkName(settings, name)
   if (checked === 'invalid' || checked === 'duplicate') return { ok: false, reason: checked }
-  return { ok: true, settings: { ...settings, types: [...settings.types, { id, name: checked, expanded: false, style: {} }], updatedAt: now } }
+  return { ok: true, settings: { ...settings, types: [...settings.types, { id, name: checked, style: {} }], updatedAt: now } }
 }
 
 /** 類型改名；名稱沒有改變或類型不存在時回傳原設定 */
@@ -81,17 +74,6 @@ export function renameNoteType(settings: NoteTypeSettings, id: string, name: str
 export function removeNoteType(settings: NoteTypeSettings, id: string, now: number): NoteTypeSettings {
   if (!noteTypeOf(settings, id)) return settings
   return { ...settings, types: settings.types.filter((type) => type.id !== id), updatedAt: now }
-}
-
-/** 設定類型（id 為 null 時為無類型）的備註是否預設展開 */
-export function setNoteTypeExpanded(settings: NoteTypeSettings, id: string | null, expanded: boolean, now: number): NoteTypeSettings {
-  if (id === null) {
-    if (settings.untyped.expanded === expanded) return settings
-    return { ...settings, untyped: { ...settings.untyped, expanded }, updatedAt: now }
-  }
-  const type = noteTypeOf(settings, id)
-  if (!type || type.expanded === expanded) return settings
-  return updateType(settings, id, { expanded }, now)
 }
 
 /** 類型（沒有類型或類型已被刪除時為無類型）的預設樣式 */
@@ -122,17 +104,15 @@ export function parseNoteTypeSettings(value: unknown): NoteTypeSettings | undefi
   const { untyped, types, updatedAt } = value as Record<string, unknown>
   if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt) || !Array.isArray(types)) return undefined
   if (typeof untyped !== 'object' || untyped === null) return undefined
-  const untypedExpanded = (untyped as Record<string, unknown>).expanded
-  if (typeof untypedExpanded !== 'boolean') return undefined
   const untypedStyle = sanitizeStyle((untyped as Record<string, unknown>).style)
-  let settings: NoteTypeSettings = { untyped: { expanded: untypedExpanded, style: untypedStyle }, types: [], updatedAt }
+  let settings: NoteTypeSettings = { untyped: { style: untypedStyle }, types: [], updatedAt }
   for (const item of types) {
     if (typeof item !== 'object' || item === null) continue
-    const { id, name, expanded, style } = item as Record<string, unknown>
-    if (typeof id !== 'string' || !id || typeof name !== 'string' || typeof expanded !== 'boolean') continue
+    const { id, name, style } = item as Record<string, unknown>
+    if (typeof id !== 'string' || !id || typeof name !== 'string') continue
     if (settings.types.some((type) => type.id === id)) continue
     const added = addNoteType(settings, name, updatedAt, id)
-    if (added.ok) settings = setNoteTypeStyle(setNoteTypeExpanded(added.settings, id, expanded, updatedAt), id, sanitizeStyle(style), updatedAt)
+    if (added.ok) settings = setNoteTypeStyle(added.settings, id, sanitizeStyle(style), updatedAt)
   }
   return { ...settings, updatedAt }
 }

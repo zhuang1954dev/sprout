@@ -223,7 +223,7 @@ export interface EditorStoreOptions {
   onNodeLimit?: () => void
   /** 貼上或套用 Markdown 時新增標籤所用的顏色（依序使用）；預設為預設色票的第 2～7 色 */
   tagColors?: () => readonly string[]
-  /** 帳號的備註類型設定：貼上時不在其中的類型改為無類型；備註顯示依類型預設展開 */
+  /** 帳號的備註類型設定：貼上時不在其中的類型改為無類型 */
   noteTypes?: () => NoteTypeSettings
 }
 
@@ -622,16 +622,16 @@ export function createEditorStore(
       if (!target) return
       const item = target.kind === 'node' ? canvas().nodes[target.id] : relationsOf(canvas())[target.id]
       if (!item?.note) return
-      commitNoteDisplay(setNoteShown(canvas(), [target], !isNoteShown(item, noteTypes()), noteTypes()))
+      commitNoteDisplay(setNoteShown(canvas(), [target], !isNoteShown(item)))
     },
     toggleSubtree() {
-      if (state.selectedId) commitNoteDisplay(toggleSubtree(canvas(), state.selectedId, noteTypes()))
+      if (state.selectedId) commitNoteDisplay(toggleSubtree(canvas(), state.selectedId))
     },
     toggleSubtreeAll() {
-      if (state.selectedId) commitNoteDisplay(toggleSubtreeAll(canvas(), state.selectedId, noteTypes()))
+      if (state.selectedId) commitNoteDisplay(toggleSubtreeAll(canvas(), state.selectedId))
     },
     setAllNoteShown(shown) {
-      commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown, noteTypes()))
+      commitNoteDisplay(setNoteShown(canvas(), canvasTargets(canvas()), shown))
     },
     setLayout(layout) {
       applyCanvas(ops.setLayout(canvas(), layout))

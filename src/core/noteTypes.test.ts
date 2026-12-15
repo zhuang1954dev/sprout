@@ -3,12 +3,10 @@ import type { NoteTypeSettings } from './noteTypes'
 import {
   addNoteType,
   DEFAULT_NOTE_TYPE_SETTINGS,
-  isNoteTypeExpanded,
   noteTypeOf,
   parseNoteTypeSettings,
   removeNoteType,
   renameNoteType,
-  setNoteTypeExpanded,
   setNoteTypeStyle,
   noteTypeStyleOf,
 } from './noteTypes'
@@ -22,15 +20,15 @@ function withTypes(...names: string[]): NoteTypeSettings {
 }
 
 describe('noteTypes', () => {
-  it('新增類型加在最後，名稱去掉前後空白，預設不展開', () => {
+  it('新增類型加在最後，名稱去掉前後空白', () => {
     const result = addNoteType(withTypes('說明'), '  待辦 事項 ', 5, 'x')
     expect(result).toEqual({
       ok: true,
       settings: {
-        untyped: { expanded: false, style: {} },
+        untyped: { style: {} },
         types: [
-          { id: 't1', name: '說明', expanded: false, style: {} },
-          { id: 'x', name: '待辦 事項', expanded: false, style: {} },
+          { id: 't1', name: '說明', style: {} },
+          { id: 'x', name: '待辦 事項', style: {} },
         ],
         updatedAt: 5,
       },
@@ -58,46 +56,34 @@ describe('noteTypes', () => {
   })
 
   it('刪除類型後，記錄這個類型的備註視為無類型', () => {
-    const settings = setNoteTypeExpanded(withTypes('說明'), 't1', true, 2)
-    expect(isNoteTypeExpanded(settings, 't1')).toBe(true)
+    const settings = withTypes('說明')
     const removed = removeNoteType(settings, 't1', 3)
     expect(removed.types).toEqual([])
     expect(removed.updatedAt).toBe(3)
     expect(noteTypeOf(removed, 't1')).toBeUndefined()
-    expect(isNoteTypeExpanded(removed, 't1')).toBe(false)
     expect(removeNoteType(removed, 't1', 4)).toBe(removed)
-  })
-
-  it('預設展開：類型與無類型各自設定，沒有改變時回傳原設定', () => {
-    const settings = withTypes('說明')
-    const untyped = setNoteTypeExpanded(settings, null, true, 2)
-    expect(isNoteTypeExpanded(untyped, undefined)).toBe(true)
-    expect(isNoteTypeExpanded(untyped, 't1')).toBe(false)
-    expect(setNoteTypeExpanded(untyped, null, true, 3)).toBe(untyped)
-    expect(setNoteTypeExpanded(settings, 't1', false, 3)).toBe(settings)
-    expect(setNoteTypeExpanded(settings, 'missing', true, 3)).toBe(settings)
   })
 
   it('解析外部資料：略過不正確或重複的類型', () => {
     expect(
       parseNoteTypeSettings({
-        untyped: { expanded: true, style: {} },
+        untyped: { style: {} },
         types: [
-          { id: 'a', name: '說明', expanded: true, style: {} },
-          { id: 'a', name: '重複 ID', expanded: false, style: {} },
-          { id: 'b', name: '說明', expanded: false, style: {} },
-          { id: 'c', name: '', expanded: false, style: {} },
-          { id: 'd', name: '待辦', expanded: 'yes' },
+          { id: 'a', name: '說明', style: {} },
+          { id: 'a', name: '重複 ID', style: {} },
+          { id: 'b', name: '說明', style: {} },
+          { id: 'c', name: '', style: {} },
+          { id: 'd', name: 3 },
           null,
-          { id: 'e', name: '待辦', expanded: false, style: {} },
+          { id: 'e', name: '待辦', style: {} },
         ],
         updatedAt: 9,
       }),
     ).toEqual({
-      untyped: { expanded: true, style: {} },
+      untyped: { style: {} },
       types: [
-        { id: 'a', name: '說明', expanded: true, style: {} },
-        { id: 'e', name: '待辦', expanded: false, style: {} },
+        { id: 'a', name: '說明', style: {} },
+        { id: 'e', name: '待辦', style: {} },
       ],
       updatedAt: 9,
     })
@@ -105,9 +91,9 @@ describe('noteTypes', () => {
 
   it('解析外部資料：格式不正確時為 undefined', () => {
     expect(parseNoteTypeSettings(undefined)).toBeUndefined()
-    expect(parseNoteTypeSettings({ untyped: { expanded: false, style: {} }, types: [] })).toBeUndefined()
-    expect(parseNoteTypeSettings({ untyped: {}, types: [], updatedAt: 1 })).toBeUndefined()
-    expect(parseNoteTypeSettings({ untyped: { expanded: false, style: {} }, types: {}, updatedAt: 1 })).toBeUndefined()
+    expect(parseNoteTypeSettings({ untyped: { style: {} }, types: [] })).toBeUndefined()
+    expect(parseNoteTypeSettings({ untyped: null, types: [], updatedAt: 1 })).toBeUndefined()
+    expect(parseNoteTypeSettings({ untyped: { style: {} }, types: {}, updatedAt: 1 })).toBeUndefined()
   })
 })
 
@@ -133,10 +119,10 @@ describe('備註類型樣式', () => {
 
   it('讀取外部資料時樣式只保留合法欄位，沒有樣式時為空', () => {
     const parsed = parseNoteTypeSettings({
-      untyped: { expanded: false, style: { fontSize: 16, shape: 'star' } },
+      untyped: { style: { fontSize: 16, shape: 'star' } },
       types: [
-        { id: 'a', name: '說明', expanded: true, style: { background: '#ffffff', borderWidth: 9 } },
-        { id: 'b', name: '待辦', expanded: false },
+        { id: 'a', name: '說明', style: { background: '#ffffff', borderWidth: 9 } },
+        { id: 'b', name: '待辦' },
       ],
       updatedAt: 3,
     })!

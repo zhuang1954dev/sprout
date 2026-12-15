@@ -20,7 +20,7 @@ export interface ClipNode {
   note?: Segment[]
   /** 備註的類型 ID；無類型時省略 */
   noteType?: string
-  /** 備註手動設定的展開狀態；依類型預設時省略 */
+  /** 備註的展開狀態；收起時省略 */
   noteDisplay?: NoteDisplay
   /** 備註自己的樣式；沒有時省略 */
   noteStyle?: NodeStyle
