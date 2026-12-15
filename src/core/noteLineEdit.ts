@@ -56,15 +56,3 @@ export function noteBackspace(text: string, start: number, end: number): AutoNum
   if (marker === 0 || start === lineStart || start > lineStart + marker) return null
   return { edits: [{ at: lineStart, remove: marker, insert: '' }], caret: lineStart }
 }
-
-/**
- * 游標（沒有選取）落在備註行記號範圍內（記號之前、記號中間）時要移到的位置；不需移動時回傳 null。
- * - 一般情況移到記號之後（畫面上的行首）
- * - left 為按 ← 從行首往左移入：移到上一行行尾（第一行則留在記號之後）
- */
-export function noteCaret(text: string, pos: number, left: boolean): number | null {
-  const lineStart = lineStartOf(text, pos)
-  const end = lineStart + markerLength(text.slice(lineStart, lineEndOf(text, pos)))
-  if (pos >= end) return null
-  return left && lineStart > 0 ? lineStart - 1 : end
-}
