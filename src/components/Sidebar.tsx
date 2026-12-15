@@ -29,6 +29,8 @@ import { Icon } from './Icon'
 import { Logo } from './Logo'
 import type { IconName } from './Icon'
 import { ItemMenu } from './ItemMenu'
+import { useShortcutCommand } from './shortcutCommands'
+import { useShortcutKeys, withKey } from './shortcutKeys'
 import { useNoteTypeStore } from './noteTypeContext'
 import { showToast } from './toast'
 import { panelButton, rowButton, rowClass } from './ui'
@@ -329,9 +331,28 @@ export function Sidebar(props: Props) {
     </span>
   )
 
+  const keys = useShortcutKeys()
+  useShortcutCommand('newFile', () => void done(session.create)())
+  useShortcutCommand('newCanvas', () => void done(() => addCanvas(store))())
+  useShortcutCommand('importFile', () => importInput.current?.click())
+
+  /** 側欄收合時也保留，讓「匯入檔案」快捷鍵可以開啟選擇檔案 */
+  const importField = (
+    <input
+      ref={importInput}
+      type="file"
+      accept=".json,application/json,.zip,application/zip"
+      hidden
+      onChange={(e) => {
+        void importJson(e.target.files?.[0])
+        e.target.value = ''
+      }}
+    />
+  )
+
   if (collapsed && !drawerOpen) {
-    const rail = (icon: IconName, label: string, run: () => void) => (
-      <button type="button" className={railButton} aria-label={label} title={label} onClick={run}>
+    const rail = (icon: IconName, label: string, run: () => void, title = label) => (
+      <button type="button" className={railButton} aria-label={label} title={title} onClick={run}>
         <Icon name={icon} />
       </button>
     )
@@ -340,13 +361,14 @@ export function Sidebar(props: Props) {
         aria-label="檔案與畫布"
         className="flex w-14 flex-none flex-col items-center gap-1.5 border-r border-r-line-soft bg-sidebar py-3 mobile:hidden"
       >
-        {rail('sidebar', '展開側欄', onToggleCollapsed)}
-        {rail('plus', '新增檔案', () => void done(session.create)())}
+        {rail('sidebar', '展開側欄', onToggleCollapsed, withKey('展開側欄', keys, 'toggleSidebar'))}
+        {rail('plus', '新增檔案', () => void done(session.create)(), withKey('新增檔案', keys, 'newFile'))}
         {rail('canvas', '畫布', onToggleCollapsed)}
         {rail('file', '檔案', onToggleCollapsed)}
         <span className="mt-auto" title={account}>
           {avatar}
         </span>
+        {importField}
       </nav>
     )
   }
@@ -369,7 +391,7 @@ export function Sidebar(props: Props) {
       >
         <div className="flex h-10 flex-none items-center justify-between pr-1 pl-2.5">
           <span className="flex items-center gap-1.5 text-16 font-semibold"><Logo />Sprout</span>
-          <button type="button" className={`${railButton} mobile:hidden`} aria-label="收合側欄" title="收合側欄" onClick={onToggleCollapsed}>
+          <button type="button" className={`${railButton} mobile:hidden`} aria-label="收合側欄" title={withKey('收合側欄', keys, 'toggleSidebar')} onClick={onToggleCollapsed}>
             <Icon name="sidebar" />
           </button>
         </div>
@@ -385,16 +407,7 @@ export function Sidebar(props: Props) {
           <Icon name="folder" size={18} />
           新增資料夾
         </button>
-        <input
-          ref={importInput}
-          type="file"
-          accept=".json,application/json,.zip,application/zip"
-          hidden
-          onChange={(e) => {
-            void importJson(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
+        {importField}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {section(
             `畫布・${file.title}`,

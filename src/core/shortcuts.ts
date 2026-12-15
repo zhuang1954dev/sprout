@@ -49,6 +49,10 @@ export type ShortcutAction =
   | 'centerView'
   | 'zoomIn'
   | 'zoomOut'
+  | 'toggleSidebar'
+  | 'newFile'
+  | 'newCanvas'
+  | 'importFile'
   | 'confirmTarget'
 
 /** 快捷鍵設定頁的類別頁籤 */
@@ -105,6 +109,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'hideAllNotes', context: 'node', category: 'notes', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
+  { action: 'toggleSidebar', context: 'node', category: 'general', label: '收合／展開側欄', defaults: [] },
+  { action: 'newFile', context: 'node', category: 'general', label: '新增檔案', defaults: [] },
+  { action: 'newCanvas', context: 'node', category: 'general', label: '新增畫布', defaults: [] },
+  { action: 'importFile', context: 'node', category: 'general', label: '匯入檔案', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
   { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
