@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  clearDraft,
   commitEditing,
   currentDraft,
   focusEditor,
@@ -15,6 +16,15 @@ import {
 } from './editorBridge'
 
 describe('editorBridge', () => {
+  it('clearDraft 後 currentDraft 為 null（下一個編輯不會讀到上一個的內容）', () => {
+    const unregister = registerEditor({ commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() })
+    publishDraft([{ type: 'text', text: 'A' }], {})
+    expect(currentDraft()).toEqual([{ type: 'text', text: 'A' }])
+    clearDraft()
+    expect(currentDraft()).toBeNull()
+    unregister()
+  })
+
   it('commitEditing 確認目前註冊的編輯器；取消註冊後不再呼叫', () => {
     const editor = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
     const unregister = registerEditor(editor)
