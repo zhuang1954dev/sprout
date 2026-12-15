@@ -122,7 +122,7 @@ function findSpanClose(text: string, from: number, limit: number): number {
 }
 
 /** 一組文字樣式標籤：開始標籤與結束標籤在原始文字中的範圍、style 屬性原文 */
-interface SpanPair {
+export interface SpanPair {
   open: [number, number]
   close: [number, number]
   raw: string
@@ -243,6 +243,25 @@ export function parseInline(text: string): InlineLeaf[] {
 /** 原始文字中記號字元的範圍（編輯時加淺色標示） */
 export function inlineMarkers(text: string): [number, number][] {
   return parse(text).markers.sort((a, b) => a[0] - b[0])
+}
+
+/** 移除文字樣式標籤、保留文字（例如只顯示純文字的地方） */
+export function stripTextStyles(text: string): string {
+  const cuts = textStyleSpans(text)
+    .flatMap(({ open, close }) => [open, close])
+    .sort((a, b) => a[0] - b[0])
+  let result = ''
+  let from = 0
+  for (const [a, b] of cuts) {
+    result += text.slice(from, a)
+    from = b
+  }
+  return result + text.slice(from)
+}
+
+/** 文字中的文字樣式標籤，外層在前 */
+export function textStyleSpans(text: string): SpanPair[] {
+  return parse(text).spans
 }
 
 /**

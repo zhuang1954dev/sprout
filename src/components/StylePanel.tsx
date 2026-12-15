@@ -6,7 +6,7 @@ import { relationsOf } from '../core/relations'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing } from './editorBridge'
+import { commitEditing, inputEditor } from './editorBridge'
 import { useCoverHeight } from './useCoverHeight'
 import { ColorPicker } from './ColorPicker'
 import { usePalette } from './paletteContext'
@@ -223,15 +223,23 @@ export function NodeStyleFields({ store, node, optionClass, keepEditing, items, 
         items={items}
         mobileOnly={mobileOnly}
         inline={inline}
-        onPreview={store.previewStyle}
+        onPreview={(patch) => {
+          // 編輯中選取了文字時，文字色只套用到選取的文字，不預覽整個節點
+          if (keepEditing && isTextPatch(patch) && inputEditor()?.hasSelection?.()) return
+          store.previewStyle(patch)
+        }}
         onChange={(patch) => {
           if (!keepEditing) commitEditing()
+          else if (isTextPatch(patch) && inputEditor()?.applyTextStyle?.(patch)) return
           store.setStyle(patch)
         }}
       />
     </div>
   )
 }
+
+/** 只修改文字色、字體大小（編輯中可以只套用到選取的文字） */
+const isTextPatch = (patch: Partial<NodeStyle>) => Object.keys(patch).every((key) => key === 'color' || key === 'fontSize')
 
 const NODE_FALLBACKS: StyleFallbacks = { background: '#ffffff', color: '#1a202c', borderColor: '#a8a59c' }
 
