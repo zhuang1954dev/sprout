@@ -86,17 +86,21 @@ function paintNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
   const images: string[] = []
   const positions: string[] = []
   const sizes: string[] = []
+  /** 某個字所在的視覺行，回傳 [上緣, 下緣]（編輯器座標）；取最後一個矩形，避開 Safari 在上一行行尾多給的矩形 */
+  const lineBox = (at: number): [number, number] | null => {
+    const rects = unitRange(root, [at, at + 1]).getClientRects()
+    const rect = rects[rects.length - 1]
+    if (!rect) return null
+    const half = Number.isNaN(lineHeight) ? rect.height / scale / 2 : lineHeight / 2
+    const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale - root.clientTop + root.scrollTop
+    return [middle - half, middle + half]
+  }
   for (const { line } of lines) {
-    let top = Infinity
-    let bottom = -Infinity
-    for (const rect of unitRange(root, line).getClientRects()) {
-      const half = Number.isNaN(lineHeight) ? rect.height / scale / 2 : lineHeight / 2
-      const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale - root.clientTop + root.scrollTop
-      top = Math.min(top, middle - half)
-      bottom = Math.max(bottom, middle + half)
-    }
-    if (top === Infinity) continue
-    const height = bottom - top
+    const first = lineBox(line[0])
+    const last = lineBox(line[1] - 1)
+    if (!first || !last) continue
+    const top = first[0]
+    const height = last[1] - top
     images.push(fill('var(--color-note-line-border)'), fill('var(--color-note-line)'))
     positions.push(`0 ${top}px`, `0 ${top}px`)
     sizes.push(`${NOTE_BORDER}px ${height}px`, `100% ${height}px`)
