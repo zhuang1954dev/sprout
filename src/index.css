@@ -117,9 +117,15 @@
     color: var(--color-faint);
   }
 
-  /* 編輯中備註行的 > 記號：隱藏且不佔寬度 */
-  [data-note-marker] {
-    font-size: 0;
-    line-height: 0;
+  ::highlight(mind-note-marker) {
+    color: transparent;
+  }
+
+  /* 編輯中的備註行：佔滿一行寬度；左邊留白與首行縮排由程式依記號寬度設定，自動換行的部分與第一行文字對齊 */
+  [data-note-line] {
+    display: inline-block;
+    width: 100%;
+    box-sizing: border-box;
+    vertical-align: top;
   }
 }

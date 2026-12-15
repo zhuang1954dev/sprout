@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyTextEdits } from './autoNumber'
-import { noteBackspace, noteCaret, noteLineRanges, noteNewLine } from './noteLineEdit'
+import { noteBackspace, noteLineRanges, noteNewLine } from './noteLineEdit'
 
 describe('noteLineRanges', () => {
   it('找出以 > 開頭的行與記號範圍', () => {
@@ -59,27 +59,5 @@ describe('noteBackspace', () => {
     expect(run('需求\n> 訪談', 3)).toBeNull()
     expect(run('> 訪談', 2, 3)).toBeNull()
     expect(run('需求', 1)).toBeNull()
-  })
-})
-
-describe('noteCaret', () => {
-  it('游標在記號之前或中間：移到記號之後', () => {
-    expect(noteCaret('需求\n> 訪談', 3, false)).toBe(5)
-    expect(noteCaret('需求\n> 訪談', 4, false)).toBe(5)
-    expect(noteCaret('>', 0, false)).toBe(1)
-  })
-
-  it('按 ← 從行首往左移入：移到上一行行尾', () => {
-    expect(noteCaret('需求\n> 訪談', 4, true)).toBe(2)
-  })
-
-  it('第一行按 ← 移入：留在記號之後', () => {
-    expect(noteCaret('> 訪談', 1, true)).toBe(2)
-  })
-
-  it('游標在記號之後或不是備註行：不移動', () => {
-    expect(noteCaret('需求\n> 訪談', 5, false)).toBeNull()
-    expect(noteCaret('需求\n> 訪談', 0, false)).toBeNull()
-    expect(noteCaret('\\> 文字', 0, false)).toBeNull()
   })
 })
