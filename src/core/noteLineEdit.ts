@@ -36,8 +36,7 @@ export function noteLineRanges(text: string): NoteLineRange[] {
 
 /**
  * 在 [start, end] 按「換行」時接續備註；不適用時回傳 null，由呼叫端做一般換行。
- * - 備註行換行：下一行補上「> 」
- * - 只有記號的備註行（「>」「> 」）換行：移除記號，游標留在這一行
+ * - 備註行換行（含只有記號的備註行）：下一行補上「> 」
  * - 游標在記號之前、選取範圍跨行：不適用
  */
 export function noteNewLine(text: string, start: number, end: number): AutoNumberResult | null {
@@ -46,9 +45,6 @@ export function noteNewLine(text: string, start: number, end: number): AutoNumbe
   if (end > lineEnd) return null
   const marker = markerLength(text.slice(lineStart, lineEnd))
   if (marker === 0 || start < lineStart + marker) return null
-  if (start === end && lineStart + marker === lineEnd) {
-    return { edits: [{ at: lineStart, remove: marker, insert: '' }], caret: lineStart }
-  }
   return { edits: [{ at: start, remove: end - start, insert: '\n> ' }], caret: start + 3 }
 }
 

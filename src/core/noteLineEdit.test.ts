@@ -30,9 +30,9 @@ describe('noteNewLine', () => {
     expect(run('> 訪談紀錄', 3, 5)).toEqual({ text: '> 訪\n> 錄', caret: 6 })
   })
 
-  it('只有記號的備註行：移除記號', () => {
-    expect(run('> 訪談\n> ', 7)).toEqual({ text: '> 訪談\n', caret: 5 })
-    expect(run('> 訪談\n>', 6)).toEqual({ text: '> 訪談\n', caret: 5 })
+  it('只有記號的備註行：同樣補上「> 」，不移除記號', () => {
+    expect(run('> 訪談\n> ', 7)).toEqual({ text: '> 訪談\n> \n> ', caret: 10 })
+    expect(run('> 訪談\n>', 6)).toEqual({ text: '> 訪談\n>\n> ', caret: 9 })
   })
 
   it('一般行、游標在記號之前、選取跨行：不適用', () => {
