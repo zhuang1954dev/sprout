@@ -52,6 +52,12 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      // debug.html：開發用的編輯區診斷頁（App 不連到這裡）
+      input: { main: 'index.html', debug: 'debug.html' },
+    },
+  },
   test: {
     environment: 'node',
   },
