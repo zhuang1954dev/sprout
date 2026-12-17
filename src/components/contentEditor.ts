@@ -488,6 +488,17 @@ export function createActions(
 
 export type ContentEditorActions = ReturnType<typeof createActions>
 
+/**
+ * 按下 Backspace 時就先交給備註記號與文字樣式標籤的規則：
+ * iOS Safari 游標前是隱藏的標籤時不送出 beforeinput，只有 keydown
+ */
+export function backspaceKeyListener(actions: ContentEditorActions) {
+  return (e: KeyboardEvent) => {
+    if (e.isComposing || e.key !== 'Backspace' || e.altKey || e.metaKey || e.ctrlKey) return
+    if (actions.backspace()) e.preventDefault()
+  }
+}
+
 /** 刪除（含手機鍵盤的刪除鍵）與取代選取的文字時，先交給備註記號與文字樣式標籤的規則 */
 export function noteBackspaceListener(actions: ContentEditorActions) {
   return (e: InputEvent) => {

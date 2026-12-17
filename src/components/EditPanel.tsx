@@ -13,7 +13,7 @@ import { useEditorState } from '../store/useEditor'
 import type { FileSession } from '../store/fileSession'
 import { contentToHtml } from './contentDom'
 import type { LinkTarget } from './contentEditor'
-import { createActions, hydrateImages, noteBackspaceListener, padImages, skipPadding } from './contentEditor'
+import { createActions, hydrateImages, backspaceKeyListener, noteBackspaceListener, padImages, skipPadding } from './contentEditor'
 import {
   commitEditing,
   NOTE_CONVERT_ACTIONS,
@@ -258,6 +258,8 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     el.addEventListener('focus', onFocus)
     const onBeforeInput = noteBackspaceListener(actions)
     el.addEventListener('beforeinput', onBeforeInput)
+    const onBackspace = backspaceKeyListener(actions)
+    el.addEventListener('keydown', onBackspace)
     // 桌面才在節點與面板之間交換焦點（手機只在面板輸入）
     const unregisterFocus = isMobile() ? undefined : registerFocusTarget('panel', actions)
     // 手機在面板輸入：開啟時游標放在內容最後（先放好選取範圍，取得焦點時才不會跑到開頭）
@@ -273,6 +275,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       document.removeEventListener('selectionchange', actions.saveSelection)
       el.removeEventListener('focus', onFocus)
       el.removeEventListener('beforeinput', onBeforeInput)
+      el.removeEventListener('keydown', onBackspace)
       unregisterFocus?.()
       release?.()
       clearFormulaHighlight(el)

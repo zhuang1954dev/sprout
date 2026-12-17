@@ -12,7 +12,7 @@ import { currentCanvas, currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
 import { contentToHtml } from './contentDom'
 import type { LinkTarget, SaveImage } from './contentEditor'
-import { createActions, hydrateImages, noteBackspaceListener, padImages, placeCaret, skipPadding } from './contentEditor'
+import { createActions, hydrateImages, backspaceKeyListener, noteBackspaceListener, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
 import { formatMarker } from './inlineFormats'
 import { runShortcutCommand } from './shortcutCommands'
@@ -100,6 +100,8 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     document.addEventListener('selectionchange', actions.saveSelection)
     const onBeforeInput = noteBackspaceListener(actions)
     el.addEventListener('beforeinput', onBeforeInput)
+    const onBackspace = backspaceKeyListener(actions)
+    el.addEventListener('keydown', onBackspace)
     const unregister = registerEditor({ ...actions, run: (action) => runRef.current(action) })
     const unregisterFocus = registerFocusTarget('node', actions)
     publishDraft(content, self)
@@ -108,6 +110,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     return () => {
       document.removeEventListener('selectionchange', actions.saveSelection)
       el.removeEventListener('beforeinput', onBeforeInput)
+      el.removeEventListener('keydown', onBackspace)
       unregisterFocus()
       unregister()
       clearFormulaHighlight(el)
