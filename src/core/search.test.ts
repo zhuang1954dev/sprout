@@ -54,13 +54,6 @@ describe('searchCanvas', () => {
     expect(ids(canvas, ' api ', [], boxes)).toEqual([a])
   })
 
-  it('只比對文字樣式標籤中的文字，不比對標籤本身', () => {
-    let { canvas, a, boxes } = setup()
-    canvas = patch(canvas, a, { content: text('<span style="color:#e03131">重點</span>') })
-    expect(ids(canvas, '重點', [], boxes)).toEqual([a])
-    expect(ids(canvas, 'color', [], boxes)).toEqual([])
-  })
-
   it('中間的空白照原樣比對', () => {
     let { canvas, a, b, boxes } = setup()
     canvas = patch(canvas, a, { content: text('a b') })

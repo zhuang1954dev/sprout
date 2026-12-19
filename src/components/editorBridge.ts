@@ -2,7 +2,6 @@ import type { IndentDirection } from '../core/lineIndent'
 import type { Segment } from '../core/model'
 import type { NoteConvertMode } from '../core/noteLines'
 import type { ShortcutAction } from '../core/shortcuts'
-import type { TextStylePatch } from '../core/textStyleEdit'
 
 /** 可以輸入的編輯器（節點或編輯面板）；縮排、連結、行內格式與插入作用在最後取得焦點的那一個 */
 export interface InputEditor {
@@ -12,10 +11,6 @@ export interface InputEditor {
   insertContent?(content: Segment[]): void
   convertNote?(mode: NoteConvertMode): void
   focus?(): void
-  /** 是否選取了文字 */
-  hasSelection?(): boolean
-  /** 把文字色、字體大小套用到選取的文字；沒有選取時回傳 false */
-  applyTextStyle?(patch: TextStylePatch): boolean
 }
 
 /** 「轉為備註」快捷鍵動作對應的轉換方式 */

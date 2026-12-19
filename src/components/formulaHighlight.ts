@@ -1,9 +1,9 @@
-import { inlineMarkers, parseTextStyle, textStyleSpans } from '../core/inlineMarks'
+import { inlineMarkers } from '../core/inlineMarks'
 import type { NoteLineRange } from '../core/noteLineEdit'
 import { noteLineRanges } from '../core/noteLineEdit'
 import { formulaRanges } from '../core/plainTextFormula'
 import { rangeAtUnits } from './contentDom'
-import { OBJECT_CHAR, unitText, unitsAt } from './editorIndent'
+import { unitText, unitsAt } from './editorIndent'
 
 const NAME = 'mind-formula-source'
 const MARKER_NAME = 'mind-inline-marker'
@@ -95,18 +95,9 @@ function paintNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
     const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale - root.clientTop + root.scrollTop
     return [middle - half, middle + half]
   }
-  // 隱藏的樣式標籤量不到位置：改量標籤外第一個與最後一個字
-  const tags = styleSpans(unitText(root)).flatMap(({ open, close }) => [open, close])
-  const visible = (at: number, step: 1 | -1) => {
-    let position = at
-    for (let tag = tags.find(([a, b]) => a <= position && position < b); tag; tag = tags.find(([a, b]) => a <= position && position < b)) {
-      position = step === 1 ? tag[1] : tag[0] - 1
-    }
-    return position
-  }
   for (const { line } of lines) {
-    const first = lineBox(visible(line[0], 1))
-    const last = lineBox(visible(line[1] - 1, -1))
+    const first = lineBox(line[0])
+    const last = lineBox(line[1] - 1)
     if (!first || !last) continue
     const top = first[0]
     const height = last[1] - top
@@ -185,78 +176,6 @@ function indentNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
   })
 }
 
-/** 一組文字樣式標籤在編輯器中的位置（編輯器單位） */
-interface StyleSpan {
-  open: [number, number]
-  close: [number, number]
-  raw: string
-}
-
-/** 編輯器文字中的文字樣式標籤（標籤不跨圖片、不在公式中） */
-function styleSpans(text: string): StyleSpan[] {
-  const result: StyleSpan[] = []
-  let from = 0
-  for (const piece of text.split(OBJECT_CHAR)) {
-    let start = 0
-    for (const [a, b] of [...formulaRanges(piece), [piece.length, piece.length] as [number, number]]) {
-      const shift = from + start
-      for (const { open, close, raw } of textStyleSpans(piece.slice(start, a))) {
-        result.push({ open: [open[0] + shift, open[1] + shift], close: [close[0] + shift, close[1] + shift], raw })
-      }
-      start = b
-    }
-    from += piece.length + 1
-  }
-  return result
-}
-
-/** 隱藏的標籤（data-style-tag）與套用樣式的文字（data-styled） */
-const styleElements = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('[data-style-tag], [data-styled]'))
-
-/** 已包好的元素和標籤位置一致（標籤內的文字都在套用樣式的元素裡）時不必重包 */
-function stylesIntact(root: HTMLElement, spans: StyleSpan[]): boolean {
-  const tags = Array.from(root.querySelectorAll<HTMLElement>('[data-style-tag]'))
-  const styled = root.querySelectorAll<HTMLElement>('[data-styled]')
-  if (tags.length !== spans.length * 2 || styled.length !== spans.length) return false
-  const expected = spans.flatMap(({ open, close }) => [open, close]).sort((a, b) => a[0] - b[0])
-  const placed = tags.every((tag, i) => unitsAt(root, tag, 0) === expected[i][0] && (tag.textContent ?? '').length === expected[i][1] - expected[i][0])
-  return placed && Array.from(styled).every((el) => el.previousSibling instanceof HTMLElement && el.previousSibling.dataset.styleTag !== undefined && el.nextSibling instanceof HTMLElement && el.nextSibling.dataset.styleTag !== undefined)
-}
-
-function unwrapStyles(root: HTMLElement) {
-  const elements = styleElements(root)
-  if (elements.length === 0) return
-  for (const el of elements.reverse()) el.replaceWith(...el.childNodes)
-  root.normalize()
-}
-
-function wrapIn(root: HTMLElement, range: [number, number], el: HTMLElement) {
-  try {
-    unitRange(root, range).surroundContents(el)
-  } catch {
-    // 範圍跨越其他元素時不包住（標籤照原文顯示）
-  }
-}
-
-/** 標籤隱藏、不佔寬度、游標不停在裡面；標籤內的文字以設定的顏色與大小顯示（內層先包） */
-function wrapStyles(root: HTMLElement, spans: StyleSpan[]) {
-  for (const { open, close, raw } of [...spans].reverse()) {
-    for (const range of [close, open]) {
-      const tag = document.createElement('span')
-      tag.dataset.styleTag = ''
-      tag.contentEditable = 'false'
-      tag.hidden = true
-      wrapIn(root, range, tag)
-    }
-    const style = parseTextStyle(raw)
-    const styled = document.createElement('span')
-    styled.dataset.styled = ''
-    if (style.color) styled.style.color = style.color
-    if (style.fontSize) styled.style.fontSize = `${style.fontSize}px`
-    wrapIn(root, [open[1], close[0]], styled)
-  }
-}
-
 /** 輸入法組字中（不改動 DOM，組字結束後再整理） */
 let composing = false
 const onCompositionStart = () => {
@@ -283,23 +202,10 @@ function refresh() {
       resize?.unobserve(root)
       continue
     }
-    const text = unitText(root)
-    const spans = styleSpans(text)
-    const rewrap = !composing && !stylesIntact(root, spans)
-    const selected = rewrap ? selectionUnits(root) : null
-    if (rewrap) unwrapStyles(root)
-    const lines = noteLineRanges(text)
+    const lines = noteLineRanges(unitText(root))
     wrapNoteLines(root, lines)
     indentNoteLines(root, lines)
     noteMarkers.push(...lines.map(({ marker }) => unitRange(root, marker)))
-    if (rewrap) {
-      wrapStyles(root, spans)
-      if (selected) {
-        const anchor = rangeAtUnits(root, selected[0])
-        const focus = rangeAtUnits(root, selected[1])
-        window.getSelection()!.setBaseAndExtent(anchor.startContainer, anchor.startOffset, focus.startContainer, focus.startOffset)
-      }
-    }
     paintNoteLines(root, lines)
     for (const run of textRuns(root)) {
       const ranges = formulaRanges(run.text)
@@ -331,7 +237,6 @@ export function clearFormulaHighlight(root?: HTMLElement) {
     roots.delete(target)
     resize?.unobserve(target)
     paintNoteLines(target, [])
-    unwrapStyles(target)
     unwrapNoteLines(target)
   }
   if (roots.size > 0) {

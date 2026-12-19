@@ -1,6 +1,5 @@
 import { isNoteField, isSegment, normalizeContent } from './content'
 import { createId } from './id'
-import { sanitizeContentStyles } from './inlineMarks'
 import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
 import { normalizeNote } from './note'
 import type { NoteDisplay } from './noteDisplay'
@@ -162,12 +161,12 @@ export function insertTrees(
       id,
       parentId: parent,
       children: [],
-      content: normalizeContent(sanitizeContentStyles(tree.content)),
+      content: normalizeContent(tree.content),
       collapsed: tree.collapsed && tree.children.length > 0,
       style: sanitizeStyle(tree.style),
       updatedAt: now,
     }
-    const note = tree.note && normalizeNote(sanitizeContentStyles(tree.note))
+    const note = tree.note && normalizeNote(tree.note)
     if (note) node.note = note
     Object.assign(node, keptNoteType(note, tree, noteTypeIds))
     const tags = clipTagIds(tree.tags, tagIdOf)
@@ -188,7 +187,7 @@ export function insertTrees(
     if (!sourceId || !targetId || sourceId === targetId) return []
     const body = parseRelationBody(clip)
     if (!body) return []
-    const note = clip.note && normalizeNote(sanitizeContentStyles(clip.note))
+    const note = clip.note && normalizeNote(clip.note)
     return [{ ...body, ...(note && { note }), ...keptNoteType(note, clip, noteTypeIds), id: createId(), sourceId, targetId, updatedAt: now }]
   })
   const next: Canvas = { ...canvas, nodes, updatedAt: now }
