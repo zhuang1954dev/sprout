@@ -172,18 +172,6 @@ describe('JSON 匯入', () => {
     expect(canvas.nodes[canvas.rootId].style).toEqual({ color: '#e53e3e' })
   })
 
-  it('匯入時清理內容與備註的文字樣式標籤', async () => {
-    const data = await buildExport(sampleFile(), async () => undefined, 500)
-    const first = data.file.canvases[0]
-    const root = first.nodes[first.rootId]
-    root.content = [{ type: 'text', text: '<span style="color:#e03131;position:fixed">甲</span>' }]
-    root.note = [{ type: 'text', text: '<span style="x">乙</span>' }]
-    const result = prepareImport(data, () => crypto.randomUUID(), 900)
-    const canvas = result.file.canvases[0]
-    expect(canvas.nodes[canvas.rootId].content).toEqual([{ type: 'text', text: '<span style="color:#e03131">甲</span>' }])
-    expect(canvas.nodes[canvas.rootId].note).toEqual([{ type: 'text', text: '乙' }])
-  })
-
   it('關聯線：匯出後再匯入，兩端改指向新節點，樣式與把手保留', async () => {
     const file = sampleFile()
     const canvas = file.canvases[0]

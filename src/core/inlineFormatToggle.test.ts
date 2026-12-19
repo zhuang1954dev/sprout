@@ -36,10 +36,6 @@ describe('removeFormatAt', () => {
     expect(toggle('`碼`', 1, 2, 'code')?.text).toBe('碼')
   })
 
-  it('含文字色標籤時照樣配對', () => {
-    expect(toggle('**<span style="color:#e03131">重點</span>**', 30, 30, 'bold')?.text).toBe('<span style="color:#e03131">重點</span>')
-  })
-
   it('不在該格式內時回傳 null', () => {
     expect(toggle('甲**重點**', 0, 1, 'bold')).toBeNull()
     expect(toggle('甲**重點**', 0, 4, 'bold')).toBeNull()

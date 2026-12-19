@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
-import { stripTextStyles } from '../core/inlineMarks'
 import { formatLink } from '../core/linkSyntax'
 import type { Segment, TextAlign } from '../core/model'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -129,7 +128,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
       <div className="relative flex h-full flex-col">
         <div className="flex flex-none items-center gap-2 px-4 pt-2 pb-1">
           <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">
-            {relation ? '關聯線' : '節點'}：{stripTextStyles(relation ? labelOf(content) : plainText(split.content)) || '（空白）'}
+            {relation ? '關聯線' : '節點'}：{(relation ? labelOf(content) : plainText(split.content)) || '（空白）'}
           </p>
           {typeSelect && <span className="contents mobile:hidden">{typeSelect}</span>}
         </div>

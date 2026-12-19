@@ -1,7 +1,6 @@
 import type { ClipNode, ClipPayload, ClipRelation } from '../core/clipboardTree'
 import { decodePayload, encodePayload, outlineTrees } from '../core/clipboardTree'
 import { normalizeContent } from '../core/content'
-import { sanitizeContentStyles } from '../core/inlineMarks'
 import type { Segment } from '../core/model'
 import { parseFormulaText } from '../core/plainTextFormula'
 import { hasMarkdownHeading, parseMarkdownDoc } from '../export/markdownDoc'
@@ -87,8 +86,8 @@ function htmlSegments(html: string): Segment[] {
 
 /** 外部文字轉內容：網頁公式優先，其次純文字公式寫法 */
 export function textSegments(html: string, text: string): Segment[] {
-  if (html.includes('application/x-tex')) return sanitizeContentStyles(htmlSegments(html))
-  return sanitizeContentStyles(parseFormulaText(text))
+  if (html.includes('application/x-tex')) return htmlSegments(html)
+  return parseFormulaText(text)
 }
 
 /** 外部文字轉為分支：有 # 標題行時照 Markdown 套用規則，否則每行一個節點、依縮排成為子節點 */
@@ -173,7 +172,7 @@ export async function localizePayloadContent(payload: ClipPayload, fileId: strin
     lines.push(tree.content)
     for (let i = tree.children.length - 1; i >= 0; i--) stack.push(tree.children[i])
   }
-  return sanitizeContentStyles(normalizeContent(lines.flatMap((line, i) => (i === 0 ? line : [{ type: 'text', text: '\n' }, ...line]))))
+  return normalizeContent(lines.flatMap((line, i) => (i === 0 ? line : [{ type: 'text', text: '\n' }, ...line])))
 }
 
 export async function writeClipboard(data: ClipData): Promise<void> {

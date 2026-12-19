@@ -79,7 +79,7 @@ export function measureContent(content: Segment[], fontSize: number, formatted =
   probe.style.overflowWrap = wrapWidth === undefined ? '' : 'anywhere'
   probe.style.fontSize = `${fontSize}px`
   probe.style.lineHeight = `${lineHeightOf(fontSize)}px`
-  probe.innerHTML = contentToHtml(content, { filler: true, formatted, hideStyleTags: !formatted })
+  probe.innerHTML = contentToHtml(content, { filler: true, formatted })
   const rect = probe.getBoundingClientRect()
   const size = {
     width: wrapWidth ?? Math.max(Math.ceil(rect.width), MIN_TEXT_WIDTH),
