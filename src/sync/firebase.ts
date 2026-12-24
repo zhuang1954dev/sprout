@@ -20,6 +20,20 @@ export async function signIn() {
   await signInWithPopup(auth, new GoogleAuthProvider())
 }
 
+/** 使用者自己關閉或取消登入視窗（含重複開啟時取消前一個） */
+const CANCELLED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']
+
+/** 切換帳號：每次都列出 Google 帳號；選好後由 watchUser 通知，取消時維持目前帳號 */
+export async function switchAccount() {
+  const provider = new GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  try {
+    await signInWithPopup(auth, provider)
+  } catch (error) {
+    if (!CANCELLED.includes((error as { code?: string }).code ?? '')) throw error
+  }
+}
+
 export const signOutUser = () => signOut(auth)
 
 export const watchUser = (callback: (user: User | null) => void) => onAuthStateChanged(auth, callback)

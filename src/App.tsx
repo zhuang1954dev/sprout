@@ -43,7 +43,7 @@ import type { ViewCenter } from './core/viewport'
 import { useEditorState } from './store/useEditor'
 import { createIndexedDbStorage, deleteIndexedDbStorage } from './storage/indexedDbStorage'
 import { createGuestModeStorage } from './storage/guestMode'
-import { firestore, signIn, signOutUser, watchUser } from './sync/firebase'
+import { firestore, signIn, signOutUser, switchAccount, watchUser } from './sync/firebase'
 import {
   createFirestoreFolderRemote,
   createFirestoreNoteTypesRemote,
@@ -276,14 +276,26 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     await signOutUser()
     await deleteIndexedDbStorage(indexedDB, dbName)
   }
+  /** 切換帳號：本機快照保留，未上傳的修改切回後再上傳；在點擊當下開啟登入視窗，同時寫入本機 */
+  const switchAndKeep = () =>
+    void Promise.all([switchAccount(), flushAll()]).catch(() => showToast('切換帳號失敗，請再試一次。'))
+  useShortcutCommand('switchAccount', () => {
+    if (!uid) return false
+    switchAndKeep()
+  })
   /** 免登入改用 Google 登入：在點擊當下開啟登入視窗（避免被瀏覽器擋下），同時寫入本機 */
-  const accountAction = uid
-    ? { label: '登出', run: () => void signOutAndClear().catch(() => showToast('登出失敗，請再試一次。')) }
-    : {
-        label: '使用 Google 登入',
-        run: () =>
-          void Promise.all([signIn(), flushAll()]).catch(() => showToast('登入失敗，請再試一次。')),
-      }
+  const accountActions = uid
+    ? [
+        { label: '切換帳號', run: switchAndKeep },
+        { label: '登出', run: () => void signOutAndClear().catch(() => showToast('登出失敗，請再試一次。')) },
+      ]
+    : [
+        {
+          label: '使用 Google 登入',
+          run: () =>
+            void Promise.all([signIn(), flushAll()]).catch(() => showToast('登入失敗，請再試一次。')),
+        },
+      ]
 
   return status === 'ready' ? (
     <ShortcutStoreContext value={shortcuts}>
@@ -305,7 +317,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           onCloseDrawer={closeDrawer}
           onOpenMarkdown={() => setMarkdownOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
-          accountAction={accountAction}
+          accountActions={accountActions}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
           <Toolbar store={store} session={session} panel={panel} onPanelChange={setPanel} noteOpen={noteOpen} onNoteOpenChange={setNoteOpen} />
@@ -405,6 +417,8 @@ function App() {
     () =>
       watchUser((next) => {
         if (next) {
+          // 換到另一個帳號時工作區會卸載，先保存編輯中的內容
+          commitEditing()
           guestMode.setGuest(false)
           setGuest(false)
         }
