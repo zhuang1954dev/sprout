@@ -49,8 +49,8 @@ function mergeChanges<T>(previous: Record<string, Change<T>>, next: Record<strin
   return result
 }
 
-/** 合併兩個編輯步驟（編輯內容只會改到畫布中的節點或關聯線）；須先以 canMergeEdit 判斷 */
-export function mergeEditSteps(previous: Step, next: Step): Step {
+/** 兩步在畫布中的改動合成一步（只改到節點或關聯線時） */
+export function mergeCanvasChanges(previous: Step, next: Step): Record<string, CanvasChange> {
   const canvases: Record<string, CanvasChange> = { ...previous.canvases }
   for (const [id, change] of Object.entries(next.canvases)) {
     const earlier = previous.canvases[id]
@@ -59,5 +59,10 @@ export function mergeEditSteps(previous: Step, next: Step): Step {
         ? { ...change, nodes: mergeChanges(earlier.nodes, change.nodes), relations: mergeChanges(earlier.relations, change.relations) }
         : change
   }
-  return { ...next, canvases, edit: { ...next.edit!, before: previous.edit!.before } }
+  return canvases
+}
+
+/** 合併兩個編輯步驟（編輯內容只會改到畫布中的節點或關聯線）；須先以 canMergeEdit 判斷 */
+export function mergeEditSteps(previous: Step, next: Step): Step {
+  return { ...next, canvases: mergeCanvasChanges(previous, next), edit: { ...next.edit!, before: previous.edit!.before } }
 }

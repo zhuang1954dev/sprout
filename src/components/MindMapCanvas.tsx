@@ -280,6 +280,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       setLabelEditId(null)
       store.updateRelationWithNote(relation.id, edited)
     }
+    const target: NoteTarget = { kind: 'relation', id: relation.id }
+    store.startEditingRelation(relation.id)
     const unregister = registerEditor({
       commit: finish,
       indent: () => undefined,
@@ -287,12 +289,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       run: (action) => {
         if (action === 'finishEditing') finish()
       },
+      record: (content, edit) => store.recordEdit(target, content, edit),
+      move: store.moveEditing,
     })
     publishDraft(initial, {})
     setEditingRelation(relation.id)
     return () => {
       unregister()
       setEditingRelation(null)
+      if (store.getState().session?.target.id === relation.id) store.stopEditing()
     }
   }, [labelEditId, store])
 

@@ -14,6 +14,7 @@ import { contentToHtml } from './contentDom'
 import type { LinkTarget } from './contentEditor'
 import { createActions, hydrateImages, noteBackspaceListener, padImages, skipPadding } from './contentEditor'
 import {
+  changeDraft,
   commitEditing,
   NOTE_CONVERT_ACTIONS,
   currentDraft,
@@ -24,7 +25,9 @@ import {
   publishDraft,
   registerFocusTarget,
   runEditingAction,
+  moveEditing,
   subscribeDraft,
+  subscribeRestore,
   toggleEditFocus,
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
@@ -120,8 +123,6 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
     </>
   )
   const picked = imageAt === null ? undefined : content[imageAt]
-  /** 渲染結果中調整圖片：改變編輯中的內容，節點與原始碼跟著更新，結束編輯時一起保存 */
-  const changeContent = (next: Segment[]) => publishDraft(next, {})
 
   return (
     <SidePanel ref={ref} title="編輯" onClose={commitEditing} headerExtra={modes} panel="edit" keepFocus fullScreenOnMobile mobileTitle={tabs}>
@@ -171,11 +172,11 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
             <ImageTools
               key={imageAt}
               image={picked}
-              onResize={(width) => changeContent(resizeImage(content, imageAt, width))}
+              onResize={(width) => changeDraft(resizeImage(content, imageAt, width))}
               onPreview={() => setPreview(picked.assetId)}
               onDelete={() => {
                 setImageAt(null)
-                changeContent(removeSegment(content, imageAt))
+                changeDraft(removeSegment(content, imageAt))
               }}
               onClose={() => setImageAt(null)}
             />
@@ -235,18 +236,19 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       store,
       session.loadImage,
       session.saveImage,
-      (next) => publishDraft(textToFormula(next), self),
+      (next, edit) => publishDraft(textToFormula(next), self, edit),
       setLink,
+      moveEditing,
     ),
   )
 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    actions.attach(el)
     el.innerHTML = contentToHtml(formulaToText(start.current), { filler: true })
     hydrateImages(el, session.loadImage)
     padImages(el)
+    const detach = actions.attach(el)
     highlightFormulas(el)
     document.addEventListener('selectionchange', actions.saveSelection)
     let release: (() => void) | undefined
@@ -269,6 +271,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       actions.focus()
     }
     return () => {
+      detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
       el.removeEventListener('focus', onFocus)
       el.removeEventListener('beforeinput', onBeforeInput)
@@ -286,6 +289,8 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       }),
     [actions, self],
   )
+
+  useEffect(() => subscribeRestore(actions.restore), [actions])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing || link) return
