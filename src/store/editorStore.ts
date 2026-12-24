@@ -5,6 +5,7 @@ import type { Canvas, Layout, MindFile, NodeStyle, Segment, TagTypeStyle } from 
 import type { CanvasTarget } from '../core/linkSyntax'
 import { canvasWithinLimit } from '../core/nodeLimit'
 import * as ops from '../core/operations'
+import type { Step } from '../core/step'
 import type { History } from './history'
 import * as history from './history'
 import type { RelationPatch } from '../core/relations'
@@ -23,7 +24,7 @@ import { DEFAULT_PALETTE } from '../core/palette'
 export const NEW_ROOT_TEXT = '中心主題'
 
 export interface EditorState {
-  history: History<MindFile>
+  history: History
   /** 目前顯示的畫布；切換畫布不算修改，不納入復原紀錄 */
   canvasId: string
   selectedId: string | null
@@ -156,7 +157,7 @@ export interface EditorStore {
   redo(): void
   /** 開啟另一個檔案：重設復原紀錄，顯示第一個畫布 */
   loadFile(file: MindFile): void
-  /** 套用其他裝置的修改：重設復原紀錄，保留仍存在的畫布與選取 */
+  /** 套用其他裝置的修改：移除和修改的項目有關的步驟（其他步驟保留），保留仍存在的畫布與選取 */
   applyRemote(file: MindFile): void
   /** 修改目前檔案標題，不納入復原紀錄 */
   setTitle(title: string): void
@@ -208,11 +209,12 @@ function neighborCanvas(before: MindFile, after: MindFile, canvasId: string): Ca
   return after.canvases[Math.min(index, after.canvases.length - 1)]
 }
 
-/** 復原／重做後要顯示的畫布：有變動的畫布優先，否則維持目前畫布，目前畫布不在了就顯示相鄰的 */
-function canvasAfterHistoryMove(before: MindFile, after: MindFile, canvasId: string): Canvas {
-  const previous = new Map(before.canvases.map((canvas) => [canvas.id, canvas]))
-  const changed = after.canvases.find((canvas) => previous.get(canvas.id) !== canvas)
-  return changed ?? ops.findCanvas(after, canvasId) ?? neighborCanvas(before, after, canvasId)
+/** 復原／重做一步後要顯示的畫布：這一步改到目前畫布或沒改到畫布時留在原處，否則為改到的畫布；目前畫布不在了就顯示相鄰的 */
+function canvasAfterHistoryMove(before: MindFile, after: MindFile, canvasId: string, step: Step): Canvas {
+  const current = ops.findCanvas(after, canvasId)
+  if (current && step.canvases[canvasId]) return current
+  const changed = after.canvases.filter((canvas) => step.canvases[canvas.id])
+  return changed.find((canvas) => canvas.id === step.at.canvasId) ?? changed[0] ?? current ?? neighborCanvas(before, after, canvasId)
 }
 
 /** 選取的節點在畫布中仍可見就保留，否則選根節點 */
@@ -276,7 +278,7 @@ export function createEditorStore(
     previewBase = null
     setState({
       ...state,
-      history: history.commit(state.history, next),
+      history: record(next, canvasId, selectedId),
       canvasId,
       selectedId,
       moving: false,
@@ -291,8 +293,12 @@ export function createEditorStore(
 
   const canvas = () => currentCanvas(state)
 
+  /** 記錄一步，位置為這次修改的畫布與節點 */
+  const record = (next: MindFile, canvasId = state.canvasId, nodeId = state.selectedId): History =>
+    history.commit(state.history, next, { canvasId, nodeId })
+
   /** 預覽樣式前的復原紀錄；setStyle 以它為基準 */
-  let previewBase: History<MindFile> | null = null
+  let previewBase: History | null = null
 
   /** 套用目前畫布的修改（base 為修改前已更新的檔案，例如新增了標籤）；都沒變時不新增紀錄 */
   /** 備註顯示：只改畫布，選取與編輯狀態不變 */
@@ -307,7 +313,7 @@ export function createEditorStore(
   const commitNoteDisplay = (next: Canvas) => {
     if (next === canvas()) return
     previewBase = null
-    setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+    setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next)) })
   }
 
   const applyCanvas = (
@@ -340,10 +346,14 @@ export function createEditorStore(
     setState({ ...state, editingId: null })
   }
 
-  const moveInHistory = (h: History<MindFile>) => {
-    if (h === state.history) return
+  /** 復原或重做一步；預覽中的樣式不保留 */
+  const moveInHistory = (direction: 'undo' | 'redo') => {
+    const from = previewBase ?? state.history
+    const step = direction === 'undo' ? from.past.at(-1) : from.future[0]
+    if (!step) return
+    const h = history[direction](from)
     previewBase = null
-    const target = canvasAfterHistoryMove(state.history.present, h.present, state.canvasId)
+    const target = canvasAfterHistoryMove(from.present, h.present, state.canvasId, step)
     const sameCanvas = target.id === state.canvasId
     const relationId =
       sameCanvas && state.selectedRelationId && relationsOf(target)[state.selectedRelationId] ? state.selectedRelationId : null
@@ -543,7 +553,7 @@ export function createEditorStore(
       const next = setNote(current, target, note)
       if (next === current) return
       previewBase = null
-      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+      setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next), canvasId) })
     },
     setNoteType(target, typeId, canvasId = state.canvasId) {
       const current = ops.findCanvas(currentFile(state), canvasId)
@@ -551,7 +561,7 @@ export function createEditorStore(
       const next = setNoteType(current, target, typeId)
       if (next === current) return
       previewBase = null
-      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+      setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next), canvasId) })
     },
     addTag(nodeId, name, color) {
       applyFile(tags.addTagByName(currentFile(state), state.canvasId, nodeId, name, color))
@@ -671,7 +681,7 @@ export function createEditorStore(
       const current = canvas()
       const next = setNoteStyle(current, target, patch)
       if (next === current) return
-      setState({ ...state, history: history.commit(state.history, ops.replaceCanvas(currentFile(state), next)) })
+      setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next)) })
     },
     previewNoteStyle(patch) {
       const target = selectedTarget()
@@ -720,7 +730,7 @@ export function createEditorStore(
       else {
         setState({
           ...state,
-          history: history.commit(state.history, ops.replaceCanvas(currentFile(state), expanded)),
+          history: record(ops.replaceCanvas(currentFile(state), expanded), canvasId, focusId),
           canvasId,
           selectedId: focusId,
           selectedRelationId: null,
@@ -746,7 +756,7 @@ export function createEditorStore(
       previewBase = null
       setState({
         ...state,
-        history: history.commit(state.history, ops.replaceCanvas(currentFile(state), expanded)),
+        history: record(ops.replaceCanvas(currentFile(state), expanded), state.canvasId, selectedId),
         canvasId: state.canvasId,
         selectedId,
         selectedRelationId,
@@ -759,10 +769,10 @@ export function createEditorStore(
       if (state.focusId !== null) setState({ ...state, focusId: null })
     },
     undo() {
-      moveInHistory(history.undo(state.history))
+      moveInHistory('undo')
     },
     redo() {
-      moveInHistory(history.redo(state.history))
+      moveInHistory('redo')
     },
     loadFile(next) {
       const [first] = next.canvases
@@ -788,7 +798,7 @@ export function createEditorStore(
         ...state,
         moving: false,
         moveTargetId: null,
-        history: history.createHistory(next),
+        history: history.rebase(state.history, next),
         canvasId: target.id,
         selectedId,
         selectedRelationId: null,
@@ -800,32 +810,10 @@ export function createEditorStore(
     setTitle(title) {
       const present = ops.renameFile(state.history.present, title)
       if (present === state.history.present) return
-      const retitle = (f: MindFile) => ({ ...f, title })
-      setState({
-        ...state,
-        history: {
-          past: state.history.past.map(retitle),
-          present,
-          future: state.history.future.map(retitle),
-        },
-      })
+      setState({ ...state, history: { ...state.history, present } })
     },
     organize(change) {
-      const present = change(state.history.present)
-      const keep = (f: MindFile): MindFile => {
-        const next: MindFile = { ...f }
-        delete next.folderId
-        delete next.pinned
-        delete next.organizedAt
-        if (present.folderId !== undefined) next.folderId = present.folderId
-        if (present.pinned) next.pinned = true
-        if (present.organizedAt !== undefined) next.organizedAt = present.organizedAt
-        return next
-      }
-      setState({
-        ...state,
-        history: { past: state.history.past.map(keep), present, future: state.history.future.map(keep) },
-      })
+      setState({ ...state, history: { ...state.history, present: change(state.history.present) } })
     },
   }
 }

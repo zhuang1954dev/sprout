@@ -91,8 +91,11 @@ export function createSyncEngine(
 
   const recordOf = async (id: string) => (await local.listSyncRecords()).find((record) => record.fileId === id)
 
-  /** 把雲端版本合併進本機快照並記為上次同步版本；合併結果與雲端不同時回傳 true（需要再上傳） */
-  const absorb = async (incoming: MindFile): Promise<boolean> => {
+  /**
+   * 把雲端版本合併進本機快照並記為上次同步版本；合併結果與雲端不同時回傳 true（需要再上傳）。
+   * sent 為剛上傳的本機版本：以它為合併基準，上傳途中的修改（含上一步）才不會被還原
+   */
+  const absorb = async (incoming: MindFile, sent?: MindFile): Promise<boolean> => {
     const record = await recordOf(incoming.id)
     if (record?.deleted) return false
     // 雲端晚送達、比上次同步版本還舊的版本（自己先前上傳的）不合併，避免畫面退回
@@ -103,7 +106,7 @@ export function createSyncEngine(
       await target!.flush()
     }
     const current = await local.getFile(incoming.id)
-    const merged = current ? mergeFile(record?.base, current, incoming) : incoming
+    const merged = current ? mergeFile(sent ?? record?.base, current, incoming) : incoming
     if (!current || !sameFile(merged, current)) {
       await local.saveFile(merged)
       if (isOpen) target!.applyRemote(merged)
@@ -136,7 +139,7 @@ export function createSyncEngine(
       return valid ? mergeFile(record.base, file, valid) : file
     })
     if (!written) await removeLocal(id)
-    else if (await absorb(written)) push()
+    else if (await absorb(written, file)) push()
   }
 
   const push = () => {

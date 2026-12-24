@@ -36,8 +36,16 @@ const RELATION_ACTIONS = new Set<ShortcutAction>([
   'zoomOut',
 ])
 
+/** 不能打字的輸入元件（例如透明度滑桿） */
+const NON_TEXT_INPUT = 'input:is([type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"])'
+
 export function isTextInput(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('input, textarea, [contenteditable="true"]') !== null
+  return target instanceof Element && !target.matches(NON_TEXT_INPUT) && target.closest('input, textarea, [contenteditable="true"]') !== null
+}
+
+/** 焦點在滑桿等元件上時，沒有 Ctrl/⌘ 的按鍵留給元件（例如方向鍵調整滑桿） */
+function isControlKey(e: KeyboardEvent): boolean {
+  return e.target instanceof Element && e.target.matches(NON_TEXT_INPUT) && !e.ctrlKey && !e.metaKey
 }
 
 /** startEditingAtEnd：進入編輯並把游標放在內容最後；openSearch：開啟搜尋列；finishUnifyWidth：統一寬度的「完成」 */
@@ -66,7 +74,7 @@ export function useShortcuts(
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || isTextInput(e.target)) return
+      if (e.isComposing || isTextInput(e.target) || isControlKey(e)) return
       const state = store.getState()
       if (state.editingId !== null) return
       const combo = comboFromEvent(e)

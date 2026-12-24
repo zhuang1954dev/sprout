@@ -213,6 +213,14 @@ function stable(value: unknown): unknown {
   )
 }
 
+/** 兩個項目的內容是否相同（不比最外層的修改時間，不論欄位順序） */
+export function sameContent(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (a === undefined || b === undefined) return false
+  const content = (value: unknown) => JSON.stringify(stable({ ...(value as object), updatedAt: undefined }))
+  return content(a) === content(b)
+}
+
 /** 兩份檔案內容是否相同（不論欄位順序） */
 export function sameFile(a: MindFile, b: MindFile): boolean {
   return JSON.stringify(stable(a)) === JSON.stringify(stable(b))
