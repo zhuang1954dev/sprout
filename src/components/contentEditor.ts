@@ -249,7 +249,7 @@ export function createActions(
         placeCaretAt(currentRange())
         return
       }
-      replace(result.content)
+      replaceSource(result.content)
       placeCaretAt(rangeAtUnits(root(), result.caret))
       update()
     },
