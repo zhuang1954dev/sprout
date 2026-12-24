@@ -28,7 +28,7 @@ import { DeleteFolderDialog, FolderColorDialog, MoveToFolderDialog } from './Fol
 import { Icon } from './Icon'
 import { Logo } from './Logo'
 import type { IconName } from './Icon'
-import { ItemMenu } from './ItemMenu'
+import { ItemMenu, type MenuItem } from './ItemMenu'
 import { RailPopover } from './RailPopover'
 import { useShortcutCommand } from './shortcutCommands'
 import { useShortcutKeys, withKey } from './shortcutKeys'
@@ -65,13 +65,13 @@ interface Props {
   onCloseDrawer: () => void
   onOpenMarkdown: () => void
   onOpenSettings: () => void
-  /** 帳號選單最後一項：登入時為登出，免登入時為使用 Google 登入 */
-  accountAction: { label: string; run: () => void }
+  /** 帳號選單「設定」之後的項目：登入時為切換帳號、登出，免登入時為使用 Google 登入 */
+  accountActions: MenuItem[]
 }
 
 /** 左側欄：檔案、畫布與帳號；桌面可收合，手機為抽屜 */
 export function Sidebar(props: Props) {
-  const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, onReveal, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenSettings, accountAction } =
+  const { store, session, folders: folderSession, account, collapsed, onToggleCollapsed, onReveal, drawerOpen, onCloseDrawer, onOpenMarkdown, onOpenSettings, accountActions } =
     props
   const noteTypeStore = useNoteTypeStore()
   /** 匯入時保留的備註類型：帳號類型清單中的類型 */
@@ -336,7 +336,7 @@ export function Sidebar(props: Props) {
         onOpenSettings()
       },
     },
-    { label: accountAction.label, run: accountAction.run },
+    ...accountActions,
   ]
 
   /** 頭像：點選開啟帳號選單 */

@@ -57,6 +57,7 @@ export type ShortcutAction =
   | 'fileFilter'
   | 'currentFolderOnly'
   | 'selectMode'
+  | 'switchAccount'
   | 'bold'
   | 'italic'
   | 'strike'
@@ -132,6 +133,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'fileFilter', context: 'node', category: 'general', label: '篩選與排序檔案', defaults: [] },
   { action: 'currentFolderOnly', context: 'node', category: 'general', label: '只顯示目前資料夾', defaults: [] },
   { action: 'selectMode', context: 'node', category: 'general', label: '選取模式', defaults: [] },
+  { action: 'switchAccount', context: 'node', category: 'general', label: '切換帳號', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
   { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
