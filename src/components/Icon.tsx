@@ -20,6 +20,7 @@ const PATHS = {
   style: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-2 2-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z',
   formula: 'M18 5H7l6 7-6 7h11',
   image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4',
+  table: 'M4 5h16v14H4z M4 10h16 M4 14.5h16 M12 10v9',
   indent: 'M4 6h16 M11 12h9 M4 18h16 M4 9l3 3-3 3',
   outdent: 'M4 6h16 M11 12h9 M4 18h16 M7 9l-3 3 3 3',
   noteBelow: 'M4 5h16 M5 10v10 M9 10h11 M9 15h11 M9 20h7',

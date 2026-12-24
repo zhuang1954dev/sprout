@@ -6,10 +6,11 @@ import { updateContent } from './operations'
 import { formulaToText } from './plainTextFormula'
 import { updateRelation } from './relations'
 
-type Line = Segment[]
+/** 一行內容（不含換行） */
+export type Line = Segment[]
 
 /** 依換行拆成行（公式、圖片留在所在的行） */
-function splitLines(content: Segment[]): Line[] {
+export function splitLines(content: Segment[]): Line[] {
   const lines: Line[] = [[]]
   for (const segment of content) {
     if (segment.type !== 'text') {
@@ -25,7 +26,7 @@ function splitLines(content: Segment[]): Line[] {
 }
 
 /** 把行接回內容（行與行之間補換行） */
-function joinLines(lines: Line[]): Segment[] {
+export function joinLines(lines: Line[]): Segment[] {
   const result: Segment[] = []
   lines.forEach((line, i) => {
     if (i > 0) result.push({ type: 'text', text: '\n' })
@@ -36,9 +37,9 @@ function joinLines(lines: Line[]): Segment[] {
 
 const firstText = (line: Line) => (line[0]?.type === 'text' ? line[0].text : '')
 
-const isNoteLine = (line: Line) => firstText(line).startsWith('>')
+export const isNoteLine = (line: Line) => firstText(line).startsWith('>')
 
-const isBlank = (line: Line) => line.every((segment) => segment.type === 'text' && segment.text.trim() === '')
+export const isBlankLine = (line: Line) => line.every((segment) => segment.type === 'text' && segment.text.trim() === '')
 
 /** 把第一段文字開頭的 n 個字元換成 replacement */
 function replaceStart(line: Line, n: number, replacement: string): Line {
@@ -60,7 +61,7 @@ export function hasNoteLines(content: Segment[]): boolean {
  */
 export function splitNoteLines(content: Segment[]): { content: Segment[]; note: Segment[] } {
   const lines = splitLines(content)
-  const kinds = lines.map((line) => (isNoteLine(line) ? 'note' : isBlank(line) ? 'blank' : 'body'))
+  const kinds = lines.map((line) => (isNoteLine(line) ? 'note' : isBlankLine(line) ? 'blank' : 'body'))
   const dropped = new Set<number>()
   for (let i = 0; i < lines.length; i++) {
     if (kinds[i] !== 'blank') continue
@@ -89,7 +90,7 @@ export function splitNoteLines(content: Segment[]): { content: Segment[]; note: 
 /** 進入編輯時把備註接在節點文字之後：中間空一行，每行開頭加 `> `，空行寫成 `>` */
 export function mergeNoteLines(content: Segment[], note: Segment[] | undefined): Segment[] {
   if (!note || note.length === 0) return content
-  const noteLines = splitLines(note).map((line) => (isBlank(line) ? [{ type: 'text' as const, text: '>' }] : replaceStart(line, 0, '> ')))
+  const noteLines = splitLines(note).map((line) => (isBlankLine(line) ? [{ type: 'text' as const, text: '>' }] : replaceStart(line, 0, '> ')))
   const body = content.length > 0 ? [...splitLines(content), []] : []
   return joinLines([...body, ...noteLines])
 }
@@ -99,7 +100,7 @@ export function noteBlocks(note: Segment[]): Segment[][] {
   const blocks: Line[][] = []
   let block: Line[] = []
   for (const line of splitLines(note)) {
-    if (isBlank(line)) {
+    if (isBlankLine(line)) {
       if (block.length > 0) blocks.push(block)
       block = []
     } else block.push(line)
@@ -165,14 +166,14 @@ export function updateRelationWithNote(canvas: Canvas, relationId: string, edite
 export type NoteConvertMode = 'below' | 'paragraph' | 'line'
 
 /** 編輯器中的長度：文字每字 1、圖片 1（編輯器中公式已是 $...$ 文字） */
-const unitLength = (line: Line) => line.reduce((sum, segment) => sum + (segment.type === 'text' ? segment.text.length : 1), 0)
+export const unitLength = (line: Line) => line.reduce((sum, segment) => sum + (segment.type === 'text' ? segment.text.length : 1), 0)
 
 const toNoteLine = (line: Line): Line => (isNoteLine(line) ? line : [{ type: 'text', text: '> ' }, ...line])
 
 /** 把 moved 移到最後；前面最後一行是一般文字時先空一行 */
 function moveToEnd(rest: Line[], moved: Line[]): Line[] {
   const last = rest[rest.length - 1]
-  const gap = last && !isBlank(last) && !isNoteLine(last) ? [[] as Line] : []
+  const gap = last && !isBlankLine(last) && !isNoteLine(last) ? [[] as Line] : []
   return [...rest, ...gap, ...moved]
 }
 
@@ -197,7 +198,7 @@ export function convertNoteLines(
     target = first
   } else if (mode === 'paragraph') {
     let end = first
-    while (end + 1 < lines.length && !isBlank(lines[end + 1])) end += 1
+    while (end + 1 < lines.length && !isBlankLine(lines[end + 1])) end += 1
     const block = lines.slice(first, end + 1)
     if (block.every(isNoteLine)) {
       if (end === lines.length - 1) return null

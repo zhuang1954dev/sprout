@@ -149,6 +149,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       case 'convertNoteLine':
         actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
         break
+      case 'convertTable':
+        actions.convertTable()
+        break
       case 'editAddChild':
         actions.commit()
         store.addChild()

@@ -4,6 +4,7 @@ import { autoNumberNewLine } from '../core/autoNumber'
 import { noteBackspace, noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
 import { convertNoteLines } from '../core/noteLines'
+import { convertToTable } from '../core/tableConvert'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -20,6 +21,7 @@ import { imageUrl } from './imageUrl'
 import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
 import type { Mark } from '../core/inlineMarks'
 import { removeFormatAt } from '../core/inlineFormatToggle'
+import { showToast } from './toast'
 
 export type SaveImage = (blob: Blob) => Promise<string>
 
@@ -74,6 +76,9 @@ function atomOf(segment: Segment): Node {
   template.innerHTML = contentToHtml([segment])
   return template.content.firstChild!
 }
+
+/** 位置所在的行號（從 0 起算） */
+const lineAt = (text: string, pos: number) => text.slice(0, pos).split('\n').length - 1
 
 /** 圖片前後沒有文字時補零寬字元，游標落在文字上，高度維持一行 */
 export function padImages(root: HTMLElement) {
@@ -201,14 +206,17 @@ export function createActions(
     update()
   }
 
-  /** 以新內容取代編輯器的內容 */
-  const replace = (content: Segment[]) => {
+  /** 以編輯器文字（公式已是 $...$）取代編輯器的內容 */
+  const replaceSource = (content: Segment[]) => {
     const el = root()
-    el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
+    el.innerHTML = contentToHtml(content, { filler: true })
     hydrateImages(el, load)
     padImages(el)
     saved = null
   }
+
+  /** 以新內容取代編輯器的內容 */
+  const replace = (content: Segment[]) => replaceSource(formulaToText(content))
 
   return {
     attach(el: HTMLElement) {
@@ -235,14 +243,30 @@ export function createActions(
       if (done) return
       const [start, end] = units(currentRange())
       const text = unitText(root())
-      const lineOf = (pos: number) => text.slice(0, pos).split('\n').length - 1
-      const result = convertNoteLines(read(), lineOf(start), lineOf(end), mode)
+      const result = convertNoteLines(read(), lineAt(text, start), lineAt(text, end), mode)
       root().focus({ preventScroll: true })
       if (!result) {
         placeCaretAt(currentRange())
         return
       }
       replace(result.content)
+      placeCaretAt(rangeAtUnits(root(), result.caret))
+      update()
+    },
+    /** 把選取範圍涵蓋的行轉為表格（規則見 core/tableConvert），仍在編輯中；沒有選取時提示 */
+    convertTable() {
+      if (done) return
+      const range = currentRange()
+      const [start, end] = units(range)
+      const text = unitText(root())
+      root().focus({ preventScroll: true })
+      const result = start === end ? null : convertToTable(read(), lineAt(text, start), lineAt(text, text[end - 1] === '\n' ? end - 1 : end))
+      if (!result) {
+        placeCaretAt(range)
+        if (start === end) showToast('請先選取要轉成表格的文字')
+        return
+      }
+      replaceSource(result.content)
       placeCaretAt(rangeAtUnits(root(), result.caret))
       update()
     },

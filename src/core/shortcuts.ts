@@ -34,6 +34,7 @@ export type ShortcutAction =
   | 'convertNoteBelow'
   | 'convertNoteParagraph'
   | 'convertNoteLine'
+  | 'convertTable'
   | 'editAddChild'
   | 'editAddSibling'
   | 'editMoveUp'
@@ -148,6 +149,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'convertNoteBelow', context: 'editing', category: 'text', label: '以下轉為備註', defaults: [] },
   { action: 'convertNoteParagraph', context: 'editing', category: 'text', label: '段落轉為備註', defaults: [] },
   { action: 'convertNoteLine', context: 'editing', category: 'text', label: '該行轉為備註', defaults: [] },
+  { action: 'convertTable', context: 'editing', category: 'text', label: '轉為表格', defaults: [] },
   { action: 'editAddChild', context: 'editing', category: 'node', label: '新增子節點', defaults: [] },
   { action: 'editAddSibling', context: 'editing', category: 'node', label: '新增同層節點', defaults: [] },
   { action: 'editMoveUp', context: 'editing', category: 'node', label: '上移', defaults: [] },

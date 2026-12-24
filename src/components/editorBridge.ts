@@ -10,6 +10,7 @@ export interface InputEditor {
   wrap?(marker: string): void
   insertContent?(content: Segment[]): void
   convertNote?(mode: NoteConvertMode): void
+  convertTable?(): void
   focus?(): void
 }
 
