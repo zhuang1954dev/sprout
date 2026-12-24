@@ -9,6 +9,7 @@ import type { TagSource } from '../core/tagTypes'
 import type { StyledTag } from './nodeAppearance'
 import { clearMeasureCache, measureNoteStack, nodeFrame } from './nodeAppearance'
 import { noteBlocks } from '../core/noteLines'
+import { loadFormulaFonts } from './formula'
 
 const createMeasure = () => (node: MindNode, tags: readonly StyledTag[], note?: Size) => nodeFrame(node, tags, node.content, true, note)
 
@@ -19,14 +20,19 @@ const createMeasure = () => (node: MindNode, tags: readonly StyledTag[], note?: 
 export function useNodeMeasure(tags: TagSource, noteTypes: NoteTypeSettings): Measure {
   const [measure, setMeasure] = useState(createMeasure)
   useEffect(() => {
+    let active = true
     const fonts = document.fonts
-    if (!fonts) return
     const onLoaded = () => {
       clearMeasureCache()
       setMeasure(createMeasure)
     }
-    fonts.addEventListener('loadingdone', onLoaded)
-    return () => fonts.removeEventListener('loadingdone', onLoaded)
+    // 不是每個瀏覽器都會在字型載入後送出 loadingdone，公式字型由程式載入，完成後重新量測
+    void loadFormulaFonts().then(() => active && onLoaded())
+    fonts?.addEventListener('loadingdone', onLoaded)
+    return () => {
+      active = false
+      fonts?.removeEventListener('loadingdone', onLoaded)
+    }
   }, [])
   return useMemo(
     () => (node: MindNode) => {

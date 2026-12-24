@@ -62,7 +62,7 @@ let probe: HTMLDivElement | null = null
 
 /**
  * 以隱藏元素實際排版量測內容大小（不含留白），結果快取；formatted 時依行內 Markdown 顯示量測；
- * 有 wrapWidth 時寬度固定為它，文字超過時換行
+ * 有 wrapWidth 時寬度固定為它，文字超過時換行；表格縮不到這個寬度時（例如公式不能換行）加寬到包住表格
  */
 export function measureContent(content: Segment[], fontSize: number, formatted = true, wrapWidth?: number): Size {
   const key = `${fontSize}|${formatted}|${wrapWidth ?? ''}|${JSON.stringify(content)}`
@@ -80,9 +80,15 @@ export function measureContent(content: Segment[], fontSize: number, formatted =
   probe.style.fontSize = `${fontSize}px`
   probe.style.lineHeight = `${lineHeightOf(fontSize)}px`
   probe.innerHTML = contentToHtml(content, { filler: true, formatted })
+  let fixedWidth = wrapWidth
+  if (wrapWidth !== undefined) {
+    const tables = [...probe.querySelectorAll('.mind-table')].map((table) => Math.ceil(table.getBoundingClientRect().width))
+    fixedWidth = Math.max(wrapWidth, ...tables)
+    if (fixedWidth > wrapWidth) probe.style.width = `${fixedWidth}px`
+  }
   const rect = probe.getBoundingClientRect()
   const size = {
-    width: wrapWidth ?? Math.max(Math.ceil(rect.width), MIN_TEXT_WIDTH),
+    width: fixedWidth ?? Math.max(Math.ceil(rect.width), MIN_TEXT_WIDTH),
     height: Math.max(Math.ceil(rect.height), lineHeightOf(fontSize)),
   }
   cache.set(key, size)
