@@ -24,6 +24,9 @@ function setup() {
 
 const file = (store: ReturnType<typeof setup>['store']) => currentCanvas(store.getState())
 
+/** 去掉修改時間，只比內容（復原與重做會更新修改時間） */
+const contentOf = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (key, v) => (key === 'updatedAt' ? undefined : v)))
+
 describe('editorStore', () => {
   it('初始選取根節點', () => {
     const { store, root } = setup()
@@ -193,9 +196,9 @@ describe('editorStore', () => {
     store.deleteSelected()
     const last = file(store)
     for (let i = 0; i < 5; i++) store.undo()
-    expect(file(store)).toBe(original)
+    expect(contentOf(file(store))).toEqual(contentOf(original))
     for (let i = 0; i < 5; i++) store.redo()
-    expect(file(store)).toBe(last)
+    expect(contentOf(file(store))).toEqual(contentOf(last))
   })
 
   it('復原後選取的節點不存在時改選根節點', () => {
@@ -417,9 +420,10 @@ describe('editorStore', () => {
     expect(file(store).nodes[before.rootId].children).toHaveLength(2)
     expect(store.getState().selectedId).toBe(before.rootId)
     store.undo()
-    expect(file(store)).toBe(before)
+    const undone = file(store)
+    expect(contentOf(undone)).toEqual(contentOf(before))
     store.replaceTree(tree('根'))
-    expect(file(store)).toBe(before)
+    expect(file(store)).toBe(undone)
     expect(store.getState().history.past).toHaveLength(0)
   })
 
@@ -483,7 +487,7 @@ describe('editorStore', () => {
       store.setNoteStyle({ background: '#eeeeee' })
       expect(file(store).nodes[a].noteStyle).toEqual({ background: '#eeeeee' })
       store.undo()
-      expect(store.getState().history.present).toBe(before.present)
+      expect(contentOf(store.getState().history.present)).toEqual(contentOf(before.present))
       expect('noteStyle' in file(store).nodes[a]).toBe(false)
     })
 
@@ -881,6 +885,34 @@ describe('editorStore', () => {
       store.undo()
       expect(state(store).canvasId).toBe(first)
       expect(canvases(store)).toHaveLength(1)
+    })
+
+    it('復原改到多個畫布的一步時，目前畫布也有變動就留在目前畫布', () => {
+      const { store, a } = setup()
+      const first = state(store).canvasId
+      store.addTag(a, '待辦', '#ff0000')
+      const [tagId] = Object.keys(currentFile(state(store)).tags!)
+      store.addCanvas()
+      const second = state(store).canvasId
+      const root = canvases(store)[1].rootId
+      store.setNodeTag(root, tagId, true)
+      store.deleteTag(tagId)
+      store.undo()
+      expect(state(store).canvasId).toBe(second)
+      expect(canvases(store).map((c) => c.nodes[c.id === first ? a : root].tags)).toEqual([[tagId], [tagId]])
+      store.redo()
+      expect(state(store).canvasId).toBe(second)
+    })
+
+    it('預覽樣式還沒選定就復原：預覽不保留', () => {
+      const { store, a, b } = setup()
+      store.setNote({ kind: 'node', id: b }, [{ type: 'text', text: '備註' }])
+      store.select(a)
+      store.previewStyle({ background: '#ff0000' })
+      store.undo()
+      expect(currentCanvas(state(store)).nodes[a].style.background).toBeUndefined()
+      store.redo()
+      expect(currentCanvas(state(store)).nodes[a].style.background).toBeUndefined()
     })
 
     it('applyRemote 保留仍存在的畫布，不存在時顯示第一個', () => {

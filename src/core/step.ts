@@ -118,7 +118,10 @@ function applyCanvas(canvas: Canvas, change: CanvasChange & { kind: 'items' }, s
     nodes: applyItems(canvas.nodes, change.nodes, side, now),
     updatedAt: now,
   }
-  if (!isEmpty(change.relations)) next.relations = applyItems(relationsOf(canvas), change.relations, side, now)
+  if (!isEmpty(change.relations)) {
+    next.relations = applyItems(relationsOf(canvas), change.relations, side, now)
+    if (isEmpty(next.relations)) delete next.relations
+  }
   return next
 }
 
@@ -141,7 +144,10 @@ function applyCanvases(canvases: Canvas[], changes: Record<string, CanvasChange>
 
 function applyStep(file: MindFile, step: Step, side: Side, now: number): MindFile {
   const next: MindFile = { ...file, canvases: applyCanvases(file.canvases, step.canvases, side, now), updatedAt: now }
-  if (!isEmpty(step.tags)) next.tags = applyItems(file.tags ?? {}, step.tags, side, now)
+  if (!isEmpty(step.tags)) {
+    next.tags = applyItems(file.tags ?? {}, step.tags, side, now)
+    if (isEmpty(next.tags)) delete next.tags
+  }
   if (!isEmpty(step.tagTypes)) next.tagTypes = applyItems(tagTypesOf(file), step.tagTypes, side, now)
   // 明確記錄 ID 與時間：移除這個欄位時，合併會取回雲端的指定
   const defaultId = step.defaultTagType?.[side]
