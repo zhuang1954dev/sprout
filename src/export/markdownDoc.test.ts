@@ -45,6 +45,18 @@ function cyclic(): Canvas {
 }
 
 describe('toMarkdownDoc', () => {
+  it('表格語法照原樣匯出，套用回來內容不變（含從第一行開始的表格與備註中的表格）', () => {
+    const table = '| 項目 | 數量 |\n|:---|---:|\n| a \\| b | 3 |'
+    const base = build([[text('根')], [[[text(table)], []], [[text(`清單\n${table}\n後面`)], []]]])
+    const childId = base.nodes[base.rootId].children[0]
+    const canvas = setNote(base, { kind: 'node', id: childId }, [text(table)], 100)
+    const doc = toMarkdownDoc(canvas)
+    expect(doc.text).toContain('## | 項目 | 數量 |')
+    const parsed = parseMarkdownDoc(doc.text, doc.images)!
+    expect(parsed.children.map((child) => child.content)).toEqual([[text(table)], [text(`清單\n${table}\n後面`)]])
+    expect(parsed.children[0].note).toEqual([text(table)])
+  })
+
   it('標題層級、段落、公式、錢號、圖片路徑', () => {
     const file = build([
       [text('物理')],

@@ -56,6 +56,7 @@
   --color-note-line: #fffbe6;
   --color-note-line-border: #f6d365;
   --color-code: rgba(127, 127, 127, 0.18);
+  --color-table-line: rgba(127, 127, 127, 0.5);
   --color-backdrop: rgba(0, 0, 0, 0.15);
   --color-scrim: rgba(20, 20, 19, 0.35);
   --color-overlay: rgba(0, 0, 0, 0.8);
