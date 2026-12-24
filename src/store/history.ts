@@ -1,3 +1,5 @@
+import type { EditInfo } from '../core/editStep'
+import { canMergeEdit, createEditStep, mergeEditSteps } from '../core/editStep'
 import type { MindFile } from '../core/model'
 import type { Step, StepLocation } from '../core/step'
 import { createStep, redoStep, undoStep } from '../core/step'
@@ -21,6 +23,19 @@ export function commit(history: History, next: MindFile, at: StepLocation): Hist
   if (next === history.present) return history
   const step = createStep(history.present, next, at)
   if (!step) return { ...history, present: next }
+  return { past: [...history.past, step].slice(-HISTORY_LIMIT), present: next, future: [] }
+}
+
+/**
+ * 記錄編輯中的輸入；依規則和前一步合成一步（退回後再輸入時開始新的一步）。session 為這次編輯的 ID
+ */
+export function commitEdit(history: History, next: MindFile, at: StepLocation, edit: EditInfo, session: string): History {
+  const step = createEditStep(history.present, next, at, edit, session)
+  if (!step) return history
+  const previous = history.past.at(-1)
+  if (previous && history.future.length === 0 && canMergeEdit(previous, step)) {
+    return { past: [...history.past.slice(0, -1), mergeEditSteps(previous, step)], present: next, future: [] }
+  }
   return { past: [...history.past, step].slice(-HISTORY_LIMIT), present: next, future: [] }
 }
 
@@ -48,4 +63,13 @@ export function canUndo(history: History): boolean {
 
 export function canRedo(history: History): boolean {
   return history.future.length > 0
+}
+
+/** 編輯中能否退回：只退到這次編輯剛開始的內容，更早的步驟要結束編輯後才能退回 */
+export function canUndoEditing(history: History, session: string): boolean {
+  return history.past.at(-1)?.session === session
+}
+
+export function canRedoEditing(history: History, session: string): boolean {
+  return history.future[0]?.session === session
 }
