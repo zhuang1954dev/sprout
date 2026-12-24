@@ -325,6 +325,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       case 'convertNoteLine':
         actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
         break
+      case 'convertTable':
+        actions.convertTable()
+        break
       case 'toggleEditFocus':
         toggleEditFocus('panel')
         break

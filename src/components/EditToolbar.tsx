@@ -46,7 +46,7 @@ const iconButton =
 
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
-/** 編輯面板的工具列：行內格式、對齊、縮排、連結、公式、圖片、轉為備註、樣式；插入的內容放在游標位置 */
+/** 編輯面板的工具列：行內格式、對齊、縮排、連結、公式、圖片、轉為表格、轉為備註、樣式；插入的內容放在游標位置 */
 export function EditToolbar({ target, saveImage, style, align, formulaRequests = false, onDeleteNode }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -128,6 +128,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         >
           <Icon name="image" size={17} />
         </button>
+        {button('table', '轉為表格', withKey('選取的文字轉為表格', keys, 'convertTable'), () => target()?.convertTable?.())}
         {divider}
         {NOTE_CONVERTS.map(({ icon, label, action, mode }) =>
           button(icon, label, withKey(label, keys, action), () => target()?.convertNote?.(mode)),
