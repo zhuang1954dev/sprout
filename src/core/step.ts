@@ -139,7 +139,8 @@ function applyCanvases(canvases: Canvas[], changes: Record<string, CanvasChange>
   })
   restored.sort((a, b) => a.index - b.index)
   for (const { index, canvas } of restored) result.splice(index, 0, { ...canvas, updatedAt: now })
-  return result
+  // 其他畫布已被其他裝置刪除時，保留最後一張
+  return result.length > 0 ? result : canvases
 }
 
 function applyStep(file: MindFile, step: Step, side: Side, now: number): MindFile {

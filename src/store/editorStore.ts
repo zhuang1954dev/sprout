@@ -157,7 +157,7 @@ export interface EditorStore {
   redo(): void
   /** 開啟另一個檔案：重設復原紀錄，顯示第一個畫布 */
   loadFile(file: MindFile): void
-  /** 套用其他裝置的修改：重設復原紀錄，保留仍存在的畫布與選取 */
+  /** 套用其他裝置的修改：移除和修改的項目有關的步驟（其他步驟保留），保留仍存在的畫布與選取 */
   applyRemote(file: MindFile): void
   /** 修改目前檔案標題，不納入復原紀錄 */
   setTitle(title: string): void
@@ -798,7 +798,7 @@ export function createEditorStore(
         ...state,
         moving: false,
         moveTargetId: null,
-        history: history.createHistory(next),
+        history: history.rebase(state.history, next),
         canvasId: target.id,
         selectedId,
         selectedRelationId: null,

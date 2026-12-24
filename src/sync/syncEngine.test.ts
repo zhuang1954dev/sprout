@@ -139,7 +139,7 @@ describe('syncEngine', () => {
     expect((await local.listSyncRecords()).find((r) => r.fileId === other.id)?.pending).toBe(false)
   })
 
-  it('其他裝置修改目前開啟的檔案：畫面更新、復原紀錄清空、保留選取', async () => {
+  it('其他裝置修改目前開啟的檔案：畫面更新、保留選取，和修改的項目有關的步驟移除', async () => {
     const { remote, store, file, settle } = await setup()
     store.addChild()
     store.stopEditing()
@@ -150,6 +150,138 @@ describe('syncEngine', () => {
     expect(label(file(), file().canvases[0].rootId)).toBe('別台改')
     expect(store.getState().history.past).toEqual([])
     expect(store.getState().selectedId).toBe(child)
+  })
+
+  /** 目前檔案的可復原與可重做步數 */
+  const steps = (store: Awaited<ReturnType<typeof setup>>['store']) => {
+    const { past, future } = store.getState().history
+    return [past.length, future.length]
+  }
+
+  it('上一步同步後，其他步驟仍可以復原與重做', async () => {
+    const { remote, store, file, settle } = await setup()
+    const rootId = file().canvases[0].rootId
+    for (const value of ['一', '二', '三']) {
+      store.updateContent(rootId, text(value))
+      await settle()
+    }
+    store.undo()
+    await settle()
+    expect([label(file(), rootId), label(remote.files.get(file().id), rootId)]).toEqual(['二', '二'])
+    expect(steps(store)).toEqual([2, 1])
+    store.undo()
+    await settle()
+    expect(label(remote.files.get(file().id), rootId)).toBe('一')
+    store.redo()
+    store.redo()
+    await settle()
+    expect(label(remote.files.get(file().id), rootId)).toBe('三')
+  })
+
+  /** 雲端寫入後，等 release 才回傳結果（模擬上傳途中） */
+  const holdUpload = (remote: ReturnType<typeof fakeRemote>) => {
+    const { updateFile } = remote.store
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    remote.store.updateFile = async (id, update) => {
+      const written = await updateFile(id, update)
+      await held
+      return written
+    }
+    return () => {
+      remote.store.updateFile = updateFile
+      release()
+    }
+  }
+
+  it('上傳途中按上一步不會被還原', async () => {
+    const { remote, store, session, file, settle } = await setup()
+    const rootId = file().canvases[0].rootId
+    store.updateContent(rootId, text('一'))
+    await settle()
+    const release = holdUpload(remote)
+    store.updateContent(rootId, text('二'))
+    await session.flush()
+    await wait(DELAY)
+    store.undo()
+    release()
+    await settle()
+    expect([label(file(), rootId), label(remote.files.get(file().id), rootId)]).toEqual(['一', '一'])
+    expect(steps(store)).toEqual([1, 1])
+  })
+
+  it('上傳途中復原新增的節點，節點不會再出現', async () => {
+    const { remote, store, session, file, settle } = await setup()
+    const release = holdUpload(remote)
+    store.addChild()
+    store.stopEditing()
+    await session.flush()
+    await wait(DELAY)
+    store.undo()
+    release()
+    await settle()
+    expect(Object.keys(file().canvases[0].nodes)).toHaveLength(1)
+    expect(Object.keys(remote.files.get(file().id)!.canvases[0].nodes)).toHaveLength(1)
+    expect(steps(store)).toEqual([0, 1])
+  })
+
+  it('本機較晚的上一步，優先於其他裝置較早的修改', async () => {
+    const { remote, store, file, settle, engine } = await setup()
+    const rootId = file().canvases[0].rootId
+    store.updateContent(rootId, text('一'))
+    await settle()
+    store.updateContent(rootId, text('二'))
+    await settle()
+    remote.setOnline(false)
+    const other = editRoot(remote.files.get(file().id)!, '別台', Date.now())
+    await wait(DELAY)
+    store.undo()
+    await settle()
+    remote.otherSave(other)
+    remote.setOnline(true)
+    engine.push()
+    await settle()
+    expect([label(file(), rootId), label(remote.files.get(file().id), rootId)]).toEqual(['一', '一'])
+  })
+
+  it('其他裝置修改乙：甲、丙的步驟仍可退回，乙保留其他裝置的內容', async () => {
+    const { remote, store, file, settle } = await setup()
+    const rootId = file().canvases[0].rootId
+    const ids = ['甲', '乙', '丙'].map((value) => {
+      store.select(rootId)
+      store.addChild()
+      const id = store.getState().selectedId!
+      store.updateContent(id, text(value))
+      return id
+    })
+    ids.forEach((id, i) => store.updateContent(id, text(`改${i}`)))
+    await settle()
+    const [canvas] = file().canvases
+    remote.otherSave(replaceCanvas(file(), updateContent(canvas, ids[1], text('別台'), Date.now() + 1000)))
+    await settle()
+    const labels = () => ids.map((id) => label(file(), id))
+    expect(labels()).toEqual(['改0', '別台', '改2'])
+    store.undo()
+    expect(labels()).toEqual(['改0', '別台', '丙'])
+    store.undo()
+    expect(labels()).toEqual(['甲', '別台', '丙'])
+    await settle()
+    expect(ids.map((id) => label(remote.files.get(file().id), id))).toEqual(['甲', '別台', '丙'])
+  })
+
+  it('其他裝置在新增的節點底下加子節點：上一步不會刪除它們', async () => {
+    const { remote, store, file, settle } = await setup()
+    store.addChild()
+    store.stopEditing()
+    const child = store.getState().selectedId!
+    await settle()
+    const added = addChild(file().canvases[0], child, Date.now() + 1000)
+    remote.otherSave(replaceCanvas(file(), added.canvas))
+    await settle()
+    store.undo()
+    expect(Object.keys(file().canvases[0].nodes)).toEqual(expect.arrayContaining([child, added.nodeId!]))
   })
 
   it('編輯中收到其他裝置的修改，等編輯結束才套用', async () => {
