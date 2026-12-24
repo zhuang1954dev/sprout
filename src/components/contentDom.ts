@@ -1,6 +1,8 @@
 import { normalizeContent } from '../core/content'
 import { parseInline } from '../core/inlineMarks'
-import type { Segment } from '../core/model'
+import type { Segment, TextAlign } from '../core/model'
+import type { ContentPiece, TableBlock, TableCell } from '../core/table'
+import { contentBlocks, parseCellInline } from '../core/table'
 import { renderFormula } from './formula'
 
 export const ZERO_WIDTH_SPACE = '​'
@@ -17,11 +19,20 @@ export function needsTrailingFiller(content: Segment[]): boolean {
 
 const MARK_TAGS = { bold: 'strong', italic: 'em', strike: 's', code: 'code class="rounded-xs bg-code px-0.5 font-mono text-[0.92em]"' } as const
 
-/** 文字中的行內 Markdown 轉為顯示用 HTML；每段文字標上在原始文字中的起點（data-raw） */
-export function inlineHtml(text: string): string {
-  return parseInline(text)
+/** 表格的 class（節點顯示與量測共用）；隨文字排列，跟著節點對齊 */
+export const TABLE_CLASS = 'mind-table inline-table border-collapse align-top'
+const CELL_ALIGNS: Record<TextAlign, string> = { left: 'text-left', center: 'text-center', right: 'text-right' }
+
+/** 表格儲存格的 class；標題列加底色與粗體 */
+export function cellClass(align: TextAlign, header: boolean): string {
+  return `border border-solid border-table-line px-2 py-0.5 align-top ${CELL_ALIGNS[align]} ${header ? 'bg-code font-semibold' : 'font-normal'}`
+}
+
+/** 文字中的行內 Markdown 轉為顯示用 HTML；每段文字標上在原始文字中的起點（data-raw，從 base 起算）；cell 為表格儲存格中的文字 */
+export function inlineHtml(text: string, base = 0, cell = false): string {
+  return (cell ? parseCellInline(text) : parseInline(text))
     .map((leaf) => {
-      let html = `<span data-raw="${leaf.start}">${escapeHtml(leaf.text)}</span>`
+      let html = `<span data-raw="${base + leaf.start}">${escapeHtml(leaf.text)}</span>`
       for (const mark of [...leaf.marks].reverse()) {
         const tag = MARK_TAGS[mark]
         html = `<${tag}>${html}</${tag.split(' ')[0]}>`
@@ -32,26 +43,44 @@ export function inlineHtml(text: string): string {
     .join('')
 }
 
+const piecesHtml = (pieces: ContentPiece[], cell = false) =>
+  pieces
+    .map(({ segment, offset }) =>
+      segment.type === 'text' ? `<span class="mind-text">${inlineHtml(segment.text, offset, cell)}</span>` : contentToHtml([segment]),
+    )
+    .join('')
+
+function tableHtml({ aligns, header, rows }: TableBlock): string {
+  const cells = (list: TableCell[], tag: 'th' | 'td') =>
+    list.map((cell, i) => `<${tag} class="${cellClass(aligns[i], tag === 'th')}">${piecesHtml(cell.pieces, true) || ZERO_WIDTH_SPACE}</${tag}>`).join('')
+  const body = rows.map((row) => `<tr>${cells(row.cells, 'td')}</tr>`).join('')
+  return `<table class="${TABLE_CLASS}"><tbody><tr>${cells(header.cells, 'th')}</tr>${body}</tbody></table>`
+}
+
 /**
  * 內容轉 HTML（量測與編輯器使用）；公式與圖片為不可編輯的區塊。
- * formatted 時文字依行內 Markdown 顯示（與節點顯示相同），否則為原始文字（編輯器）
+ * formatted 時文字依行內 Markdown 與表格顯示（與節點顯示相同），否則為原始文字（編輯器）
  */
 export function contentToHtml(content: Segment[], { filler = false, formatted = false } = {}): string {
-  const html = content
-    .map((segment) => {
-      switch (segment.type) {
-        case 'text':
-          return formatted ? `<span class="mind-text">${inlineHtml(segment.text)}</span>` : escapeHtml(segment.text)
-        case 'formula':
-          return `<span class="inline-block leading-[normal] whitespace-nowrap" contenteditable="false" data-latex="${escapeHtml(segment.latex)}">${renderFormula(segment.latex)}</span>`
-        case 'image': {
-          const width = Number(segment.width)
-          const height = Number(segment.height)
-          return `<span class="mind-image inline-block align-middle [&>img]:pointer-events-none [&>img]:block [&>img]:h-full [&>img]:w-full" contenteditable="false" data-asset-id="${escapeHtml(segment.assetId)}" data-width="${width}" data-height="${height}" style="width:${width}px;height:${height}px"></span>`
-        }
-      }
-    })
-    .join('')
+  const html = formatted
+    ? contentBlocks(content)
+        .map((block) => (block.type === 'table' ? tableHtml(block) : piecesHtml(block.pieces)))
+        .join('')
+    : content
+        .map((segment) => {
+          switch (segment.type) {
+            case 'text':
+              return escapeHtml(segment.text)
+            case 'formula':
+              return `<span class="inline-block leading-[normal] whitespace-nowrap" contenteditable="false" data-latex="${escapeHtml(segment.latex)}">${renderFormula(segment.latex)}</span>`
+            case 'image': {
+              const width = Number(segment.width)
+              const height = Number(segment.height)
+              return `<span class="mind-image inline-block align-middle [&>img]:pointer-events-none [&>img]:block [&>img]:h-full [&>img]:w-full" contenteditable="false" data-asset-id="${escapeHtml(segment.assetId)}" data-width="${width}" data-height="${height}" style="width:${width}px;height:${height}px"></span>`
+            }
+          }
+        })
+        .join('')
   return filler && needsTrailingFiller(content) ? html + ZERO_WIDTH_SPACE : html
 }
 
@@ -119,18 +148,53 @@ function rawOffsetIn(span: Element, container: Node, offset: number): number {
   point.setStart(container, offset)
   const before = [...span.querySelectorAll<HTMLElement>('[data-raw]')].filter((leaf) => point.comparePoint(leaf, 0) < 0)
   const last = before[before.length - 1]
-  return last ? Number(last.dataset.raw) + (last.textContent ?? '').length : 0
+  return last ? Number(last.dataset.raw) + (last.textContent ?? '').length : Number(span.querySelector<HTMLElement>('[data-raw]')?.dataset.raw ?? 0)
 }
 
-/** 點擊位置對應到節點內容（NodeContent 每個片段是節點的一個子元素；文字以 .mind-text 包住） */
+/** 表格中點到的位置：點到內容時為該處，點到空白處時為儲存格的內容結尾，空白儲存格為開頭 */
+function tablePosAt(cell: HTMLElement, range: Range, x: number): ContentPos {
+  const inside = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
+  const pieces = cell.querySelectorAll<HTMLElement>('[data-segment]')
+  const hit = inside?.closest<HTMLElement>('[data-segment]')
+  const piece = hit && cell.contains(hit) ? hit : pieces[pieces.length - 1]
+  if (!piece) return { segment: Number(cell.dataset.cellSegment), offset: Number(cell.dataset.cellOffset) }
+  const segment = Number(piece.dataset.segment)
+  if (piece.classList.contains('mind-text')) {
+    return piece.contains(range.startContainer)
+      ? { segment, offset: rawOffsetIn(piece, range.startContainer, range.startOffset) }
+      : { segment, offset: rawOffsetIn(piece, piece, piece.childNodes.length) }
+  }
+  const rect = piece.getBoundingClientRect()
+  return { segment, offset: x > rect.left + rect.width / 2 ? 1 : 0 }
+}
+
+/** 點擊位置對應到節點內容（NodeContent 每個片段是節點的一個子元素，以 data-segment 記住是第幾個片段；文字以 .mind-text 包住） */
 export function contentPosAt(el: HTMLElement, x: number, y: number): ContentPos | null {
   const range = rangeFromPoint(x, y)
   if (!range || !el.contains(range.startContainer)) return null
+  // 點到表格框線等不在儲存格內的位置時，以文字游標所在的儲存格為準
+  const target = document.elementFromPoint(x, y)
+  const near = target?.closest('.mind-table') ? (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement) : null
+  const cell = target?.closest<HTMLElement>('[data-cell-segment]') ?? near?.closest<HTMLElement>('[data-cell-segment]')
+  if (cell && el.contains(cell)) return tablePosAt(cell, range, x)
   const children = Array.from(el.childNodes)
-  if (range.startContainer === el) return { segment: range.startOffset, offset: 0 }
+  /** 有表格時一個片段會分成多個子元素，改用記住的片段編號 */
+  const segmentOf = (node: Node | undefined, index: number) =>
+    node instanceof HTMLElement && node.dataset.segment !== undefined ? Number(node.dataset.segment) : index
+  if (range.startContainer === el) {
+    const next = children[range.startOffset]
+    const first = next instanceof HTMLElement && next.classList.contains('mind-table') ? next.querySelector<HTMLElement>('[data-cell-segment]') : null
+    if (first) return { segment: Number(first.dataset.cellSegment), offset: Number(first.dataset.cellOffset) }
+    // 點在最後的表格後面：游標放在最後一個儲存格的內容結尾
+    const before = children[range.startOffset - 1]
+    const cells = before instanceof HTMLElement && before.classList.contains('mind-table') ? before.querySelectorAll<HTMLElement>('[data-cell-segment]') : null
+    if (cells?.length && !(next instanceof HTMLElement && next.dataset.segment !== undefined)) return tablePosAt(cells[cells.length - 1], range, x)
+    const raw = next instanceof HTMLElement ? next.querySelector<HTMLElement>('[data-raw]')?.dataset.raw : undefined
+    return { segment: segmentOf(next, range.startOffset), offset: Number(raw ?? 0) }
+  }
   let child: Node = range.startContainer
   while (child.parentNode !== el) child = child.parentNode!
-  const segment = children.indexOf(child as ChildNode)
+  const segment = segmentOf(child, children.indexOf(child as ChildNode))
   if (child instanceof Text) return { segment, offset: range.startOffset }
   if (child instanceof Element && child.classList.contains('mind-text')) {
     return { segment, offset: rawOffsetIn(child, range.startContainer, range.startOffset) }
