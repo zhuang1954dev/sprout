@@ -4,6 +4,7 @@ import { plainText, textContent } from '../core/content'
 import type { NoteTarget } from '../core/note'
 import { addRelation, relationsOf } from '../core/relations'
 import * as ops from '../core/operations'
+import { getAvailableActions } from './availableActions'
 import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 
 function setup() {
@@ -133,5 +134,22 @@ describe('編輯中的復原紀錄', () => {
     expect([currentFile(store.getState()).title, plainText(shown().content)]).toEqual(['新檔名', '根'])
     store.select(null)
     expect([plainText(shown().content), store.getState().session]).toEqual(['根一', null])
+  })
+
+  it('編輯中退到進入編輯時的內容後不能再上一步，結束編輯後可以繼續退回', () => {
+    const { store, rootId } = setup()
+    const available = () => {
+      const { undo, redo } = getAvailableActions(store.getState())
+      return [undo, redo]
+    }
+    store.setStyle({ align: 'left' })
+    store.startEditing(rootId)
+    expect(available()).toEqual([false, false])
+    typist(store, { kind: 'node', id: rootId }, '根')('根一')
+    expect(available()).toEqual([true, false])
+    store.moveEditing('undo')
+    expect(available()).toEqual([false, true])
+    store.stopEditing()
+    expect(available()).toEqual([true, true])
   })
 })

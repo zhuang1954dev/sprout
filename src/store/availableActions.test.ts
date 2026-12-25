@@ -108,6 +108,9 @@ describe('getAvailableActions', () => {
     const { store, a } = setup()
     store.select(a)
     store.addChild()
+    // 新增後進入編輯，不能退到進入編輯之前
+    expect(actions(store)).toMatchObject({ undo: false, redo: false })
+    store.stopEditing()
     expect(actions(store)).toMatchObject({ undo: true, redo: false })
     store.undo()
     expect(actions(store)).toMatchObject({ undo: false, redo: true })

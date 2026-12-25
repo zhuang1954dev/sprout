@@ -17,6 +17,8 @@ export interface InputEditor {
   convertNote?(mode: NoteConvertMode): void
   convertTable?(): void
   focus?(): void
+  /** 結束輸入法選字，把選字的結果算成一次輸入 */
+  settle?(): void
 }
 
 /** 「轉為備註」快捷鍵動作對應的轉換方式 */
@@ -204,6 +206,7 @@ export function changeDraft(content: Segment[]) {
 
 /** 編輯中退回或重做一步，節點與面板的內容和游標一起還原 */
 export function moveEditing(direction: 'undo' | 'redo') {
+  inputEditor()?.settle?.()
   const edit = active?.move?.(direction)?.edit
   if (!edit) return
   const state = direction === 'undo' ? edit.before : edit.after

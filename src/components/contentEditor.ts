@@ -106,6 +106,16 @@ export function skipPadding(key: string) {
   if (forward && text.data[offset] === ZERO_WIDTH_SPACE) selection.collapse(text, offset + 1)
 }
 
+/** 編輯區放在可捲動的面板中時，捲到看得見游標 */
+function revealRange(el: HTMLElement, range: Range) {
+  const scroller = el.parentElement
+  const caret = range.getBoundingClientRect()
+  if (!scroller || caret.height === 0 || !el.closest('[data-panel="edit"]')) return
+  const area = scroller.getBoundingClientRect()
+  if (caret.top < area.top) scroller.scrollTop -= area.top - caret.top
+  else if (caret.bottom > area.bottom) scroller.scrollTop += caret.bottom - area.bottom
+}
+
 /**
  * 內容編輯器的操作（節點與備註共用）；編輯器中公式以 $latex$ 文字修改，只有圖片是整塊。
  * onCommit 收到整理後的內容；once 為 true 時只保存一次（節點編輯結束後就關閉編輯器）
@@ -238,6 +248,7 @@ export function createActions(
       return listenEdits(el, tracker, onHistory)
     },
     update,
+    settle: tracker.settle,
     /** 編輯器目前的內容 */
     content: () => textToFormula(read()),
     /** 保存內容；連結視窗開著時不保存，回傳 false */
@@ -265,6 +276,7 @@ export function createActions(
       placeCaretAt(range)
       tracker.reset(state)
       highlightFormulas(root())
+      revealRange(root(), range)
     },
     /** 把起點（選取範圍的第一行或游標所在行）起的行轉為備註（規則見 core/noteLines），仍在編輯中 */
     convertNote(mode: NoteConvertMode) {

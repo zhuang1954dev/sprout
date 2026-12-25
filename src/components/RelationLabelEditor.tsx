@@ -119,6 +119,8 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     // 沒有指定動作的 Enter、Tab 也不交給瀏覽器（避免換行或移走焦點）
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
     if (action === 'finishEditing') finish()
+    else if (action === 'editUndo') moveEditing('undo')
+    else if (action === 'editRedo') moveEditing('redo')
     else if (action === 'newLine') {
       const el = e.currentTarget
       tracker.operate('newline', () => {

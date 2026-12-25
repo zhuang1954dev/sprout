@@ -9,6 +9,7 @@ import type { EditPanelMode } from '../storage/editPanelMode'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
+import { getAvailableActions } from '../store/availableActions'
 import type { FileSession } from '../store/fileSession'
 import { contentToHtml } from './contentDom'
 import type { LinkTarget } from './contentEditor'
@@ -77,6 +78,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
   const node = relationId === undefined && state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
   const relation = relationId === undefined ? undefined : relationsOf(currentCanvas(state))[relationId]
   const item = relation ?? node
+  const available = getAvailableActions(state)
 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
@@ -135,6 +137,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId }
         </div>
         <EditToolbar
           target={inputEditor}
+          history={{ undo: available.undo, redo: available.redo, move: moveEditing }}
           saveImage={session.saveImage}
           style={relation ? undefined : { open: styleOpen, onToggle: () => setStyleOpen((open) => !open) }}
           align={relation ? undefined : { value: node?.style?.align, onChange: (align) => store.setStyle({ align }) }}

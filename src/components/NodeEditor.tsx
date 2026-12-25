@@ -200,6 +200,12 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         actions.commit()
         store.deleteSelected(true)
         break
+      case 'editUndo':
+        moveEditing('undo')
+        break
+      case 'editRedo':
+        moveEditing('redo')
+        break
       case 'toggleEditFocus':
         if (!isMobile()) toggleEditFocus('node')
         break
