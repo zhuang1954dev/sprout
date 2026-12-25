@@ -20,7 +20,7 @@
 - `src/storage/`：資料存取層
 - `src/export/`：匯入／匯出（JSON、Markdown）
 - `docs/specs/`：功能規格，一個功能一份，只寫現況（格式見 `.claude/skills/req/templates/spec.md`）
-- `docs/adr/`：架構決策紀錄（格式與觸發條件見 `.claude/skills/req/templates/adr.md`）
+- `docs/adr/`：架構決策紀錄（格式與觸發條件見 `.claude/skills/req/templates/adr.md`與本檔的「專案專屬（不同步）」）
 
 ## 開發規範
 
@@ -57,3 +57,16 @@
 - 定版：否
   - 否：不考慮舊資料與相容性（不做資料遷移、不相容舊版格式）
   - 是：變更資料格式或儲存方式時，先詢問是否需要保留舊資料或相容舊版，確認後才納入
+
+## 專案專屬（不同步）
+
+以下內容只在本專案有效，不同步到 `claude-config`。
+
+### ADR 觸發條件
+
+- 資料格式變更：`src/core/model.ts` 的型別、IndexedDB 資料庫名稱或結構、Firestore 路徑或文件結構
+- 同步或合併規則變更：`src/sync/`、`src/core/mergeFile.ts`
+
+### UI 驗收條件
+
+- 桌面與手機皆可操作
