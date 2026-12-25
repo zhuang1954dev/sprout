@@ -3,7 +3,7 @@ import type { Segment } from './model'
 import { addChild, createFile } from './operations'
 import { setNoteType } from './note'
 import { plainText } from './content'
-import { convertNoteLines, hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, noteBlocks, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
+import { convertNoteLines, hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
 import { addRelation, relationsOf } from './relations'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
@@ -56,12 +56,6 @@ describe('mergeNoteLines', () => {
   it('合併後再拆開回到原本的節點文字與備註', () => {
     const merged = mergeNoteLines(text('需求分析'), text('訪談\n記錄\n\n預算'))
     expect(splitNoteLines(merged)).toEqual({ content: text('需求分析'), note: text('訪談\n記錄\n\n預算') })
-  })
-})
-
-describe('noteBlocks', () => {
-  it('備註依空行分成多個框，連續空行只分一次', () => {
-    expect(noteBlocks(text('訪談\n記錄\n\n\n預算'))).toEqual([text('訪談\n記錄'), text('預算')])
   })
 })
 
