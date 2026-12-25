@@ -84,12 +84,21 @@ export function contentToHtml(content: Segment[], { filler = false, formatted = 
   return filler && needsTrailingFiller(content) ? html + ZERO_WIDTH_SPACE : html
 }
 
+/** 最後一個沒有子節點的節點；略過空的文字節點（包住備註行時會留在區塊後面） */
+function lastLeaf(node: Node): Node | null {
+  for (const child of Array.from(node.childNodes).reverse()) {
+    if (child.nodeType === Node.TEXT_NODE && !child.textContent) continue
+    const leaf = child.lastChild ? lastLeaf(child) : child
+    if (leaf) return leaf
+  }
+  return null
+}
+
 /** 從編輯器 DOM 讀回內容 */
 export function contentFromDom(root: Node, { editor = false } = {}): Segment[] {
   const segments: Segment[] = []
   // 編輯器結尾的單一 \n 不顯示成一行，是瀏覽器補的佔位
-  let placeholder: Node | null = editor ? root.lastChild : null
-  while (placeholder?.lastChild) placeholder = placeholder.lastChild
+  const placeholder = editor ? lastLeaf(root) : null
   const pushText = (text: string) => {
     const clean = text.replaceAll(ZERO_WIDTH_SPACE, '')
     if (clean) segments.push({ type: 'text', text: clean })
