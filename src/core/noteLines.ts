@@ -95,20 +95,6 @@ export function mergeNoteLines(content: Segment[], note: Segment[] | undefined):
   return joinLines([...body, ...noteLines])
 }
 
-/** 備註依空行分成多個框；例如「訪談」、空行、「預算」為兩個框 */
-export function noteBlocks(note: Segment[]): Segment[][] {
-  const blocks: Line[][] = []
-  let block: Line[] = []
-  for (const line of splitLines(note)) {
-    if (isBlankLine(line)) {
-      if (block.length > 0) blocks.push(block)
-      block = []
-    } else block.push(line)
-  }
-  if (block.length > 0) blocks.push(block)
-  return blocks.map(joinLines)
-}
-
 /** 結束編輯：編輯區的內容拆成節點文字與備註一起保存；沒有備註時類型一併移除；沒有改變時回傳原畫布 */
 export function updateContentWithNote(canvas: Canvas, nodeId: string, edited: Segment[], now: number = Date.now()): Canvas {
   const { content, note } = splitNoteLines(edited)

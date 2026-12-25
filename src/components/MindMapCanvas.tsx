@@ -32,14 +32,14 @@ import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
-import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteStack, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
+import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
 import { useAnimationStore } from './animationContext'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
-import { mergeLabelNote, mergeNoteLines, noteBlocks } from '../core/noteLines'
+import { mergeLabelNote, mergeNoteLines } from '../core/noteLines'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
 import { useShortcutCommand } from './shortcutCommands'
@@ -144,12 +144,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
-  /** 展開的備註依空行分成的框與各框大小；沒有展開時為 undefined */
+  /** 展開的備註與備註框的樣式、大小；沒有展開時為 undefined */
   const shownNote = (node: MindNode) => {
     if (!node.note || !isNoteShown(node)) return undefined
-    const blocks = noteBlocks(node.note)
     const style = resolveNoteStyle(node, noteTypes)
-    return { blocks, style, ...measureNoteStack(blocks, style) }
+    return { content: node.note, style, size: measureNoteBox(node.note, style) }
   }
   const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
   const measure = useNodeMeasure(tagSource, noteTypes)
@@ -929,17 +928,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               </div>
             )}
             {noteStyle && (
-              <div className={`flex flex-col gap-1 ${relation.label ? 'mt-1' : ''}`}>
-                {noteBlocks(relation.note!).map((block, i) => (
-                  <div
-                    key={i}
-                    className={`mind-note-box cursor-pointer ${noteBoxClass(noteStyle)}`}
-                    style={noteBoxStyle(noteStyle)}
-                    onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
-                  >
-                    <NodeContent content={block} loadImage={loadImage} />
-                  </div>
-                ))}
+              <div
+                className={`mind-note-box cursor-pointer ${relation.label ? 'mt-1 ' : ''}${noteBoxClass(noteStyle)}`}
+                style={noteBoxStyle(noteStyle)}
+                onClick={(e) => openNoteBox(e, { kind: 'relation', id: relation.id })}
+              >
+                <NodeContent content={relation.note!} loadImage={loadImage} />
               </div>
             )}
           </div>
@@ -1016,8 +1010,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {Object.entries(boxes).map(([id, box]) => {
           const node = canvas.nodes[id]
           const collapsible = box.side !== 'root' && node.children.length > 0
-          const stack = id === editingId ? undefined : shownNote(node)
-          const noteRect = stack ? frameOf(node).note : undefined
+          const shown = id === editingId ? undefined : shownNote(node)
+          const noteRect = shown ? frameOf(node).note : undefined
           return [
             <div
               key={id}
@@ -1035,22 +1029,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
               <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
             </div>,
-            stack && noteRect && (
+            shown && noteRect && (
               <div
                 key={`${id}-note-box`}
-                className="absolute flex flex-col gap-1"
-                style={{ left: box.x + noteRect.x, top: box.y + noteRect.y, width: noteRect.width }}
+                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(shown.style)}`}
+                style={{ ...noteBoxStyle(shown.style), left: box.x + noteRect.x, top: box.y + noteRect.y, width: noteRect.width, height: noteRect.height }}
+                onClick={(e) => openNoteBox(e, { kind: 'node', id })}
               >
-                {stack.blocks.map((block, i) => (
-                  <div
-                    key={i}
-                    className={`mind-note-box cursor-pointer ${noteBoxClass(stack.style)}`}
-                    style={{ ...noteBoxStyle(stack.style), height: stack.boxes[i].height }}
-                    onClick={(e) => openNoteBox(e, { kind: 'node', id })}
-                  >
-                    <NodeContent content={block} loadImage={loadImage} />
-                  </div>
-                ))}
+                <NodeContent content={shown.content} loadImage={loadImage} />
               </div>
             ),
             node.note && !isNoteShown(node) && id !== editingId && (
