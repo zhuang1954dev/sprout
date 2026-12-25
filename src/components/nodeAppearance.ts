@@ -197,13 +197,13 @@ export function notePaddingOf(style: NodeStyle): { x: number; y: number } {
   return shapePadding(style, NOTE_PADDING_X, NOTE_PADDING_Y)
 }
 
-/** 備註框外觀的 class（不含位置）：沒有設定的項目用預設外觀（淺灰底、圓角、灰字） */
-export function noteBoxClass(style: NodeStyle): string {
+/** 備註框外觀的 class（不含位置）：沒有設定的項目用預設外觀（淺灰底、圓角、灰字）；wrap 時文字超過框寬自動換行 */
+export function noteBoxClass(style: NodeStyle, wrap = false): string {
   const shape = style.shape ?? 'rounded'
   const underline = shape === 'underline'
   const border = underline ? 'border-x-0 border-t-0 border-b border-solid border-muted bg-transparent' : 'border border-line bg-tile'
   const radius = shape === 'rounded' ? 'rounded-md' : shape === 'ellipse' ? 'rounded-ellipse' : 'rounded-none'
-  return `box-border whitespace-pre text-muted ${border} ${radius}`
+  return `box-border ${wrap ? 'whitespace-pre-wrap' : 'whitespace-pre'} text-muted ${border} ${radius}`
 }
 
 /** 備註框的行內樣式（不含位置） */
