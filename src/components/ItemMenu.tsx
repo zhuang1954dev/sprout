@@ -21,6 +21,7 @@ export function ItemMenu({
   buttonClassName = MORE_BUTTON,
   disabled,
   placement = 'below',
+  footer,
 }: {
   label: string
   items: MenuItem[]
@@ -31,6 +32,8 @@ export function ItemMenu({
   disabled?: boolean
   /** below：按鈕下方（放不下時上方）靠右對齊；right：按鈕右邊，靠按鈕底部往上展開 */
   placement?: 'below' | 'right'
+  /** 選單最下方的說明文字，以分隔線隔開，不可點選 */
+  footer?: string
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const [position, setPosition] = useState<CSSProperties | null>(null)
@@ -112,6 +115,14 @@ export function ItemMenu({
                 {item.label}
               </button>
             ))}
+            {footer && (
+              <div
+                className="mt-1 cursor-default border-t border-t-line-soft px-3 pt-1.5 pb-1 text-11 text-faint select-text"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {footer}
+              </div>
+            )}
           </div>
         </>
       )}
