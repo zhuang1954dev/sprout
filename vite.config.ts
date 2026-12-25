@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
@@ -28,6 +29,10 @@ const csp = (): Plugin => ({
 // https://vite.dev/config/
 export default defineConfig({
   base: '/sprout/',
+  define: {
+    __COMMIT__: JSON.stringify(execSync('git rev-parse --short HEAD').toString().trim()),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     tailwindcss(),
