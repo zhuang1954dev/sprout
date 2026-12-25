@@ -53,14 +53,15 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    actions.attach(el)
     actionsRef.current = actions
     const { note: content, loadImage: load } = initial.current
     el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
     hydrateImages(el, load)
     padImages(el)
+    const detach = actions.attach(el)
     document.addEventListener('selectionchange', actions.saveSelection)
     return () => {
+      detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
       if (actionsRef.current === actions) actionsRef.current = null
       actions.commit()

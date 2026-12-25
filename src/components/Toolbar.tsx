@@ -8,7 +8,7 @@ import { NOTE_PANEL } from '../core/features'
 import { getAvailableActions, getNoteDisplayActions } from '../store/availableActions'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing, indentEditing, insertWhenEditing, openLinkEditing, requestFormula, startEditingAtEnd } from './editorBridge'
+import { commitEditing, indentEditing, insertWhenEditing, moveEditing, openLinkEditing, requestFormula, startEditingAtEnd } from './editorBridge'
 import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
@@ -70,24 +70,26 @@ function ActionButton({ action, className, withLabel, size }: { action: ActionSp
   )
 }
 
+/** 上一步、下一步；編輯中逐步退回輸入的內容，仍在編輯中 */
 function historyActions(
   store: EditorStore,
   available: ReturnType<typeof getAvailableActions>,
+  editing: boolean,
   keys: ShortcutSettings,
 ): ActionSpec[] {
   return [
-    { icon: 'undo', label: '上一步', title: withKey('上一步', keys, 'undo'), enabled: available.undo, run: store.undo },
-    { icon: 'redo', label: '下一步', title: withKey('下一步', keys, 'redo'), enabled: available.redo, run: store.redo },
+    { icon: 'undo', label: '上一步', title: withKey('上一步', keys, editing ? 'editUndo' : 'undo'), enabled: available.undo, keepEditing: editing, run: editing ? () => moveEditing('undo') : store.undo },
+    { icon: 'redo', label: '下一步', title: withKey('下一步', keys, editing ? 'editRedo' : 'redo'), enabled: available.redo, keepEditing: editing, run: editing ? () => moveEditing('redo') : store.redo },
   ]
 }
 
 /** 手機頂端列右側的上一步、下一步 */
 export function MobileHistory({ store }: { store: EditorStore }) {
-  const available = getAvailableActions(useEditorState(store))
+  const state = useEditorState(store)
   const keys = useShortcutKeys()
   return (
     <>
-      {historyActions(store, available, keys).map((action) => (
+      {historyActions(store, getAvailableActions(state), state.session !== null, keys).map((action) => (
         <ActionButton key={action.label} action={action} className={headerButton} size={22} />
       ))}
     </>
@@ -251,7 +253,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       ],
     },
     { name: '備註顯示', actions: noteActions },
-    { name: '歷史', actions: historyActions(store, available, keys) },
+    { name: '歷史', actions: historyActions(store, available, state.session !== null, keys) },
     ...(editing ? [{ name: '編輯', actions: editingActions }] : []),
   ]
 

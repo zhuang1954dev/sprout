@@ -178,6 +178,57 @@ describe('syncEngine', () => {
     expect(label(remote.files.get(file().id), rootId)).toBe('三')
   })
 
+  /** 在根節點的編輯區輸入 value（換行與貼上等，每次各算一步） */
+  const typeInRoot = (store: ReturnType<typeof createEditorStore>, before: string, value: string) => {
+    const { rootId } = currentFile(store.getState()).canvases[0]
+    const state = (content: string) => ({ content: text(content), selection: [content.length, content.length] as [number, number] })
+    store.recordEdit({ kind: 'node', id: rootId }, text(value), { kind: 'other', before: state(before), after: state(value) })
+  }
+
+  it('編輯中的內容不上傳；結束編輯並同步後仍可逐步退回', async () => {
+    const { remote, store, file, settle } = await setup()
+    const rootId = file().canvases[0].rootId
+    const cloud = () => label(remote.files.get(file().id), rootId)
+    const initial = cloud()!
+    store.startEditing(rootId)
+    typeInRoot(store, initial, '一')
+    typeInRoot(store, '一', '一二')
+    await settle()
+    expect(cloud()).toBe(initial)
+    store.updateContentWithNote(rootId, text('一二'))
+    await settle()
+    expect(cloud()).toBe('一二')
+    store.undo()
+    await settle()
+    expect(cloud()).toBe('一')
+    store.undo()
+    await settle()
+    expect(cloud()).toBe(initial)
+    expect(steps(store)).toEqual([0, 2])
+  })
+
+  it('編輯中收到其他裝置的修改：結束編輯後才合併，和修改無關的編輯步驟保留', async () => {
+    const { remote, store, file, settle } = await setup()
+    store.addChild()
+    store.stopEditing()
+    await settle()
+    const rootId = file().canvases[0].rootId
+    const child = store.getState().selectedId!
+    const initial = label(file(), rootId)!
+    store.startEditing(rootId)
+    typeInRoot(store, initial, '一')
+    const [canvas] = file().canvases
+    remote.otherSave(replaceCanvas(file(), updateContent(canvas, child, text('別台'), Date.now() + 1000)))
+    await wait(DELAY * 3)
+    expect(label(file(), child)).not.toBe('別台')
+    typeInRoot(store, '一', '一二')
+    store.updateContentWithNote(rootId, text('一二'))
+    await settle()
+    expect([label(file(), rootId), label(file(), child)]).toEqual(['一二', '別台'])
+    store.undo()
+    expect([label(file(), rootId), label(file(), child)]).toEqual(['一', '別台'])
+  })
+
   /** 雲端寫入後，等 release 才回傳結果（模擬上傳途中） */
   const holdUpload = (remote: ReturnType<typeof fakeRemote>) => {
     const { updateFile } = remote.store

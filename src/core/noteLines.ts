@@ -1,10 +1,10 @@
 import { normalizeContent } from './content'
-import type { Canvas, Segment } from './model'
+import type { Canvas, MindNode, Relation, Segment } from './model'
 import { setNote, setNoteType } from './note'
 import type { NoteTarget } from './note'
 import { updateContent } from './operations'
 import { formulaToText } from './plainTextFormula'
-import { updateRelation } from './relations'
+import { relationsOf, updateRelation } from './relations'
 
 /** 一行內容（不含換行） */
 export type Line = Segment[]
@@ -161,6 +161,39 @@ export function updateRelationWithNote(canvas: Canvas, relationId: string, edite
   const target: NoteTarget = { kind: 'relation', id: relationId }
   const next = setNote(updateRelation(canvas, relationId, { label: labelOf(edited) }, now), target, note, now)
   return note.length === 0 ? setNoteType(next, target, undefined, now) : next
+}
+
+type NoteFields = Pick<MindNode, 'noteType' | 'noteDisplay' | 'noteStyle'>
+const NOTE_FIELDS = ['noteType', 'noteDisplay', 'noteStyle'] as const
+
+const itemOf = (canvas: Canvas, { kind, id }: NoteTarget): MindNode | Relation | undefined =>
+  kind === 'node' ? canvas.nodes[id] : relationsOf(canvas)[id]
+
+function withFields(canvas: Canvas, target: NoteTarget, fields: NoteFields, now: number): Canvas {
+  const item = itemOf(canvas, target)
+  if (!item || NOTE_FIELDS.every((key) => item[key] === fields[key])) return canvas
+  if (target.kind === 'relation') return updateRelation(canvas, target.id, { noteType: fields.noteType, noteDisplay: fields.noteDisplay, noteStyle: fields.noteStyle }, now)
+  const node = { ...(item as MindNode), updatedAt: now }
+  for (const key of NOTE_FIELDS) {
+    if (fields[key] === undefined) delete node[key]
+    else Object.assign(node, { [key]: fields[key] })
+  }
+  return { ...canvas, nodes: { ...canvas.nodes, [node.id]: node }, updatedAt: now }
+}
+
+/** 編輯中的內容：同結束編輯，但刪掉所有 `>` 行時先保留備註的類型、展開狀態與樣式，之後可能再輸入備註 */
+export function updateDraftWithNote(canvas: Canvas, target: NoteTarget, edited: Segment[], now: number = Date.now()): Canvas {
+  const item = itemOf(canvas, target)
+  if (!item) return canvas
+  const { content, note } = splitNoteLines(edited)
+  const next =
+    target.kind === 'node' ? updateContent(canvas, target.id, content, now) : updateRelation(canvas, target.id, { label: labelOf(edited) }, now)
+  return withFields(setNote(next, target, note, now), target, item, now)
+}
+
+/** 沒有備註時移除備註的類型、展開狀態與樣式；沒有改變時回傳原畫布 */
+export function clearEmptyNote(canvas: Canvas, target: NoteTarget, now: number = Date.now()): Canvas {
+  return itemOf(canvas, target)?.note ? canvas : withFields(canvas, target, {}, now)
 }
 
 export type NoteConvertMode = 'below' | 'paragraph' | 'line'

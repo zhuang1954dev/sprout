@@ -1,7 +1,12 @@
 import type { IndentDirection } from '../core/lineIndent'
+import type { EditState } from '../core/editStep'
 import type { Segment } from '../core/model'
 import type { NoteConvertMode } from '../core/noteLines'
+import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { ShortcutAction } from '../core/shortcuts'
+import type { Step } from '../core/step'
+import { unitLength } from '../core/noteLines'
+import type { Edit } from './editTracker'
 
 /** 可以輸入的編輯器（節點或編輯面板）；縮排、連結、行內格式與插入作用在最後取得焦點的那一個 */
 export interface InputEditor {
@@ -12,6 +17,8 @@ export interface InputEditor {
   convertNote?(mode: NoteConvertMode): void
   convertTable?(): void
   focus?(): void
+  /** 結束輸入法選字，把選字的結果算成一次輸入 */
+  settle?(): void
 }
 
 /** 「轉為備註」快捷鍵動作對應的轉換方式 */
@@ -26,6 +33,10 @@ export interface ActiveEditor extends InputEditor {
   commit(): void
   /** 執行快捷鍵設定「編輯中」情境的動作（例如結束編輯後新增子節點） */
   run?(action: ShortcutAction): void
+  /** 把一次輸入寫進復原紀錄 */
+  record?(content: Segment[], edit: Edit): void
+  /** 退回或重做編輯中的一步；沒有可以退回或重做的步驟時回傳 null */
+  move?(direction: 'undo' | 'redo'): Step | null
 }
 
 let active: ActiveEditor | null = null
@@ -52,6 +63,7 @@ const formulaListeners = new Set<() => void>()
 
 export function registerEditor(editor: ActiveEditor): () => void {
   active = editor
+  draftState = null
   return () => {
     if (active !== editor) return
     active = null
@@ -169,10 +181,44 @@ type DraftListener = (content: Segment[], source: object) => void
 
 const draftListeners = new Set<DraftListener>()
 let draft: Segment[] | null = null
+/** 最後一次輸入後編輯區的內容與游標 */
+let draftState: EditState | null = null
+const restoreListeners = new Set<(state: EditState) => void>()
 
-export function publishDraft(content: Segment[], source: object) {
+/** edit 為這次輸入；沒有時（進入編輯、輸入法選字中）只同步內容，不寫進復原紀錄 */
+export function publishDraft(content: Segment[], source: object, edit?: Edit) {
   draft = content
+  if (edit) {
+    draftState = edit.after
+    active?.record?.(content, edit)
+  }
   draftListeners.forEach((listener) => listener(content, source))
+}
+
+/** 不經過編輯區修改編輯中的內容（例如在渲染結果調整圖片），算一步 */
+export function changeDraft(content: Segment[]) {
+  const before = draftState ?? { content: formulaToText(draft ?? []), selection: [0, 0] }
+  const source = formulaToText(content)
+  const length = unitLength(source)
+  const [start, end] = before.selection
+  publishDraft(content, {}, { kind: 'other', before, after: { content: source, selection: [Math.min(start, length), Math.min(end, length)] } })
+}
+
+/** 編輯中退回或重做一步，節點與面板的內容和游標一起還原 */
+export function moveEditing(direction: 'undo' | 'redo') {
+  inputEditor()?.settle?.()
+  const edit = active?.move?.(direction)?.edit
+  if (!edit) return
+  const state = direction === 'undo' ? edit.before : edit.after
+  draftState = state
+  restoreListeners.forEach((listener) => listener(state))
+  publishDraft(textToFormula(state.content), {})
+}
+
+/** 退回或重做後，編輯區放回當時的內容與游標 */
+export function subscribeRestore(listener: (state: EditState) => void): () => void {
+  restoreListeners.add(listener)
+  return () => restoreListeners.delete(listener)
 }
 
 export function subscribeDraft(listener: DraftListener): () => void {
@@ -183,6 +229,7 @@ export function subscribeDraft(listener: DraftListener): () => void {
 /** 結束編輯、保存內容後清除草稿，下一個編輯（同一個事件中進入）不會讀到上一個的內容 */
 export function clearDraft() {
   draft = null
+  draftState = null
 }
 
 /** 目前編輯中的內容；沒有編輯時為 null */

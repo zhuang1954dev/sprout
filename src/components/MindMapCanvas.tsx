@@ -23,7 +23,7 @@ import type { SearchState } from './searchState'
 import { CLOSED_SEARCH } from './searchState'
 import { TagChips } from './TagChips'
 import { useEditorState } from '../store/useEditor'
-import { clearDraft, commitEditing, currentDraft, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
+import { clearDraft, commitEditing, currentDraft, moveEditing, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
 import { setEditingRelation } from './relationEditing'
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
@@ -280,19 +280,26 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       setLabelEditId(null)
       store.updateRelationWithNote(relation.id, edited)
     }
+    const target: NoteTarget = { kind: 'relation', id: relation.id }
+    store.startEditingRelation(relation.id)
     const unregister = registerEditor({
       commit: finish,
       indent: () => undefined,
       openLink: () => undefined,
       run: (action) => {
         if (action === 'finishEditing') finish()
+        else if (action === 'editUndo') moveEditing('undo')
+        else if (action === 'editRedo') moveEditing('redo')
       },
+      record: (content, edit) => store.recordEdit(target, content, edit),
+      move: store.moveEditing,
     })
     publishDraft(initial, {})
     setEditingRelation(relation.id)
     return () => {
       unregister()
       setEditingRelation(null)
+      if (store.getState().session?.target.id === relation.id) store.stopEditing()
     }
   }, [labelEditId, store])
 

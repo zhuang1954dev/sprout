@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent, MouseEvent } from 'react'
 import type { NodeBox, Rect } from '../core/layout'
 import type { MindNode } from '../core/model'
+import type { NoteTarget } from '../core/note'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -25,8 +26,10 @@ import {
   publishDraft,
   registerEditor,
   clearDraft,
+  moveEditing,
   registerFocusTarget,
   subscribeDraft,
+  subscribeRestore,
   toggleEditFocus,
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
@@ -73,25 +76,27 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       store,
       loadImage,
       saveImage,
-      (next) => {
+      (next, edit) => {
         setDraft(next)
-        publishDraft(textToFormula(next), self)
+        publishDraft(textToFormula(next), self, edit)
       },
       setLink,
+      moveEditing,
     ),
   )
+  const nodeId = node.id
   const mountedAt = useRef(0)
   const runRef = useRef<(action: ShortcutAction) => void>(() => undefined)
 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    actions.attach(el)
     mountedAt.current = performance.now()
     const { content, caretPos: pos, loadImage: load } = initial.current
     el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
     hydrateImages(el, load)
     padImages(el)
+    const detach = actions.attach(el)
     highlightFormulas(el)
     // 手機在全螢幕編輯面板輸入，節點上不取得焦點（不跳出鍵盤）
     if (!isMobile()) el.focus({ preventScroll: true })
@@ -100,19 +105,36 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     document.addEventListener('selectionchange', actions.saveSelection)
     const onBeforeInput = noteBackspaceListener(actions)
     el.addEventListener('beforeinput', onBeforeInput)
-    const unregister = registerEditor({ ...actions, run: (action) => runRef.current(action) })
+    const target: NoteTarget = { kind: 'node', id: nodeId }
+    const unregister = registerEditor({
+      ...actions,
+      run: (action) => runRef.current(action),
+      record: (content, edit) => store.recordEdit(target, content, edit),
+      move: store.moveEditing,
+    })
     const unregisterFocus = registerFocusTarget('node', actions)
     publishDraft(content, self)
     // 桌面依設定把輸入焦點交給編輯面板，游標位置不變
     if (!isMobile() && animation.getState().editFocus === 'panel') focusPanelOnStart()
     return () => {
+      detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
       el.removeEventListener('beforeinput', onBeforeInput)
       unregisterFocus()
       unregister()
       clearFormulaHighlight(el)
     }
-  }, [actions, self, animation])
+  }, [actions, self, animation, store, nodeId])
+
+  /** 退回或重做編輯中的一步 */
+  useEffect(
+    () =>
+      subscribeRestore((state) => {
+        actions.restore(state)
+        setDraft(state.content)
+      }),
+    [actions],
+  )
 
   /** 在編輯面板輸入時，節點跟著更新 */
   useEffect(
@@ -177,6 +199,12 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         if (node.parentId === null) break
         actions.commit()
         store.deleteSelected(true)
+        break
+      case 'editUndo':
+        moveEditing('undo')
+        break
+      case 'editRedo':
+        moveEditing('redo')
         break
       case 'toggleEditFocus':
         if (!isMobile()) toggleEditFocus('node')

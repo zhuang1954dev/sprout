@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import type { Point } from '../core/model'
+import type { Point, Segment } from '../core/model'
 import { applyTextEdits, autoNumberNewLine } from '../core/autoNumber'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
-import { currentDraft, isInEditPanel, publishDraft, subscribeDraft } from './editorBridge'
+import type { Edit } from './editTracker'
+import { createEditTracker, listenEdits } from './editTracker'
+import { currentDraft, isInEditPanel, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
 import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
 
 interface Props {
@@ -14,6 +16,30 @@ interface Props {
   at: Point
   /** 結束編輯（標籤與編輯面板中的 > 備註行一起保存；內容沒變時由 store 略過，不算一步） */
   onFinish: () => void
+}
+
+/** 記錄標籤輸入框的每次輸入；內容為標籤加上編輯面板中的 > 備註行 */
+function createLabelActions(publish: (content: Segment[], edit?: Edit) => void) {
+  let el: HTMLTextAreaElement | null = null
+  const tracker = createEditTracker(
+    () => {
+      const draft = currentDraft()
+      return {
+        content: mergeLabelNote(el?.value ?? '', draft ? splitNoteLines(draft).note : undefined),
+        selection: [el?.selectionStart ?? 0, el?.selectionEnd ?? 0],
+      }
+    },
+    (edit) => publish(edit.after.content, edit),
+    publish,
+  )
+  return {
+    tracker,
+    attach(input: HTMLTextAreaElement) {
+      el = input
+      tracker.reset()
+      return listenEdits(input, tracker, moveEditing)
+    },
+  }
 }
 
 /** 關聯線標籤的編輯框：純文字，可換行，只有標籤（> 備註行在編輯面板編輯），和編輯面板即時同步；按鍵依快捷鍵設定的「編輯中」情境 */
@@ -40,13 +66,11 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
 
   const [self] = useState(() => ({}))
 
-  /** 標籤改變時，保留編輯面板中的 > 備註行 */
-  const publish = () => {
-    const el = ref.current
-    if (!el) return
-    const draft = currentDraft()
-    publishDraft(mergeLabelNote(el.value, draft ? splitNoteLines(draft).note : undefined), self)
-  }
+  const [{ tracker, attach }] = useState(() => createLabelActions((content, edit) => publishDraft(content, self, edit)))
+
+  useEffect(() => {
+    if (ref.current) return attach(ref.current)
+  }, [attach])
 
   /** 在編輯面板輸入時，這裡的標籤跟著更新 */
   useEffect(
@@ -59,14 +83,28 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
           el.value = next
           resize()
         }
+        tracker.reset()
       }),
-    [self],
+    [self, tracker],
+  )
+
+  /** 退回或重做編輯中的一步 */
+  useEffect(
+    () =>
+      subscribeRestore((state) => {
+        const el = ref.current
+        if (!el) return
+        el.value = labelOf(state.content)
+        el.setSelectionRange(...state.selection)
+        resize()
+      }),
+    [],
   )
 
   const finish = () => {
     if (finishedRef.current) return
     finishedRef.current = true
-    publish()
+    tracker.settle()
     onFinish()
   }
 
@@ -81,17 +119,21 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     // 沒有指定動作的 Enter、Tab 也不交給瀏覽器（避免換行或移走焦點）
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
     if (action === 'finishEditing') finish()
+    else if (action === 'editUndo') moveEditing('undo')
+    else if (action === 'editRedo') moveEditing('redo')
     else if (action === 'newLine') {
       const el = e.currentTarget
-      const result = animation.getState().autoNumber.relationLabel
-        ? autoNumberNewLine(el.value, el.selectionStart, el.selectionEnd)
-        : null
-      if (result) {
-        el.value = applyTextEdits(el.value, result.edits)
-        el.setSelectionRange(result.caret, result.caret)
-      } else el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end')
+      tracker.operate('newline', () => {
+        const result = animation.getState().autoNumber.relationLabel
+          ? autoNumberNewLine(el.value, el.selectionStart, el.selectionEnd)
+          : null
+        if (result) {
+          el.value = applyTextEdits(el.value, result.edits)
+          el.setSelectionRange(result.caret, result.caret)
+        } else el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end')
+        tracker.input()
+      })
       resize()
-      publish()
     }
   }
 
@@ -105,7 +147,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
       defaultValue={label}
       onInput={() => {
         resize()
-        publish()
+        tracker.input()
       }}
       onKeyDown={onKeyDown}
       onBlur={(e) => {

@@ -8,6 +8,7 @@ import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
 import { moveToTarget } from './canvasActions'
+import { moveEditing } from './editorBridge'
 import { runShortcutCommand } from './shortcutCommands'
 import { useShortcutStore } from './shortcutKeys'
 
@@ -76,8 +77,17 @@ export function useShortcuts(
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || isTextInput(e.target) || isControlKey(e)) return
       const state = store.getState()
-      if (state.editingId !== null) return
       const combo = comboFromEvent(e)
+      if (state.session) {
+        // 編輯中焦點在滑桿、選色器等不能打字的元件上時，仍可逐步退回
+        const editAction = matchAction(shortcuts.getState(), 'editing', combo)
+        if (editAction === 'editUndo' || editAction === 'editRedo') {
+          e.preventDefault()
+          moveEditing(editAction === 'editUndo' ? 'undo' : 'redo')
+          return
+        }
+      }
+      if (state.editingId !== null) return
       const action = matchAction(shortcuts.getState(), 'node', combo)
       if (state.widthPicks) {
         // 統一寬度中只有確認目標（完成）與 Esc 有作用

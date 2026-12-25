@@ -16,6 +16,8 @@ import { showToast } from './toast'
 import { panelButton } from './ui'
 
 interface Props {
+  /** 編輯中的上一步、下一步；只在手機顯示（桌面使用頂端列的按鈕） */
+  history?: { undo: boolean; redo: boolean; move: (direction: 'undo' | 'redo') => void }
   /** 工具列作用的編輯器（按下時才取得，例如最後取得焦點的編輯器） */
   target: () => InputEditor | null
   saveImage: SaveImage
@@ -42,12 +44,12 @@ const NOTE_CONVERTS: { icon: IconName; label: string; action: ShortcutAction; mo
 ]
 
 const iconButton =
-  'flex size-8 mobile:size-10 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-strong'
+  'flex size-8 mobile:size-10 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:enabled:bg-hover disabled:cursor-default disabled:text-faint aria-pressed:bg-accent-soft aria-pressed:text-accent-strong'
 
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
 /** 編輯面板的工具列：行內格式、對齊、縮排、連結、公式、圖片、轉為表格、轉為備註、樣式；插入的內容放在游標位置 */
-export function EditToolbar({ target, saveImage, style, align, formulaRequests = false, onDeleteNode }: Props) {
+export function EditToolbar({ target, saveImage, style, align, formulaRequests = false, onDeleteNode, history }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
   const [formulaOpen, setFormulaOpen] = useState(false)
@@ -63,13 +65,14 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
     })
   }, [formulaRequests])
 
-  const button = (icon: IconName, label: string, title: string, run: () => void, pressed?: boolean) => (
+  const button = (icon: IconName, label: string, title: string, run: () => void, pressed?: boolean, disabled = false) => (
     <button
       key={label}
       type="button"
       aria-label={label}
       title={title}
       aria-pressed={pressed}
+      disabled={disabled}
       className={iconButton}
       onMouseDown={(e) => e.preventDefault()}
       onClick={run}
@@ -103,6 +106,13 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
   return (
     <div className="relative flex-none border-b border-b-divider mobile:order-last mobile:border-t mobile:border-b-0 mobile:border-t-divider">
       <div role="toolbar" aria-label="編輯工具" className="flex flex-wrap items-center gap-0.5 px-2 py-1 mobile:flex-nowrap mobile:overflow-x-auto mobile:pb-[calc(--spacing(1)+env(safe-area-inset-bottom))]">
+        {history && (
+          <span className="hidden flex-none items-center gap-0.5 mobile:flex">
+            {button('undo', '上一步', withKey('上一步', keys, 'editUndo'), () => history.move('undo'), undefined, !history.undo)}
+            {button('redo', '下一步', withKey('下一步', keys, 'editRedo'), () => history.move('redo'), undefined, !history.redo)}
+            {divider}
+          </span>
+        )}
         {INLINE_FORMATS.map(({ action, icon, label, marker }) => button(icon, label, withKey(label, keys, action), () => target()?.wrap?.(marker)))}
         {align && (
           <>

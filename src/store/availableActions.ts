@@ -3,7 +3,7 @@ import { canSetAllCollapsed } from '../core/operations'
 import { canSetNoteShown, canToggleSubtree, canvasTargets, isNoteShown, isSubtreeAllExpandNext, isSubtreeExpandNext } from '../core/noteDisplay'
 import { relationsOf } from '../core/relations'
 import { currentCanvas } from './editorStore'
-import { canRedo, canUndo } from './history'
+import { canRedo, canRedoEditing, canUndo, canUndoEditing } from './history'
 
 export interface AvailableActions {
   addChild: boolean
@@ -19,6 +19,7 @@ export interface AvailableActions {
   collapsed: boolean
   expandAll: boolean
   collapseAll: boolean
+  /** 編輯中為能否逐步退回這次編輯的內容 */
   undo: boolean
   redo: boolean
 }
@@ -42,8 +43,8 @@ export function getAvailableActions(state: EditorState): AvailableActions {
     collapsed: node?.collapsed ?? false,
     expandAll: canSetAllCollapsed(file, false),
     collapseAll: canSetAllCollapsed(file, true),
-    undo: canUndo(state.history),
-    redo: canRedo(state.history),
+    undo: state.session ? canUndoEditing(state.history, state.session.id) : canUndo(state.history),
+    redo: state.session ? canRedoEditing(state.history, state.session.id) : canRedo(state.history),
   }
 }
 

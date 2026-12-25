@@ -22,6 +22,9 @@ import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
 import type { Mark } from '../core/inlineMarks'
 import { removeFormatAt } from '../core/inlineFormatToggle'
 import { showToast } from './toast'
+import type { EditState } from '../core/editStep'
+import type { Edit } from './editTracker'
+import { createEditTracker, listenEdits } from './editTracker'
 
 export type SaveImage = (blob: Blob) => Promise<string>
 
@@ -103,6 +106,16 @@ export function skipPadding(key: string) {
   if (forward && text.data[offset] === ZERO_WIDTH_SPACE) selection.collapse(text, offset + 1)
 }
 
+/** 編輯區放在可捲動的面板中時，捲到看得見游標 */
+function revealRange(el: HTMLElement, range: Range) {
+  const scroller = el.parentElement
+  const caret = range.getBoundingClientRect()
+  if (!scroller || caret.height === 0 || !el.closest('[data-panel="edit"]')) return
+  const area = scroller.getBoundingClientRect()
+  if (caret.top < area.top) scroller.scrollTop -= area.top - caret.top
+  else if (caret.bottom > area.bottom) scroller.scrollTop += caret.bottom - area.bottom
+}
+
 /**
  * 內容編輯器的操作（節點與備註共用）；編輯器中公式以 $latex$ 文字修改，只有圖片是整塊。
  * onCommit 收到整理後的內容；once 為 true 時只保存一次（節點編輯結束後就關閉編輯器）
@@ -113,8 +126,11 @@ export function createActions(
   store: EditorStore,
   load: LoadImage,
   save: SaveImage,
-  setDraft: (content: Segment[]) => void,
+  /** 內容改變；edit 為這次輸入，選字中或由外部取代內容時沒有 */
+  setDraft: (content: Segment[], edit?: Edit) => void,
   setLink: (target: LinkTarget | null) => void,
+  /** 瀏覽器觸發的復原與重做（例如 iPhone 搖動）；沒有時由瀏覽器處理 */
+  onHistory?: (direction: 'undo' | 'redo') => void,
 ) {
   let done = false
   /** 連結視窗開著時，編輯器失去焦點不結束編輯 */
@@ -124,10 +140,16 @@ export function createActions(
   let saved: Range | null = null
   const root = () => element!
   const read = () => contentFromDom(root(), { editor: true })
-  const update = () => {
-    setDraft(read())
+  const show = (content: Segment[], edit?: Edit) => {
+    setDraft(content, edit)
     highlightFormulas(root())
   }
+  const tracker = createEditTracker(
+    () => ({ content: read(), selection: units(currentRange()) }),
+    (edit) => show(edit.after.content, edit),
+    (content) => show(content),
+  )
+  const update = () => tracker.input()
 
   const nodesFor = (segments: Segment[]): Node[] =>
     segments.map((segment) => {
@@ -219,16 +241,21 @@ export function createActions(
   const replace = (content: Segment[]) => replaceSource(formulaToText(content))
 
   return {
-    attach(el: HTMLElement) {
+    /** 編輯區的內容放好後呼叫；回傳解除事件的函式 */
+    attach(el: HTMLElement): () => void {
       element = el
+      tracker.reset()
+      return listenEdits(el, tracker, onHistory)
     },
     update,
+    settle: tracker.settle,
     /** 編輯器目前的內容 */
     content: () => textToFormula(read()),
     /** 保存內容；連結視窗開著時不保存，回傳 false */
     commit(): boolean {
       if (linkOpen) return false
       if (done) return true
+      tracker.settle()
       if (once) done = true
       onCommit(textToFormula(read()))
       return true
@@ -236,39 +263,56 @@ export function createActions(
     /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
     reset(content: Segment[]) {
       replace(content)
-      update()
+      tracker.reset()
+      show(read())
+    },
+    /** 退回或重做後放回編輯區的內容與游標 */
+    restore(state: EditState) {
+      const [start, end] = state.selection
+      replaceSource(state.content)
+      const range = rangeAtUnits(root(), start)
+      const until = rangeAtUnits(root(), end)
+      range.setEnd(until.startContainer, until.startOffset)
+      placeCaretAt(range)
+      tracker.reset(state)
+      highlightFormulas(root())
+      revealRange(root(), range)
     },
     /** 把起點（選取範圍的第一行或游標所在行）起的行轉為備註（規則見 core/noteLines），仍在編輯中 */
     convertNote(mode: NoteConvertMode) {
       if (done) return
-      const [start, end] = units(currentRange())
-      const text = unitText(root())
-      const result = convertNoteLines(read(), lineAt(text, start), lineAt(text, end), mode)
-      root().focus({ preventScroll: true })
-      if (!result) {
-        placeCaretAt(currentRange())
-        return
-      }
-      replaceSource(result.content)
-      placeCaretAt(rangeAtUnits(root(), result.caret))
-      update()
+      tracker.operate('other', () => {
+        const [start, end] = units(currentRange())
+        const text = unitText(root())
+        const result = convertNoteLines(read(), lineAt(text, start), lineAt(text, end), mode)
+        root().focus({ preventScroll: true })
+        if (!result) {
+          placeCaretAt(currentRange())
+          return
+        }
+        replaceSource(result.content)
+        placeCaretAt(rangeAtUnits(root(), result.caret))
+        update()
+      })
     },
     /** 把選取範圍涵蓋的行轉為表格（規則見 core/tableConvert），仍在編輯中；沒有選取時提示 */
     convertTable() {
       if (done) return
-      const range = currentRange()
-      const [start, end] = units(range)
-      const text = unitText(root())
-      root().focus({ preventScroll: true })
-      const result = start === end ? null : convertToTable(read(), lineAt(text, start), lineAt(text, text[end - 1] === '\n' ? end - 1 : end))
-      if (!result) {
-        placeCaretAt(range)
-        if (start === end) showToast('請先選取要轉成表格的文字')
-        return
-      }
-      replaceSource(result.content)
-      placeCaretAt(rangeAtUnits(root(), result.caret))
-      update()
+      tracker.operate('other', () => {
+        const range = currentRange()
+        const [start, end] = units(range)
+        const text = unitText(root())
+        root().focus({ preventScroll: true })
+        const result = start === end ? null : convertToTable(read(), lineAt(text, start), lineAt(text, text[end - 1] === '\n' ? end - 1 : end))
+        if (!result) {
+          placeCaretAt(range)
+          if (start === end) showToast('請先選取要轉成表格的文字')
+          return
+        }
+        replaceSource(result.content)
+        placeCaretAt(rangeAtUnits(root(), result.caret))
+        update()
+      })
     },
     /** 焦點回到編輯器，游標放回上次的位置 */
     focus() {
@@ -291,51 +335,57 @@ export function createActions(
     /** 在游標位置插入內容（例如工具列加入的公式、圖片）；焦點先回到編輯器 */
     insertContent(content: Segment[]) {
       if (done) return
-      const range = currentRange()
-      root().focus({ preventScroll: true })
-      insert(content, range)
+      tracker.operate('other', () => {
+        const range = currentRange()
+        root().focus({ preventScroll: true })
+        insert(content, range)
+      })
     },
     /** 行內格式：游標或選取範圍在該格式內時移除那組記號；否則選取文字前後加上記號，沒有選取時插入成對記號，游標放在中間 */
     wrap(marker: string) {
       if (done) return
-      const range = currentRange()
-      root().focus({ preventScroll: true })
-      const [start, finish] = units(range)
-      const removed = removeFormatAt(unitText(root()), start, finish, MARKS[marker], OBJECT_CHAR)
-      if (removed) {
-        for (const { at, remove } of [...removed.edits].reverse()) replaceUnits(root(), at, remove, '')
-        const selected = rangeAtUnits(root(), removed.caret)
-        const until = rangeAtUnits(root(), removed.end)
-        selected.setEnd(until.startContainer, until.startOffset)
-        placeCaretAt(selected)
+      tracker.operate('other', () => {
+        const range = currentRange()
+        root().focus({ preventScroll: true })
+        const [start, finish] = units(range)
+        const removed = removeFormatAt(unitText(root()), start, finish, MARKS[marker], OBJECT_CHAR)
+        if (removed) {
+          for (const { at, remove } of [...removed.edits].reverse()) replaceUnits(root(), at, remove, '')
+          const selected = rangeAtUnits(root(), removed.caret)
+          const until = rangeAtUnits(root(), removed.end)
+          selected.setEnd(until.startContainer, until.startOffset)
+          placeCaretAt(selected)
+          update()
+          return
+        }
+        const end = document.createRange()
+        end.setStart(range.endContainer, range.endOffset)
+        const closing = document.createTextNode(marker)
+        end.insertNode(closing)
+        const opening = document.createTextNode(marker)
+        range.collapse(true)
+        range.insertNode(opening)
+        const inner = document.createRange()
+        inner.setStartAfter(opening)
+        inner.setEndBefore(closing)
+        placeCaretAt(inner)
         update()
-        return
-      }
-      const end = document.createRange()
-      end.setStart(range.endContainer, range.endOffset)
-      const closing = document.createTextNode(marker)
-      end.insertNode(closing)
-      const opening = document.createTextNode(marker)
-      range.collapse(true)
-      range.insertNode(opening)
-      const inner = document.createRange()
-      inner.setStartAfter(opening)
-      inner.setEndBefore(closing)
-      placeCaretAt(inner)
-      update()
+      })
     },
     /** 換行；autoNumber 為 true 時，「數字. 」開頭的行自動編號、備註行接續備註（規則見 core/autoNumber、core/noteLineEdit） */
     newLine(autoNumber: boolean) {
       if (done) return
-      const [start, end] = units(currentRange())
-      const text = unitText(root())
-      const result = autoNumber ? (autoNumberNewLine(text, start, end) ?? noteNewLine(text, start, end)) : null
-      if (!result) {
-        document.execCommand('insertLineBreak')
-        update()
-        return
-      }
-      apply(result)
+      tracker.operate('newline', () => {
+        const [start, end] = units(currentRange())
+        const text = unitText(root())
+        const result = autoNumber ? (autoNumberNewLine(text, start, end) ?? noteNewLine(text, start, end)) : null
+        if (!result) {
+          document.execCommand('insertLineBreak')
+          update()
+          return
+        }
+        apply(result)
+      })
     },
     /** 游標在備註行的記號之後按 Backspace：移除記號，回傳是否已處理 */
     backspace(): boolean {
@@ -343,13 +393,15 @@ export function createActions(
       const [start, end] = units(currentRange())
       const result = noteBackspace(unitText(root()), start, end)
       if (!result) return false
-      apply(result)
+      tracker.operate('delete', () => apply(result))
       return true
     },
     indent(direction: IndentDirection) {
       if (done) return
-      placeCaretAt(indentEditor(root(), currentRange(), direction))
-      update()
+      tracker.operate('other', () => {
+        placeCaretAt(indentEditor(root(), currentRange(), direction))
+        update()
+      })
     },
     openLink() {
       if (done || linkOpen) return
@@ -394,11 +446,13 @@ export function createActions(
       const range = rangeAtUnits(el, target.start)
       const end = rangeAtUnits(el, target.end)
       range.setEnd(end.startContainer, end.startOffset)
-      if (raw) {
-        placeCaretAt(range)
-        document.execCommand('insertText', false, text)
-        update()
-      } else insert([{ type: 'text', text }], range)
+      tracker.operate('other', () => {
+        if (raw) {
+          placeCaretAt(range)
+          document.execCommand('insertText', false, text)
+          update()
+        } else insert([{ type: 'text', text }], range)
+      })
     },
     saveSelection() {
       const selection = window.getSelection()
@@ -418,8 +472,10 @@ export function createActions(
       data.setData('text/plain', text)
       data.setData('text/html', payloadHtml({ kind: 'content', fileId, content }, text))
       if (cut) {
-        range.deleteContents()
-        update()
+        tracker.operate('other', () => {
+          range.deleteContents()
+          update()
+        })
       }
     },
     paste(data: DataTransfer) {
@@ -427,7 +483,7 @@ export function createActions(
       const later = (task: Promise<Segment[]>) =>
         void task.then(
           (segments) => {
-            if (!done) insert(segments, range)
+            if (!done) tracker.operate('other', () => insert(segments, range))
           },
           () => undefined,
         )
@@ -441,7 +497,7 @@ export function createActions(
         later(storeImage(save, file).then((image) => [image]))
         return
       }
-      insert(textSegments(data.getData('text/html'), data.getData('text/plain')), range)
+      tracker.operate('other', () => insert(textSegments(data.getData('text/html'), data.getData('text/plain')), range))
     },
   }
 }

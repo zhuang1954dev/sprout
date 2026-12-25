@@ -1,7 +1,9 @@
 import type { ClipNode, ClipRelation } from '../core/clipboardTree'
 import { collectTags, insertTrees } from '../core/clipboardTree'
 import { replaceTree } from '../core/replaceTree'
-import type { Canvas, Layout, MindFile, NodeStyle, Segment, TagTypeStyle } from '../core/model'
+import type { EditInfo } from '../core/editStep'
+import { createId } from '../core/id'
+import type { Canvas, Layout, MindFile, MindNode, NodeStyle, Relation, Segment, TagTypeStyle } from '../core/model'
 import type { CanvasTarget } from '../core/linkSyntax'
 import { canvasWithinLimit } from '../core/nodeLimit'
 import * as ops from '../core/operations'
@@ -12,7 +14,7 @@ import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
-import { updateContentWithNote, updateRelationWithNote } from '../core/noteLines'
+import { clearEmptyNote, updateContentWithNote, updateDraftWithNote, updateRelationWithNote } from '../core/noteLines'
 import { canvasTargets, isNoteShown, setEditingNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import { DEFAULT_NOTE_TYPE_SETTINGS } from '../core/noteTypes'
@@ -41,6 +43,19 @@ export interface EditorState {
   editingId: string | null
   /** 要移到畫面中央的節點或關聯線（跳轉連結、搜尋跳轉後設定，畫布置中後清除） */
   focusId: string | null
+  /** 進行中的編輯；沒有在編輯節點或關聯線標籤時為 null */
+  session: EditSession | null
+  /** 編輯中時畫布顯示與存檔的檔案（不含編輯中的內容）；沒有不同時為 null */
+  settled: MindFile | null
+}
+
+/** 一次編輯：從進入到結束編輯，期間的步驟都記在同一份復原紀錄 */
+export interface EditSession {
+  id: string
+  target: NoteTarget
+  canvasId: string
+  /** 進入編輯時的項目 */
+  original: MindNode | Relation
 }
 
 /** 跳轉連結的結果：目標畫布或節點已刪除時通知使用者 */
@@ -66,6 +81,12 @@ export interface EditorStore {
   /** 恢復選取節點的自動寬度，算一步 */
   resetWidth(): void
   startEditing(id: string): void
+  /** 開始編輯關聯線標籤並選取它 */
+  startEditingRelation(id: string): void
+  /** 記錄編輯中的一次輸入（content 為編輯區的內容）；依規則和前一步合成一步。畫布與存檔等結束編輯才更新 */
+  recordEdit(target: NoteTarget, content: Segment[], edit: Omit<EditInfo, 'target'>): void
+  /** 編輯中退回或重做一步，仍在編輯中；回傳那一步，不能再退回（已是進入編輯時的內容）或重做時為 null */
+  moveEditing(direction: 'undo' | 'redo'): Step | null
   stopEditing(): void
   addChild(): void
   addSibling(): void
@@ -82,7 +103,7 @@ export interface EditorStore {
   connectTo(targetId: string): void
   /** 修改一條關聯線（把手、標籤、樣式），算一步並選取它；沒有變化時不新增紀錄 */
   updateRelation(id: string, patch: RelationPatch): void
-  /** 結束關聯線標籤的編輯：編輯面板內容的 `>` 行存成備註，和標籤一起算一步並選取這條線 */
+  /** 結束關聯線標籤的編輯：編輯面板內容的 `>` 行存成備註並選取這條線；沒有以 recordEdit 記錄的修改算一步 */
   updateRelationWithNote(id: string, edited: Segment[]): void
   /** 預覽關聯線的修改（例如拖曳選色器），不新增復原紀錄；之後的 updateRelation 以預覽前為基準 */
   previewRelation(id: string, patch: RelationPatch): void
@@ -91,7 +112,7 @@ export interface EditorStore {
   /** 以新的節點樹取代目前畫布（一步復原）；超過節點上限時不套用並回傳 false */
   replaceTree(root: ClipNode): boolean
   updateContent(id: string, content: Segment[]): void
-  /** 結束編輯：編輯區的 `>` 行拆成備註，和節點文字一起算一步；都沒有改變時只結束編輯 */
+  /** 結束編輯：編輯區的 `>` 行拆成備註；沒有以 recordEdit 記錄的修改算一步，都沒有改變時只結束編輯 */
   updateContentWithNote(id: string, edited: Segment[]): void
   /** 保存節點或關聯線的備註（預設為目前畫布）；內容有改變才算一步，保留選取與編輯狀態；清空即刪除備註 */
   setNote(target: NoteTarget, note: Segment[], canvasId?: string): void
@@ -165,13 +186,46 @@ export interface EditorStore {
   organize(change: (file: MindFile) => MindFile): void
 }
 
+/** 畫布顯示與存檔的檔案；不含編輯中的內容 */
 export function currentFile(state: EditorState): MindFile {
-  return state.history.present
+  return state.settled ?? state.history.present
 }
 
 export function currentCanvas(state: EditorState): Canvas {
   const file = currentFile(state)
   return ops.findCanvas(file, state.canvasId) ?? file.canvases[0]
+}
+
+/** 目前的畫布，含編輯中的內容 */
+function currentLive({ history: { present }, canvasId }: EditorState): Canvas {
+  return ops.findCanvas(present, canvasId) ?? present.canvases[0]
+}
+
+const isSameTarget = (a: NoteTarget | undefined, b: NoteTarget) => a?.kind === b.kind && a.id === b.id
+
+function createSession(state: EditorState, target: NoteTarget): EditSession | null {
+  const canvas = currentLive(state)
+  const original = target.kind === 'node' ? canvas.nodes[target.id] : relationsOf(canvas)[target.id]
+  return original ? { id: createId(), target, canvasId: canvas.id, original } : null
+}
+
+/** 編輯中的項目換回進入編輯時的文字與備註，其他修改（例如樣式）保留 */
+function settledFile(file: MindFile, { target, canvasId, original }: EditSession): MindFile {
+  const canvas = ops.findCanvas(file, canvasId)
+  if (!canvas) return file
+  const restore = <T extends MindNode | Relation>(item: T, fields: Partial<T>): T => {
+    const next = { ...item, ...fields }
+    if (original.note) next.note = original.note
+    else delete next.note
+    return next
+  }
+  if (target.kind === 'node') {
+    const { content } = original as MindNode
+    return ops.replaceCanvas(file, { ...canvas, nodes: { ...canvas.nodes, [target.id]: restore(canvas.nodes[target.id], { content }) } })
+  }
+  const relations = relationsOf(canvas)
+  const { label } = original as Relation
+  return ops.replaceCanvas(file, { ...canvas, relations: { ...relations, [target.id]: restore(relations[target.id], { label }) } })
 }
 
 /** 節點存在且上層都沒有收合 */
@@ -246,6 +300,8 @@ export function createEditorStore(
     connecting: false,
     editingId: null,
     focusId: null,
+    session: null,
+    settled: null,
   }
   const listeners = new Set<() => void>()
 
@@ -261,9 +317,33 @@ export function createEditorStore(
     return next
   }
 
-  const setState = (value: EditorState) => {
-    const next = normalize(value)
-    if (next === state) return
+  /** 選取與畫布仍在這次編輯的目標上 */
+  const inSession = (value: EditorState, { target, canvasId }: EditSession): boolean => {
+    if (value.canvasId !== canvasId) return false
+    const { nodes } = currentLive(value)
+    if (target.kind === 'node') return value.editingId === target.id && target.id in nodes
+    return value.editingId === null && value.selectedRelationId === target.id && target.id in relationsOf(currentLive(value))
+  }
+
+  /** 離開編輯的目標時結束這次編輯；進入節點編輯時開始新的一次。contentOnly 為只改到編輯中的內容，畫布與存檔的版本不變 */
+  const withSession = (value: EditorState, contentOnly: boolean): EditorState => {
+    let next = value
+    const previous = state.session
+    if (previous && (next.session !== previous || !inSession(next, previous))) {
+      next = { ...next, history: history.endEditing(next.history, previous.id), session: next.session === previous ? null : next.session }
+      if (previewBase) previewBase = history.endEditing(previewBase, previous.id)
+    }
+    if (!next.session && next.editingId !== null) next = { ...next, session: createSession(next, { kind: 'node', id: next.editingId }) }
+    if (!next.session) return next.settled === null ? next : { ...next, settled: null }
+    if (next.session !== previous) return { ...next, settled: null }
+    if (contentOnly) return { ...next, settled: state.settled ?? state.history.present }
+    return next.history === state.history ? next : { ...next, settled: settledFile(next.history.present, next.session) }
+  }
+
+  const setState = (value: EditorState, contentOnly = false) => {
+    const normalized = normalize(value)
+    if (normalized === state) return
+    const next = withSession(normalized, contentOnly)
     state = next
     listeners.forEach((listener) => listener())
   }
@@ -291,11 +371,13 @@ export function createEditorStore(
     })
   }
 
-  const canvas = () => currentCanvas(state)
+  /** 目前的檔案，含編輯中的內容；修改都以它為基準 */
+  const live = () => state.history.present
+  const canvas = () => currentLive(state)
 
   /** 記錄一步，位置為這次修改的畫布與節點 */
   const record = (next: MindFile, canvasId = state.canvasId, nodeId = state.selectedId): History =>
-    history.commit(state.history, next, { canvasId, nodeId })
+    history.commit(state.history, next, { canvasId, nodeId }, state.session?.id)
 
   /** 預覽樣式前的復原紀錄；setStyle 以它為基準 */
   let previewBase: History | null = null
@@ -313,14 +395,14 @@ export function createEditorStore(
   const commitNoteDisplay = (next: Canvas) => {
     if (next === canvas()) return
     previewBase = null
-    setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next)) })
+    setState({ ...state, history: record(ops.replaceCanvas(live(), next)) })
   }
 
   const applyCanvas = (
     next: Canvas,
     selectedId = state.selectedId,
     editingId: string | null = null,
-    base: MindFile = currentFile(state),
+    base: MindFile = live(),
   ): boolean => {
     const current = canvas()
     if (next === current) return true
@@ -334,20 +416,32 @@ export function createEditorStore(
 
   /** 依名稱對應分支中的標籤，沒有的新增到檔案 */
   const resolveClipTags = (trees: ClipNode[], now: number) =>
-    tags.resolveTags(currentFile(state), collectTags(trees), tagColors(), now)
+    tags.resolveTags(live(), collectTags(trees), tagColors(), now)
 
   /** 套用整個檔案的修改（例如標籤清單），保留選取；檔案沒變時不新增紀錄 */
   const applyFile = (next: MindFile) => {
-    if (next !== currentFile(state)) apply(next, state.selectedId, null, state.canvasId, state.selectedRelationId)
+    if (next !== live()) apply(next, state.selectedId, null, state.canvasId, state.selectedRelationId)
   }
 
   const stopEditing = () => {
-    if (state.editingId === null) return
-    setState({ ...state, editingId: null })
+    if (state.editingId === null && state.session === null) return
+    setState({ ...state, editingId: null, session: null })
+  }
+
+  /** 結束編輯前先取消未選定的樣式預覽，再整理空備註，併入這次編輯的最後一步 */
+  const finishEditing = (target: NoteTarget) => {
+    if (previewBase) {
+      setState({ ...state, history: previewBase })
+      previewBase = null
+    }
+    if (!state.session) return
+    const next = clearEmptyNote(canvas(), target)
+    setState({ ...state, history: history.amendEditing(state.history, ops.replaceCanvas(live(), next), state.session.id), editingId: null, session: null })
   }
 
   /** 復原或重做一步；預覽中的樣式不保留 */
   const moveInHistory = (direction: 'undo' | 'redo') => {
+    stopEditing()
     const from = previewBase ?? state.history
     const step = direction === 'undo' ? from.past.at(-1) : from.future[0]
     if (!step) return
@@ -446,7 +540,7 @@ export function createEditorStore(
       return true
     },
     startEditing(id) {
-      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: id })
+      setState({ ...state, selectedId: id, selectedRelationId: null, connecting: false, moving: false, moveTargetId: null, editingId: id, session: null })
     },
     selectRelation(id) {
       if (!relationsOf(canvas())[id]) return
@@ -463,7 +557,7 @@ export function createEditorStore(
       const { selectedId } = state
       if (!state.connecting || !selectedId || targetId === selectedId) return
       const { canvas: next, relationId } = addRelation(canvas(), selectedId, targetId)
-      if (relationId) apply(ops.replaceCanvas(currentFile(state), next), null, null, state.canvasId, relationId)
+      if (relationId) apply(ops.replaceCanvas(live(), next), null, null, state.canvasId, relationId)
     },
     updateRelation(id, patch) {
       if (previewBase) {
@@ -476,16 +570,45 @@ export function createEditorStore(
         if (state.selectedRelationId !== id) setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
         return
       }
-      apply(ops.replaceCanvas(currentFile(state), next), null, null, state.canvasId, id)
+      apply(ops.replaceCanvas(live(), next), null, null, state.canvasId, id)
+    },
+    startEditingRelation(id) {
+      if (!relationsOf(canvas())[id]) return
+      setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null, session: createSession(state, { kind: 'relation', id }) })
+    },
+    recordEdit(target, content, edit) {
+      if (previewBase) {
+        setState({ ...state, history: previewBase })
+        previewBase = null
+      }
+      if (!isSameTarget(state.session?.target, target)) return
+      const next = ops.replaceCanvas(live(), updateDraftWithNote(canvas(), target, content))
+      const at = { canvasId: state.canvasId, nodeId: target.kind === 'node' ? target.id : null }
+      const recorded = history.commitEdit(state.history, next, at, { ...edit, target }, state.session!.id)
+      if (recorded !== state.history) setState({ ...state, history: recorded }, true)
+    },
+    moveEditing(direction) {
+      const { session } = state
+      const from = previewBase ?? state.history
+      if (!session || !(direction === 'undo' ? history.canUndoEditing : history.canRedoEditing)(from, session.id)) return null
+      const step = (direction === 'undo' ? from.past.at(-1) : from.future[0])!
+      previewBase = null
+      setState({ ...state, history: history[direction](from) }, step.edit !== undefined)
+      return step
     },
     updateRelationWithNote(id, edited) {
       const current = canvas()
+      const target: NoteTarget = { kind: 'relation', id }
+      if (isSameTarget(state.session?.target, target) && updateDraftWithNote(current, target, edited) === current) {
+        finishEditing(target)
+        return
+      }
       const next = updateRelationWithNote(current, id, edited)
       if (next === current) {
         if (state.selectedRelationId !== id) setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
         return
       }
-      apply(ops.replaceCanvas(currentFile(state), next), null, null, state.canvasId, id)
+      apply(ops.replaceCanvas(live(), next), null, null, state.canvasId, id)
     },
     previewRelation(id, patch) {
       previewBase ??= state.history
@@ -540,6 +663,11 @@ export function createEditorStore(
       applyCanvas(next)
     },
     updateContentWithNote(id, edited) {
+      const target: NoteTarget = { kind: 'node', id }
+      if (isSameTarget(state.session?.target, target) && updateDraftWithNote(canvas(), target, edited) === canvas()) {
+        finishEditing(target)
+        return
+      }
       const next = updateContentWithNote(canvas(), id, edited)
       if (next === canvas()) {
         stopEditing()
@@ -548,43 +676,43 @@ export function createEditorStore(
       applyCanvas(next)
     },
     setNote(target, note, canvasId = state.canvasId) {
-      const current = ops.findCanvas(currentFile(state), canvasId)
+      const current = ops.findCanvas(live(), canvasId)
       if (!current) return
       const next = setNote(current, target, note)
       if (next === current) return
       previewBase = null
-      setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next), canvasId) })
+      setState({ ...state, history: record(ops.replaceCanvas(live(), next), canvasId) })
     },
     setNoteType(target, typeId, canvasId = state.canvasId) {
-      const current = ops.findCanvas(currentFile(state), canvasId)
+      const current = ops.findCanvas(live(), canvasId)
       if (!current) return
       const next = setNoteType(current, target, typeId)
       if (next === current) return
       previewBase = null
-      setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next), canvasId) })
+      setState({ ...state, history: record(ops.replaceCanvas(live(), next), canvasId) })
     },
     addTag(nodeId, name, color) {
-      applyFile(tags.addTagByName(currentFile(state), state.canvasId, nodeId, name, color))
+      applyFile(tags.addTagByName(live(), state.canvasId, nodeId, name, color))
     },
     setNodeTag(nodeId, tagId, on) {
-      applyFile(tags.setNodeTag(currentFile(state), state.canvasId, nodeId, tagId, on))
+      applyFile(tags.setNodeTag(live(), state.canvasId, nodeId, tagId, on))
     },
     renameTag(tagId, name) {
-      applyFile(tags.renameTag(currentFile(state), tagId, name))
+      applyFile(tags.renameTag(live(), tagId, name))
     },
     recolorTag(tagId, color) {
-      applyFile(tags.recolorTag(currentFile(state), tagId, color))
+      applyFile(tags.recolorTag(live(), tagId, color))
     },
     deleteTag(tagId) {
-      applyFile(tags.deleteTag(currentFile(state), tagId))
+      applyFile(tags.deleteTag(live(), tagId))
     },
     addTagType(name) {
-      const added = tagTypes.addTagType(currentFile(state), name)
+      const added = tagTypes.addTagType(live(), name)
       if (added) applyFile(added.file)
       return added !== null
     },
     renameTagType(typeId, name) {
-      const file = currentFile(state)
+      const file = live()
       const type = tagTypes.tagTypesOf(file)[typeId]
       const normalized = tagTypes.normalizeTagTypeName(name)
       if (!type || !normalized) return false
@@ -594,16 +722,16 @@ export function createEditorStore(
       return next !== file
     },
     setTagTypeStyle(typeId, patch) {
-      applyFile(tagTypes.setTagTypeStyle(currentFile(state), typeId, patch))
+      applyFile(tagTypes.setTagTypeStyle(live(), typeId, patch))
     },
     deleteTagType(typeId) {
-      applyFile(tagTypes.deleteTagType(currentFile(state), typeId))
+      applyFile(tagTypes.deleteTagType(live(), typeId))
     },
     setDefaultTagType(typeId) {
-      applyFile(tagTypes.setDefaultTagType(currentFile(state), typeId))
+      applyFile(tagTypes.setDefaultTagType(live(), typeId))
     },
     setTagType(tagId, typeId) {
-      applyFile(tagTypes.setTagType(currentFile(state), tagId, typeId))
+      applyFile(tagTypes.setTagType(live(), tagId, typeId))
     },
     moveNode(id, parentId, index) {
       const expanded = ops.setCollapsed(canvas(), parentId, false)
@@ -681,7 +809,7 @@ export function createEditorStore(
       const current = canvas()
       const next = setNoteStyle(current, target, patch)
       if (next === current) return
-      setState({ ...state, history: record(ops.replaceCanvas(currentFile(state), next)) })
+      setState({ ...state, history: record(ops.replaceCanvas(live(), next)) })
     },
     previewNoteStyle(patch) {
       const target = selectedTarget()
@@ -694,20 +822,20 @@ export function createEditorStore(
       setState({ ...state, history: { ...previewBase, present } })
     },
     switchCanvas(canvasId) {
-      const target = ops.findCanvas(currentFile(state), canvasId)
+      const target = ops.findCanvas(live(), canvasId)
       if (!target || canvasId === state.canvasId) return
       setState({ ...state, canvasId, selectedId: target.rootId, selectedRelationId: null, connecting: false, editingId: null })
     },
     addCanvas() {
-      const { file: next, canvasId } = ops.addCanvas(currentFile(state), NEW_ROOT_TEXT)
+      const { file: next, canvasId } = ops.addCanvas(live(), NEW_ROOT_TEXT)
       apply(next, ops.findCanvas(next, canvasId)!.rootId, null, canvasId)
     },
     renameCanvas(canvasId, title) {
-      const next = ops.renameCanvas(currentFile(state), canvasId, title)
-      if (next !== currentFile(state)) apply(next)
+      const next = ops.renameCanvas(live(), canvasId, title)
+      if (next !== live()) apply(next)
     },
     deleteCanvas(canvasId) {
-      const file = currentFile(state)
+      const file = live()
       const next = ops.deleteCanvas(file, canvasId)
       if (next === file) return
       if (canvasId !== state.canvasId) {
@@ -718,7 +846,7 @@ export function createEditorStore(
       apply(next, target.rootId, null, target.id)
     },
     goTo({ canvasId, nodeId }) {
-      const target = ops.findCanvas(currentFile(state), canvasId)
+      const target = ops.findCanvas(live(), canvasId)
       if (!target) return 'missing-canvas'
       if (nodeId && !target.nodes[nodeId]) {
         setState({ ...state, canvasId, selectedId: target.rootId, selectedRelationId: null, connecting: false, editingId: null, focusId: target.rootId })
@@ -730,7 +858,7 @@ export function createEditorStore(
       else {
         setState({
           ...state,
-          history: record(ops.replaceCanvas(currentFile(state), expanded), canvasId, focusId),
+          history: record(ops.replaceCanvas(live(), expanded), canvasId, focusId),
           canvasId,
           selectedId: focusId,
           selectedRelationId: null,
@@ -756,7 +884,7 @@ export function createEditorStore(
       previewBase = null
       setState({
         ...state,
-        history: record(ops.replaceCanvas(currentFile(state), expanded), state.canvasId, selectedId),
+        history: record(ops.replaceCanvas(live(), expanded), state.canvasId, selectedId),
         canvasId: state.canvasId,
         selectedId,
         selectedRelationId,
@@ -788,6 +916,8 @@ export function createEditorStore(
         connecting: false,
         editingId: null,
         focusId: null,
+        session: null,
+        settled: null,
       })
     },
     applyRemote(next) {
@@ -805,6 +935,7 @@ export function createEditorStore(
         connecting: false,
         editingId: null,
         focusId: null,
+        session: null,
       })
     },
     setTitle(title) {

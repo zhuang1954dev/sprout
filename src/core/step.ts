@@ -1,3 +1,4 @@
+import type { EditInfo } from './editStep'
 import type { Canvas, MindFile, MindNode, Relation, Tag, TagType } from './model'
 import { relationsOf } from './relations'
 import { defaultTagTypeId, tagTypesOf } from './tagTypes'
@@ -31,6 +32,10 @@ export interface Step {
   tagTypes: Changes<TagType>
   /** 預設標籤類型的 ID */
   defaultTagType?: Change<string>
+  /** 在哪一次編輯中發生；不在編輯中時省略 */
+  session?: string
+  /** 編輯區的改動；不是輸入內容時省略（例如編輯中設定樣式） */
+  edit?: EditInfo
 }
 
 type Side = keyof Change<unknown>
@@ -96,7 +101,12 @@ export function createStep(before: MindFile, after: MindFile, at: StepLocation):
   if (before.defaultTagType !== after.defaultTagType) {
     step.defaultTagType = { before: defaultTagTypeId(before), after: defaultTagTypeId(after) }
   }
-  return isEmpty(step.canvases) && isEmpty(step.tags) && isEmpty(step.tagTypes) && !step.defaultTagType ? null : step
+  return hasChanges(step) ? step : null
+}
+
+/** 是否改到檔案的內容；只改變編輯區的步驟為 false */
+export function hasChanges(step: Step): boolean {
+  return !isEmpty(step.canvases) || !isEmpty(step.tags) || !isEmpty(step.tagTypes) || step.defaultTagType !== undefined
 }
 
 /** 把有變動的項目換成 side 的內容，修改時間為 now；沒有變動時回傳原物件 */
@@ -144,6 +154,7 @@ function applyCanvases(canvases: Canvas[], changes: Record<string, CanvasChange>
 }
 
 function applyStep(file: MindFile, step: Step, side: Side, now: number): MindFile {
+  if (!hasChanges(step)) return file
   const next: MindFile = { ...file, canvases: applyCanvases(file.canvases, step.canvases, side, now), updatedAt: now }
   if (!isEmpty(step.tags)) {
     next.tags = applyItems(file.tags ?? {}, step.tags, side, now)

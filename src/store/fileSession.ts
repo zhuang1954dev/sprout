@@ -29,7 +29,7 @@ export interface FileSession {
   loadImage(id: string): Promise<Blob | undefined>
   /** 目前開啟的檔案 ID，尚未開啟時為空字串 */
   openFileId(): string
-  /** 沒有節點在編輯中時完成 */
+  /** 沒有節點或關聯線標籤在編輯中時完成 */
   whenIdle(): Promise<void>
   /** 目前開啟的檔案被其他裝置修改：顯示合併後的版本（已存入本機快照） */
   applyRemote(file: MindFile): void
@@ -150,10 +150,10 @@ export function createFileSession(
     },
     openFileId: () => (saved === null ? '' : present().id),
     whenIdle() {
-      if (store.getState().editingId === null) return Promise.resolve()
+      if (store.getState().session === null) return Promise.resolve()
       return new Promise((resolve) => {
         const unsubscribe = store.subscribe(() => {
-          if (store.getState().editingId !== null) return
+          if (store.getState().session !== null) return
           unsubscribe()
           resolve()
         })

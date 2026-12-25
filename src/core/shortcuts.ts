@@ -27,6 +27,8 @@ export type ShortcutAction =
   | 'redo'
   | 'search'
   | 'finishEditing'
+  | 'editUndo'
+  | 'editRedo'
   | 'newLine'
   | 'indent'
   | 'outdent'
@@ -168,6 +170,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
   { action: 'showBoth', context: 'editing', category: 'text', label: '顯示原始碼與渲染結果', defaults: [] },
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
+  { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
+  { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
   { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
   { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]
