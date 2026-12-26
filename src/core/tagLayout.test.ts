@@ -91,3 +91,21 @@ describe('arrangeTags', () => {
     expect(arrangeTags(CONTENT, CHROME, []).note).toBeUndefined()
   })
 })
+
+describe('內容依節點的對齊設定排列', () => {
+  const content = { width: 40, height: 20 }
+  const chrome = { x: 10, y: 5 }
+  const note = { width: 100, height: 30 }
+
+  it('備註框比內容寬時，靠左、置中、靠右各自貼齊；沒有設定時置中', () => {
+    expect(arrangeTags(content, chrome, [], undefined, note, 'left').content.x).toBe(10)
+    expect(arrangeTags(content, chrome, [], undefined, note, 'center').content.x).toBe(40)
+    expect(arrangeTags(content, chrome, [], undefined, note, 'right').content.x).toBe(70)
+    expect(arrangeTags(content, chrome, [], undefined, note).content.x).toBe(40)
+  })
+
+  it('節點內左邊有膠囊時，靠左的內容接在膠囊後面', () => {
+    const tag = { placement: 'inside-left', align: 'center', width: 20, height: 10 } as const
+    expect(arrangeTags(content, chrome, [tag], undefined, note, 'left').content.x).toBe(10 + 20 + TAG_GAP)
+  })
+})

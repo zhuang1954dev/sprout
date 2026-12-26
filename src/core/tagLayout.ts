@@ -1,5 +1,5 @@
 import type { Rect, Size } from './layout'
-import type { TagAlign, TagPlacement } from './model'
+import type { TagAlign, TagPlacement, TextAlign } from './model'
 
 /** 膠囊群組與內容、與節點框線的間距 */
 export const TAG_GAP = 4
@@ -30,6 +30,9 @@ export interface TagFrame {
   margin: Margin
 }
 
+/** 內容左邊的空白佔剩餘寬度的比例 */
+const ALIGN_RATIO: Record<TextAlign, number> = { left: 0, center: 0.5, right: 1 }
+
 const aligned = (align: TagAlign, start: number, span: number, length: number) =>
   align === 'start' ? start : align === 'end' ? start + span - length : start + (span - length) / 2
 
@@ -45,9 +48,10 @@ export function contentWrapWidth(width: number, chromeX: number, groups: readonl
 /**
  * 排列節點內容與膠囊群組：節點內的膠囊在內距內、內容的上下左右；節點外的在框外 4px；
  * 框線上的中線對齊上、下框線，在節點內的一半加 4px 不放內容。chrome 為內距加框線；width 為固定寬度（含 chrome）；
- * note 為展開的備註框，放在節點內、內容與節點內下方膠囊的下方 4px，寬度撐滿節點內部
+ * note 為展開的備註框，放在節點內、內容與節點內下方膠囊的下方 4px，寬度撐滿節點內部；
+ * contentAlign 為節點的對齊設定，節點內部比內容寬時內容依此靠左、置中或靠右
  */
-export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number, note?: Size): TagFrame {
+export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number, note?: Size, contentAlign: TextAlign = 'center'): TagFrame {
   const top = groupOf(groups, 'inside-top')
   const bottom = groupOf(groups, 'inside-bottom')
   const left = groupOf(groups, 'inside-left')
@@ -67,7 +71,7 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
   const bandY = chrome.y + topReserve + (top ? top.height + TAG_GAP : 0)
   const middle = innerWidth - sidePart(left) - sidePart(right)
   const contentRect: Rect = {
-    x: chrome.x + sidePart(left) + (middle - content.width) / 2,
+    x: chrome.x + sidePart(left) + (middle - content.width) * ALIGN_RATIO[contentAlign],
     y: bandY + (bandHeight - content.height) / 2,
     width: content.width,
     height: content.height,
