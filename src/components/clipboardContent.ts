@@ -39,7 +39,11 @@ export function readPayload(html: string): ClipPayload | null {
   return json ? decodePayload(json) : null
 }
 
-/** 網頁 HTML：有 application/x-tex 標註的公式還原為公式，其餘只取文字 */
+/** 網頁上的區塊公式：KaTeX 的 .katex-display、MathML 的 display="block"、MathJax 的 display="true" */
+const isDisplayMath = (node: Element) =>
+  node.closest('.katex-display, mjx-container[display="true"]') !== null || node.getAttribute('display') === 'block'
+
+/** 網頁 HTML：有 application/x-tex 標註的公式還原為公式（區塊公式還原為區塊公式），其餘只取文字 */
 function htmlSegments(html: string): Segment[] {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const segments: Segment[] = []
@@ -61,7 +65,7 @@ function htmlSegments(html: string): Segment[] {
       const latex = node.querySelector(TEX)?.textContent?.trim()
       if (latex) {
         flush()
-        segments.push({ type: 'formula', latex })
+        segments.push(isDisplayMath(node) ? { type: 'formula', latex, display: true } : { type: 'formula', latex })
         return
       }
     }
