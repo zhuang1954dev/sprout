@@ -136,6 +136,14 @@ function wrapNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
   if (same || composing) return
   const selected = selectionUnits(root)
   unwrapNoteLines(root)
+  surroundNoteLines(root, lines)
+  if (!selected) return
+  const anchor = rangeAtUnits(root, selected[0])
+  const focus = rangeAtUnits(root, selected[1])
+  window.getSelection()!.setBaseAndExtent(anchor.startContainer, anchor.startOffset, focus.startContainer, focus.startOffset)
+}
+
+function surroundNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
   for (const { line } of [...lines].reverse()) {
     const block = document.createElement('span')
     block.dataset.noteLine = ''
@@ -145,10 +153,6 @@ function wrapNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
       // 備註行跨越其他元素時不包住（換行的部分不縮排）
     }
   }
-  if (!selected) return
-  const anchor = rangeAtUnits(root, selected[0])
-  const focus = rangeAtUnits(root, selected[1])
-  window.getSelection()!.setBaseAndExtent(anchor.startContainer, anchor.startOffset, focus.startContainer, focus.startOffset)
 }
 
 /** 移除備註行區塊的元素，只留下內容 */
@@ -174,6 +178,14 @@ function indentNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
     block.style.paddingLeft = width
     block.style.textIndent = `-${width}`
   })
+}
+
+/** 量測用：讓 root 的備註行和編輯器一樣縮排，換行位置才會相同 */
+export function layoutNoteLines(root: HTMLElement) {
+  if (!supported()) return
+  const lines = noteLineRanges(unitText(root))
+  surroundNoteLines(root, lines)
+  indentNoteLines(root, lines)
 }
 
 /** 輸入法組字中（不改動 DOM，組字結束後再整理） */
