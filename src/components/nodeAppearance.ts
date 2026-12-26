@@ -6,6 +6,7 @@ import type { TagFrame, TagGroupSize } from '../core/tagLayout'
 import { arrangeTags, contentWrapWidth, TAG_GAP } from '../core/tagLayout'
 import { parseNodeWidth } from '../core/nodeStyle'
 import { contentToHtml } from './contentDom'
+import { layoutNoteLines } from './formulaHighlight'
 
 export const FONT_FAMILY =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif'
@@ -80,6 +81,7 @@ export function measureContent(content: Segment[], fontSize: number, formatted =
   probe.style.fontSize = `${fontSize}px`
   probe.style.lineHeight = `${lineHeightOf(fontSize)}px`
   probe.innerHTML = contentToHtml(content, { filler: true, formatted })
+  if (!formatted && wrapWidth !== undefined) layoutNoteLines(probe)
   let fixedWidth = wrapWidth
   if (wrapWidth !== undefined) {
     const tables = [...probe.querySelectorAll('.mind-table')].map((table) => Math.ceil(table.getBoundingClientRect().width))
