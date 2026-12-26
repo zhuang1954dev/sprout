@@ -248,7 +248,7 @@ export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], conte
   }))
   const width = parseNodeWidth(node.width)
   const wrap = width === undefined ? undefined : Math.max(contentWrapWidth(width, chrome.x, groups), MIN_TEXT_WIDTH)
-  return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width, note)
+  return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width, note, node.style.align)
 }
 
 /** 節點內距：讓內容剛好落在 frame 的內容區 */
