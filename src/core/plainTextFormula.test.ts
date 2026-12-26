@@ -13,7 +13,7 @@ describe('parseFormulaText', () => {
 
   it('四種公式寫法', () => {
     expect(parseFormulaText('面積 $\\pi r^2$ 公分')).toEqual([t('面積 '), f('\\pi r^2'), t(' 公分')])
-    expect(parseFormulaText('$$ a+b $$')).toEqual([d('a+b')])
+    expect(parseFormulaText('$$ a+b $$')).toEqual([d(' a+b ')])
     expect(parseFormulaText('\\(x\\)與\\[y\\]')).toEqual([f('x'), t('與'), d('y')])
   })
 
@@ -44,9 +44,11 @@ describe('區塊公式', () => {
     expect(parseFormulaText('面積 $$\\pi r^2$$ 公分')).toEqual([t('面積 '), d('\\pi r^2'), t(' 公分')])
   })
 
-  it('可以跨行，去掉記號與公式之間的空白，保留公式中的換行', () => {
-    expect(parseFormulaText('$$\nA = 1 \\\\\nC = 2\n$$')).toEqual([d('A = 1 \\\\\nC = 2')])
-    expect(parseFormulaText('\\[\na\n\\]')).toEqual([d('a')])
+  it('可以跨行，保留記號與公式之間的空白與換行，轉回文字時不變', () => {
+    expect(parseFormulaText('$$\nA = 1 \\\\\nC = 2\n$$')).toEqual([d('\nA = 1 \\\\\nC = 2\n')])
+    expect(parseFormulaText('\\[\na\n\\]')).toEqual([d('\na\n')])
+    const text = [t('$$\nA\n$$')] as never
+    expect(formulaToText(textToFormula(text))).toEqual(text)
   })
 
   it('記號之間有空行時不是公式', () => {
@@ -55,7 +57,8 @@ describe('區塊公式', () => {
   })
 
   it('備註行中的多行區塊公式：後續各行的 > 不算在公式裡；不能從一般行跨到備註行', () => {
-    expect(parseFormulaText('> $$\n> a\n> $$')).toEqual([t('> '), d('a')])
+    expect(parseFormulaText('> $$\n> a\n> $$')).toEqual([t('> '), d('\na\n')])
+    expect(formulaToText(parseFormulaText('> $$\n> a\n> $$'))).toEqual([t('> $$\n> a\n> $$')])
     expect(parseFormulaText('$$a\n> b$$')).toEqual([t('$$a\n> b$$')])
     expect(parseFormulaText('> $$a\nb$$')).toEqual([t('> $$a\nb$$')])
   })

@@ -31,7 +31,7 @@ function inNoteLine(text: string, index: number): boolean {
 }
 
 /**
- * 區塊公式記號之間的原始碼轉為 LaTeX：去掉前後空白；之間有空行時不是公式（回傳空字串）。
+ * 區塊公式記號之間的原始碼轉為 LaTeX：保留原本的空白與換行（轉回文字時不變）；只有空白、或之間有空行時不是公式（回傳空字串）。
  * 開頭在備註行時，後續各行也要是備註行，去掉行首的 > 與其後一個空白；開頭不在備註行時，後續各行不能是備註行
  */
 function displayLatex(raw: string, note: boolean): string {
@@ -43,7 +43,8 @@ function displayLatex(raw: string, note: boolean): string {
   }
   // 第一行與最後一行是記號所在的行，可以只有記號；中間的行是空行時不是公式
   if (lines.slice(1, -1).some((line) => line.trim() === '')) return ''
-  return lines.join('\n').trim()
+  const latex = lines.join('\n')
+  return latex.trim() ? latex : ''
 }
 
 type Token = { kind: 'text'; text: string } | { kind: 'formula'; latex: string; display: boolean; start: number; end: number }
