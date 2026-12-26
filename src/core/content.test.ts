@@ -66,3 +66,13 @@ describe('圖片調整', () => {
     expect(removeSegment(content, 1)).toEqual([content[0], formula, content[3]])
   })
 })
+
+describe('區塊公式', () => {
+  it('display 不同時內容不同；純文字寫成 $$...$$', async () => {
+    const { contentEquals, plainText, isSegment } = await import('./content')
+    expect(contentEquals([{ type: 'formula', latex: 'x', display: true }], [{ type: 'formula', latex: 'x' }])).toBe(false)
+    expect(plainText([{ type: 'formula', latex: 'x', display: true }])).toBe('$$x$$')
+    expect(isSegment({ type: 'formula', latex: 'x', display: true })).toBe(true)
+    expect(isSegment({ type: 'formula', latex: 'x', display: 1 })).toBe(false)
+  })
+})
