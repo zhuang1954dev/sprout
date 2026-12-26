@@ -1,7 +1,7 @@
 import { normalizeContent } from '../core/content'
 import { parseInline } from '../core/inlineMarks'
 import type { Segment, TextAlign } from '../core/model'
-import type { ContentPiece, TableBlock, TableCell } from '../core/table'
+import type { CodeBlock, ContentPiece, TableBlock, TableCell } from '../core/table'
 import { contentBlocks, parseCellInline } from '../core/table'
 import { renderFormula } from './formula'
 
@@ -27,6 +27,26 @@ export const DISPLAY_FORMULA_CLASS = 'mind-display-formula block leading-[normal
 /** 公式顯示用的 class 與 HTML */
 export function formulaView(latex: string, display = false): { className: string; html: string } {
   return { className: display ? DISPLAY_FORMULA_CLASS : FORMULA_CLASS, html: renderFormula(latex, display) }
+}
+
+/** 程式碼區塊的 class（節點顯示與量測共用）：等寬字型、淺灰底色、不自動換行、固定靠左；寬度至少撐滿節點，最長的一行放不下時加寬 */
+export const CODE_CLASS = 'mind-code m-0 block w-max min-w-full rounded-xs bg-code px-0.5 text-left font-mono text-[0.92em] whitespace-pre'
+
+/** 程式碼區塊中的片段原樣顯示：公式寫成原始碼，圖片照常顯示（回傳 null） */
+export function codeText(segment: Segment): string | null {
+  if (segment.type === 'text') return segment.text
+  if (segment.type === 'formula') return segment.display ? `$$${segment.latex}$$` : `$${segment.latex}$`
+  return null
+}
+
+function codeHtml({ pieces }: CodeBlock): string {
+  const html = pieces
+    .map(({ segment, offset }) => {
+      const text = codeText(segment)
+      return text === null ? contentToHtml([segment]) : `<span class="mind-text"><span data-raw="${offset}">${escapeHtml(text)}</span></span>`
+    })
+    .join('')
+  return `<span class="${CODE_CLASS}">${html || ZERO_WIDTH_SPACE}</span>`
 }
 
 /** 表格的 class（節點顯示與量測共用）；隨文字排列，跟著節點對齊 */
@@ -96,7 +116,7 @@ function tableHtml({ aligns, header, rows }: TableBlock): string {
 export function contentToHtml(content: Segment[], { filler = false, formatted = false } = {}): string {
   const html = formatted
     ? contentBlocks(content)
-        .map((block) => (block.type === 'table' ? tableHtml(block) : piecesHtml(block.pieces)))
+        .map((block) => (block.type === 'table' ? tableHtml(block) : block.type === 'code' ? codeHtml(block) : piecesHtml(block.pieces)))
         .join('')
     : content
         .map((segment) => {

@@ -1,3 +1,4 @@
+import { closesFence, openFence } from './codeBlock'
 import { parseInline } from './inlineMarks'
 import type { InlineLeaf } from './inlineMarks'
 import type { Segment, TextAlign } from './model'
@@ -36,7 +37,13 @@ export interface TableBlock {
   rows: TableRow[]
 }
 
-export type ContentBlock = { type: 'inline'; pieces: ContentPiece[] } | TableBlock
+/** 程式碼區塊：記號行之間的內容（不含記號行），原樣顯示 */
+export interface CodeBlock {
+  type: 'code'
+  pieces: ContentPiece[]
+}
+
+export type ContentBlock = { type: 'inline'; pieces: ContentPiece[] } | TableBlock | CodeBlock
 
 interface Line {
   from: TablePos
@@ -132,22 +139,64 @@ function fitRow(cells: TableCell[], columns: number, end: TablePos): TableRow {
   return { cells: [...cells.slice(0, columns), ...missing], extra: cells.slice(columns) }
 }
 
+/** 每一行的文字（公式、圖片以一個字代替，不會被當成記號） */
+function lineTexts(content: Segment[], lines: Line[]): string[] {
+  return lines.map((line) =>
+    slice(content, line.from, line.to)
+      .map(({ segment }) => (segment.type === 'text' ? segment.text : '\uFFFC'))
+      .join(''),
+  )
+}
+
+/** 程式碼區塊：開頭記號行 → 結尾記號行（沒有結尾時為 -1，延續到最後一行） */
+function codeSpans(texts: string[]): Map<number, number> {
+  const spans = new Map<number, number>()
+  for (let i = 0; i < texts.length; i++) {
+    const fence = openFence(texts[i])
+    if (!fence) continue
+    let close = i + 1
+    while (close < texts.length && !closesFence(texts[close], fence)) close++
+    spans.set(i, close < texts.length ? close : -1)
+    if (close >= texts.length) break
+    i = close
+  }
+  return spans
+}
+
 /**
- * 把內容分成一般內容與 Markdown 表格：標題列的下一行是欄數相同的分隔列時成為表格，
- * 其後有 `|` 的行都是資料列，遇到沒有 `|` 的行結束。一般內容保留與表格相鄰的換行。
+ * 把內容分成一般內容、程式碼區塊與 Markdown 表格。
+ * 程式碼區塊（CommonMark）：``` 或 ~~~ 開頭的行到同樣記號、長度不短於開頭的行，沒有結尾時延續到內容最後；區塊內不再解析表格。
+ * 表格：標題列的下一行是欄數相同的分隔列時成為表格，其後有 `|` 的行都是資料列，遇到沒有 `|` 的行結束。
+ * 一般內容保留與表格相鄰的換行；程式碼區塊獨佔幾行，緊接在後面的換行不再多出空行。
  */
 export function contentBlocks(content: Segment[]): ContentBlock[] {
   if (content.length === 0) return []
   const inline = (from: TablePos, to: TablePos): ContentBlock => ({ type: 'inline', pieces: slice(content, from, to) })
   const start: TablePos = { segment: 0, offset: 0 }
   const end: TablePos = { segment: content.length - 1, offset: lengthOf(content[content.length - 1]) }
-  if (!content.some((segment) => segment.type === 'text' && segment.text.includes('|'))) return [inline(start, end)]
-
   const lines = linesOf(content)
-  const rows = lines.map((line) => cellsOf(content, line))
+  const texts = lineTexts(content, lines)
+  const codes = codeSpans(texts)
+  if (codes.size === 0 && !texts.some((text) => text.includes('|'))) return [inline(start, end)]
+
+  const inCode = new Set<number>()
+  for (const [open, close] of codes) for (let i = open; i <= (close < 0 ? lines.length - 1 : close); i++) inCode.add(i)
+  const rows = lines.map((line, i) => (inCode.has(i) ? null : cellsOf(content, line)))
   const blocks: ContentBlock[] = []
   let from = start
-  for (let i = 0; i + 1 < lines.length; i++) {
+  for (let i = 0; i < lines.length; i++) {
+    const close = codes.get(i)
+    if (close !== undefined) {
+      const before = inline(from, lines[i].from)
+      if (before.type === 'inline' && before.pieces.length > 0) blocks.push(before)
+      const last = close < 0 ? lines.length - 1 : close
+      const inner = i + 1 < lines.length ? lines[i + 1].from : lines[i].to
+      blocks.push({ type: 'code', pieces: close < 0 ? slice(content, inner, end) : close > i + 1 ? slice(content, inner, lines[close - 1].to) : [] })
+      from = last + 1 < lines.length ? lines[last + 1].from : end
+      i = last
+      continue
+    }
+    if (i + 1 >= lines.length) break
     const header = rows[i]
     const aligns = header && alignsOf(rows[i + 1])
     if (!header || !aligns || aligns.length !== header.length) continue

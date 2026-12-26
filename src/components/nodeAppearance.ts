@@ -84,7 +84,7 @@ export function measureContent(content: Segment[], fontSize: number, formatted =
   if (!formatted && wrapWidth !== undefined) layoutNoteLines(probe)
   let fixedWidth = wrapWidth
   if (wrapWidth !== undefined) {
-    const tables = [...probe.querySelectorAll('.mind-table')].map((table) => Math.ceil(table.getBoundingClientRect().width))
+    const tables = [...probe.querySelectorAll('.mind-table, .mind-code')].map((table) => Math.ceil(table.getBoundingClientRect().width))
     fixedWidth = Math.max(wrapWidth, ...tables)
     if (fixedWidth > wrapWidth) probe.style.width = `${fixedWidth}px`
   }

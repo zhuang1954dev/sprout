@@ -1,7 +1,7 @@
 import type { Segment, TextAlign } from '../core/model'
-import type { ContentPiece, TableBlock, TableRow } from '../core/table'
+import type { CodeBlock, ContentPiece, TableBlock, TableRow } from '../core/table'
 import { contentBlocks } from '../core/table'
-import { TABLE_CLASS, cellClass, displayPieces, formulaView, inlineHtml, needsTrailingFiller } from './contentDom'
+import { CODE_CLASS, TABLE_CLASS, ZERO_WIDTH_SPACE, cellClass, codeText, displayPieces, formulaView, inlineHtml, needsTrailingFiller } from './contentDom'
 import type { LoadImage } from './imageUrl'
 import { NodeImageView } from './NodeImageView'
 
@@ -56,12 +56,33 @@ function Table({ table, loadImage }: { table: TableBlock; loadImage: LoadImage }
   )
 }
 
+/** 程式碼區塊：原樣顯示，不解析公式與格式；每段文字記住片段編號與起點，點兩下時游標放在對應位置 */
+function Code({ block, loadImage }: { block: CodeBlock; loadImage: LoadImage }) {
+  return (
+    <span className={CODE_CLASS}>
+      {block.pieces.length === 0
+        ? ZERO_WIDTH_SPACE
+        : block.pieces.map(({ segment, index, offset }) => {
+            const text = codeText(segment)
+            if (text === null) return segment.type === 'image' ? <NodeImageView key={index} image={segment} index={index} load={loadImage} /> : null
+            return (
+              <span key={`${index}-${offset}`} className="mind-text" data-segment={index}>
+                <span data-raw={offset}>{text}</span>
+              </span>
+            )
+          })}
+    </span>
+  )
+}
+
 export function NodeContent({ content, loadImage }: { content: Segment[]; loadImage: LoadImage }) {
   return (
     <>
       {contentBlocks(content).map((block, i) =>
         block.type === 'table' ? (
           <Table key={i} table={block} loadImage={loadImage} />
+        ) : block.type === 'code' ? (
+          <Code key={i} block={block} loadImage={loadImage} />
         ) : (
           <Pieces key={i} pieces={block.pieces} loadImage={loadImage} />
         ),

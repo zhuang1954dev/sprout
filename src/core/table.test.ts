@@ -94,3 +94,32 @@ describe('parseCellInline', () => {
     ])
   })
 })
+
+describe('contentBlocks 程式碼區塊', () => {
+  const text = (value: string): Segment[] => [{ type: 'text', text: value }]
+  const words = (block: ContentBlock) =>
+    block.type === 'table' ? 'table' : block.pieces.map(({ segment }) => (segment.type === 'text' ? segment.text : segment.type)).join('')
+
+  it('記號行之間成為程式碼區塊，前後的換行不再多出空行', () => {
+    const blocks = contentBlocks(text('前\n```js\nlet a = 1\n| x | y |\n```\n後'))
+    expect(blocks.map((block) => [block.type, words(block)])).toEqual([
+      ['inline', '前\n'],
+      ['code', 'let a = 1\n| x | y |'],
+      ['inline', '後'],
+    ])
+  })
+
+  it('沒有結尾時延續到內容最後；區塊內不解析表格', () => {
+    const blocks = contentBlocks(text('```\n| a | b |\n|---|---|'))
+    expect(blocks.map((block) => [block.type, words(block)])).toEqual([['code', '| a | b |\n|---|---|']])
+  })
+
+  it('空的程式碼區塊', () => {
+    expect(contentBlocks(text('```\n```')).map((block) => [block.type, words(block)])).toEqual([['code', '']])
+  })
+
+  it('區塊內的片段保留原本的編號與起點', () => {
+    const [, code] = contentBlocks(text('a\n```\nxy\n```'))
+    expect(code.type === 'code' && code.pieces).toEqual([{ segment: { type: 'text', text: 'xy' }, index: 0, offset: 6 }])
+  })
+})
