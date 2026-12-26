@@ -68,7 +68,21 @@ function unescapeLine(line: string): string {
   return line.replace(/^(\d+)\\([.)])(?=\s|$)/, '$1$2')
 }
 
-/** 心智圖轉為完整 Markdown：標題層級、段落、$...$ 公式、圖片以相對路徑引用 */
+/**
+ * 第一行（標題或清單項目）只能有一行：其中的區塊公式把換行合併成空白，
+ * 例如 `$$` 換行 `A = 1 \\` 換行 `C = 2` 換行 `$$` 寫成 `$$ A = 1 \\ C = 2 $$`
+ */
+function flattenFirstLine(content: Segment[]): Segment[] {
+  let first = true
+  return content.map((segment) => {
+    if (!first) return segment
+    if (segment.type === 'text' && segment.text.includes('\n')) first = false
+    if (segment.type !== 'formula' || !segment.display) return segment
+    return { ...segment, latex: segment.latex.replace(/[ \t]*\n[ \t]*/g, ' ') }
+  })
+}
+
+/** 心智圖轉為完整 Markdown：標題層級、段落、$...$ 與 $$...$$ 公式、圖片以相對路徑引用 */
 export function toMarkdownDoc(canvas: Canvas, options: DocOptions = {}): MarkdownDoc {
   const tree = extractTree(canvas, canvas.rootId, options.tags)
   return tree ? treeToMarkdown(tree, options) : { text: '\n', images: options.images ?? [] }
@@ -111,7 +125,7 @@ export function treeToMarkdown(
   while (stack.length > 0) {
     const { node, depth } = stack.pop()!
     const id = node.ref
-    const [title, ...rest] = linesOf(node.content).map((line) => line.trim())
+    const [title, ...rest] = linesOf(flattenFirstLine(node.content)).map((line) => line.trim())
     const text = [escapeTagLike(title), ...(node.tags ?? []).map((tag) => `#${tag.name}`)].join(' ').trim()
     const first = id !== undefined && anchors.has(id) ? `${text} <a id="${id}"></a>`.trimStart() : text
     // 備註：每行前面加 > ，保留行首縮排
@@ -163,6 +177,9 @@ interface Draft {
   tags: string[]
   /** 備註的各行（已去掉開頭的 >） */
   note: string[]
+  /** 空行出現在 lines、note 的第幾行之前（區塊公式不跨過空行） */
+  lineBreaks: number[]
+  noteBreaks: number[]
   children: Draft[]
 }
 
@@ -206,7 +223,7 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
 
   const attach = (depth: number, line: string): number => {
     const { text, tags } = splitTags(line)
-    const draft: Draft = { lines: [text], tags, note: [], children: [] }
+    const draft: Draft = { lines: [text], tags, note: [], lineBreaks: [], noteBreaks: [], children: [] }
     while (stack.length > 1 && stack[stack.length - 1].depth >= depth) stack.pop()
     const parent = stack[stack.length - 1]
     parent.draft.children.push(draft)
@@ -217,7 +234,12 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   }
 
   for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (raw.trim() === '') continue
+    if (raw.trim() === '') {
+      const draft = current as Draft | null
+      draft?.lineBreaks.push(draft.lines.length)
+      draft?.noteBreaks.push(draft.note.length)
+      continue
+    }
     const marker = FENCE.exec(raw)?.[1] ?? null
     const code = fence !== null || marker !== null
     if (fence === null) fence = marker
@@ -226,7 +248,7 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
     const item = heading || code ? null : LIST_ITEM.exec(raw)
     if (!root) {
       const first = heading ? splitTags(trimBlankEnd(heading[2])) : { text: raw.trim(), tags: [] }
-      root = { lines: [first.text], tags: first.tags, note: [], children: [] }
+      root = { lines: [first.text], tags: first.tags, note: [], lineBreaks: [], noteBreaks: [], children: [] }
       baseLevel = heading ? heading[1].length : 1
       stack = [{ draft: root, depth: 0 }]
       current = root
@@ -249,17 +271,21 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   }
   if (!root) return null
 
-  const joinLines = (lines: string[]): Segment[] => {
+  /** 各行接回內容；區塊公式可以跨行，但不跨過原本的空行 */
+  const joinLines = (lines: string[], breaks: number[]): Segment[] => {
     const content: Segment[] = []
-    lines.forEach((line, i) => {
-      if (i > 0) content.push({ type: 'text', text: '\n' })
-      content.push(...lineContent(line, byPath))
-    })
+    let start = 0
+    for (const end of [...breaks.filter((at) => at > 0 && at < lines.length), lines.length]) {
+      if (end <= start) continue
+      if (start > 0) content.push({ type: 'text', text: '\n' })
+      content.push(...lineContent(lines.slice(start, end).join('\n'), byPath))
+      start = end
+    }
     return content
   }
   const toClip = (draft: Draft): ClipNode => {
-    const clip: ClipNode = { content: normalizeContent(joinLines(draft.lines)), style: {}, collapsed: false, children: [] }
-    const note = normalizeNote(joinLines(draft.note))
+    const clip: ClipNode = { content: normalizeContent(joinLines(draft.lines, draft.lineBreaks)), style: {}, collapsed: false, children: [] }
+    const note = normalizeNote(joinLines(draft.note, draft.noteBreaks))
     if (note) clip.note = note
     if (draft.tags.length > 0) clip.tags = draft.tags.map((name) => ({ name }))
     return clip
