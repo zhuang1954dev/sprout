@@ -11,7 +11,7 @@ export function loadFormulaFonts(): Promise<void> {
   ).then(() => undefined))
 }
 
-/** 行內公式 HTML；語法錯誤時以紅字顯示原始碼 */
-export function renderFormula(latex: string): string {
-  return katex.renderToString(latex, { throwOnError: false, displayMode: false, output: 'html' })
+/** 公式 HTML（display 為區塊公式）；語法錯誤時以紅字顯示原始碼 */
+export function renderFormula(latex: string, display = false): string {
+  return katex.renderToString(latex, { throwOnError: false, displayMode: display, output: 'html' })
 }

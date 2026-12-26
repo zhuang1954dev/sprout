@@ -19,6 +19,16 @@ export function needsTrailingFiller(content: Segment[]): boolean {
 
 const MARK_TAGS = { bold: 'strong', italic: 'em', strike: 's', code: 'code class="rounded-xs bg-code px-0.5 font-mono text-[0.92em]"' } as const
 
+/** 行內公式的 class（節點顯示與量測共用） */
+export const FORMULA_CLASS = 'inline-block leading-[normal] whitespace-nowrap'
+/** 區塊公式的 class（節點顯示與量測共用）：獨佔一行，跟著節點（或儲存格）對齊 */
+export const DISPLAY_FORMULA_CLASS = 'mind-display-formula block leading-[normal] whitespace-nowrap [&_.katex-display]:[text-align:inherit]! [&_.katex-display>.katex]:[text-align:inherit]!'
+
+/** 公式顯示用的 class 與 HTML */
+export function formulaView(latex: string, display = false): { className: string; html: string } {
+  return { className: display ? DISPLAY_FORMULA_CLASS : FORMULA_CLASS, html: renderFormula(latex, display) }
+}
+
 /** 表格的 class（節點顯示與量測共用）；隨文字排列，跟著節點對齊 */
 export const TABLE_CLASS = 'mind-table inline-table border-collapse align-top'
 const CELL_ALIGNS: Record<TextAlign, string> = { left: 'text-left', center: 'text-center', right: 'text-right' }
@@ -43,8 +53,30 @@ export function inlineHtml(text: string, base = 0, cell = false): string {
     .join('')
 }
 
+const isDisplay = (segment: Segment | undefined) => segment?.type === 'formula' && segment.display === true
+
+/**
+ * 顯示用的片段：區塊公式獨佔一行，前面文字結尾的空白、後面文字開頭的空白與一個換行不顯示
+ * （例：`面積 $$x$$ 公分` 與 `$$x$$` 換行「公分」都顯示為公式在中間、文字各自一行，沒有多出的空白與空行）
+ */
+export function displayPieces(pieces: ContentPiece[]): ContentPiece[] {
+  return pieces.map((piece, i) => {
+    const { segment } = piece
+    if (segment.type !== 'text') return piece
+    let { text } = segment
+    let { offset } = piece
+    if (isDisplay(pieces[i - 1]?.segment)) {
+      const lead = /^[ \t]*\n?/.exec(text)![0].length
+      text = text.slice(lead)
+      offset += lead
+    }
+    if (isDisplay(pieces[i + 1]?.segment)) text = text.replace(/[ \t]+$/, '')
+    return text === segment.text ? piece : { ...piece, segment: { type: 'text', text }, offset }
+  })
+}
+
 const piecesHtml = (pieces: ContentPiece[], cell = false) =>
-  pieces
+  displayPieces(pieces)
     .map(({ segment, offset }) =>
       segment.type === 'text' ? `<span class="mind-text">${inlineHtml(segment.text, offset, cell)}</span>` : contentToHtml([segment]),
     )
@@ -71,8 +103,10 @@ export function contentToHtml(content: Segment[], { filler = false, formatted = 
           switch (segment.type) {
             case 'text':
               return escapeHtml(segment.text)
-            case 'formula':
-              return `<span class="inline-block leading-[normal] whitespace-nowrap" contenteditable="false" data-latex="${escapeHtml(segment.latex)}">${renderFormula(segment.latex)}</span>`
+            case 'formula': {
+              const { className, html } = formulaView(segment.latex, segment.display)
+              return `<span class="${className}" contenteditable="false" data-latex="${escapeHtml(segment.latex)}"${segment.display ? ' data-display=""' : ''}>${html}</span>`
+            }
             case 'image': {
               const width = Number(segment.width)
               const height = Number(segment.height)
@@ -110,9 +144,9 @@ export function contentFromDom(root: Node, { editor = false } = {}): Segment[] {
       return
     }
     if (!(node instanceof HTMLElement)) return
-    const { latex, assetId, width, height } = node.dataset
+    const { latex, display, assetId, width, height } = node.dataset
     if (latex !== undefined) {
-      segments.push({ type: 'formula', latex })
+      segments.push(display !== undefined ? { type: 'formula', latex, display: true } : { type: 'formula', latex })
       return
     }
     if (assetId !== undefined) {

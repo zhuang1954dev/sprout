@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('katex/dist/katex.min.css', () => ({}))
 
-const { contentFromDom, contentToHtml } = await import('./contentDom')
+const { contentFromDom, contentToHtml, displayPieces } = await import('./contentDom')
 
 describe('contentToHtml', () => {
   it('圖片寬高不是數字時不產生 HTML 標籤 (#35)', () => {
@@ -19,6 +19,33 @@ describe('contentToHtml', () => {
     expect(html.match(/<td /g)).toHaveLength(2)
     expect(html).toContain('&lt;b&gt;')
     expect(contentToHtml(content)).toBe('| &lt;b&gt; | 乙 |\n|---|---|\n| 1 | |')
+  })
+})
+
+describe('displayPieces', () => {
+  const piece = (segment: never, index: number, offset = 0) => ({ segment, index, offset })
+  it('區塊公式前的結尾空白、後面的開頭空白與一個換行不顯示，位置跟著調整', () => {
+    const pieces = [
+      piece({ type: 'text', text: '面積 ' } as never, 0),
+      piece({ type: 'formula', latex: 'x', display: true } as never, 1),
+      piece({ type: 'text', text: ' \n公分' } as never, 2),
+    ]
+    expect(displayPieces(pieces)).toEqual([
+      piece({ type: 'text', text: '面積' } as never, 0),
+      pieces[1],
+      piece({ type: 'text', text: '公分' } as never, 2, 2),
+    ])
+  })
+
+  it('行內公式前後不變', () => {
+    const pieces = [piece({ type: 'text', text: 'a ' } as never, 0), piece({ type: 'formula', latex: 'x' } as never, 1), piece({ type: 'text', text: '\nb' } as never, 2)]
+    expect(displayPieces(pieces)).toEqual(pieces)
+  })
+
+  it('區塊公式以 display mode 產生 HTML，讀回時仍是區塊公式', () => {
+    const html = contentToHtml([{ type: 'formula', latex: 'x', display: true }], { formatted: true })
+    expect(html).toContain('katex-display')
+    expect(html).toContain('data-display')
   })
 })
 

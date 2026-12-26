@@ -39,7 +39,11 @@ export function readPayload(html: string): ClipPayload | null {
   return json ? decodePayload(json) : null
 }
 
-/** 網頁 HTML：有 application/x-tex 標註的公式還原為公式，其餘只取文字 */
+/** 網頁上的區塊公式：KaTeX 的 .katex-display、MathML 的 display="block"、MathJax 的 display="true" */
+const isDisplayMath = (node: Element) =>
+  node.closest('.katex-display, mjx-container[display="true"]') !== null || node.getAttribute('display') === 'block'
+
+/** 網頁 HTML：有 application/x-tex 標註的公式還原為公式（區塊公式還原為區塊公式），其餘只取文字 */
 function htmlSegments(html: string): Segment[] {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const segments: Segment[] = []
@@ -61,7 +65,7 @@ function htmlSegments(html: string): Segment[] {
       const latex = node.querySelector(TEX)?.textContent?.trim()
       if (latex) {
         flush()
-        segments.push({ type: 'formula', latex })
+        segments.push(isDisplayMath(node) ? { type: 'formula', latex, display: true } : { type: 'formula', latex })
         return
       }
     }
@@ -84,10 +88,17 @@ function htmlSegments(html: string): Segment[] {
   return normalizeContent(result)
 }
 
-/** 外部文字轉內容：網頁公式優先，其次純文字公式寫法 */
+const formulaCount = (content: Segment[]) => content.filter((segment) => segment.type === 'formula').length
+
+/**
+ * 外部文字轉內容：網頁有公式標註時用網頁公式；純文字辨識出的公式比網頁多時改用純文字
+ * （例：AI 聊天畫面複製時，網頁中的 \[...\] 只剩中括號，純文字仍是 \[...\]）
+ */
 export function textSegments(html: string, text: string): Segment[] {
-  if (html.includes('application/x-tex')) return htmlSegments(html)
-  return parseFormulaText(text)
+  const plain = parseFormulaText(text)
+  if (!html.includes('application/x-tex')) return plain
+  const web = htmlSegments(html)
+  return formulaCount(plain) > formulaCount(web) ? plain : web
 }
 
 /** 外部文字轉為分支：有 # 標題行時照 Markdown 套用規則，否則每行一個節點、依縮排成為子節點 */

@@ -1,13 +1,12 @@
 import type { Segment, TextAlign } from '../core/model'
 import type { ContentPiece, TableBlock, TableRow } from '../core/table'
 import { contentBlocks } from '../core/table'
-import { TABLE_CLASS, cellClass, inlineHtml, needsTrailingFiller } from './contentDom'
-import { renderFormula } from './formula'
+import { TABLE_CLASS, cellClass, displayPieces, formulaView, inlineHtml, needsTrailingFiller } from './contentDom'
 import type { LoadImage } from './imageUrl'
 import { NodeImageView } from './NodeImageView'
 
 function Pieces({ pieces, loadImage, cell = false }: { pieces: ContentPiece[]; loadImage: LoadImage; cell?: boolean }) {
-  return pieces.map(({ segment, index, offset }) => {
+  return displayPieces(pieces).map(({ segment, index, offset }) => {
     switch (segment.type) {
       case 'text':
         return (
@@ -18,15 +17,10 @@ function Pieces({ pieces, loadImage, cell = false }: { pieces: ContentPiece[]; l
             dangerouslySetInnerHTML={{ __html: inlineHtml(segment.text, offset, cell) }}
           />
         )
-      case 'formula':
-        return (
-          <span
-            key={index}
-            className="inline-block leading-[normal] whitespace-nowrap"
-            data-segment={index}
-            dangerouslySetInnerHTML={{ __html: renderFormula(segment.latex) }}
-          />
-        )
+      case 'formula': {
+        const { className, html } = formulaView(segment.latex, segment.display)
+        return <span key={index} className={className} data-segment={index} dangerouslySetInnerHTML={{ __html: html }} />
+      }
       case 'image':
         return <NodeImageView key={index} image={segment} index={index} load={loadImage} />
     }

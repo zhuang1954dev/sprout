@@ -30,6 +30,8 @@ export interface TextSegment {
 export interface FormulaSegment {
   type: 'formula'
   latex: string
+  /** 區塊公式（`$$...$$`，display mode）；行內公式沒有此欄位 */
+  display?: true
 }
 
 export interface ImageSegment {

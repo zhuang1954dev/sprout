@@ -3,6 +3,7 @@ import { editableOffset, formulaRanges, formulaToText, parseFormulaText, textToF
 
 const f = (latex: string) => ({ type: 'formula', latex })
 const t = (text: string) => ({ type: 'text', text })
+const d = (latex: string) => ({ type: 'formula', latex, display: true })
 
 describe('parseFormulaText', () => {
   it('沒有公式時為純文字', () => {
@@ -12,8 +13,8 @@ describe('parseFormulaText', () => {
 
   it('四種公式寫法', () => {
     expect(parseFormulaText('面積 $\\pi r^2$ 公分')).toEqual([t('面積 '), f('\\pi r^2'), t(' 公分')])
-    expect(parseFormulaText('$$ a+b $$')).toEqual([f('a+b')])
-    expect(parseFormulaText('\\(x\\)與\\[y\\]')).toEqual([f('x'), t('與'), f('y')])
+    expect(parseFormulaText('$$ a+b $$')).toEqual([d(' a+b ')])
+    expect(parseFormulaText('\\(x\\)與\\[y\\]')).toEqual([f('x'), t('與'), d('y')])
   })
 
   it('$ 後接空白、結尾 $ 後接數字不是公式', () => {
@@ -35,6 +36,50 @@ describe('parseFormulaText', () => {
     expect(parseFormulaText('$x')).toEqual([t('$x')])
     expect(parseFormulaText('$$ $$')).toEqual([t('$$ $$')])
     expect(parseFormulaText('\\(x')).toEqual([t('\\(x')])
+  })
+})
+
+describe('區塊公式', () => {
+  it('寫在文字中間也是區塊公式，前後文字不變', () => {
+    expect(parseFormulaText('面積 $$\\pi r^2$$ 公分')).toEqual([t('面積 '), d('\\pi r^2'), t(' 公分')])
+  })
+
+  it('可以跨行，保留記號與公式之間的空白與換行，轉回文字時不變', () => {
+    expect(parseFormulaText('$$\nA = 1 \\\\\nC = 2\n$$')).toEqual([d('\nA = 1 \\\\\nC = 2\n')])
+    expect(parseFormulaText('\\[\na\n\\]')).toEqual([d('\na\n')])
+    const text = [t('$$\nA\n$$')] as never
+    expect(formulaToText(textToFormula(text))).toEqual(text)
+  })
+
+  it('記號之間有空行時不是公式', () => {
+    expect(parseFormulaText('$$\nA\n\nC\n$$')).toEqual([t('$$\nA\n\nC\n$$')])
+    expect(parseFormulaText('$$A\n  \n$$')).toEqual([t('$$A\n  \n$$')])
+  })
+
+  it('備註行中的多行區塊公式：後續各行的 > 不算在公式裡；不能從一般行跨到備註行', () => {
+    expect(parseFormulaText('> $$\n> a\n> $$')).toEqual([t('> '), d('\na\n')])
+    expect(formulaToText(parseFormulaText('> $$\n> a\n> $$'))).toEqual([t('> $$\n> a\n> $$')])
+    expect(parseFormulaText('$$a\n> b$$')).toEqual([t('$$a\n> b$$')])
+    expect(parseFormulaText('> $$a\nb$$')).toEqual([t('> $$a\nb$$')])
+  })
+
+  it('轉為文字時寫成 $$...$$，備註行中的換行補上 >，轉回後一致', () => {
+    const body = [t('面積\n'), d('A\nC'), t('\n'), f('x')]
+    expect(formulaToText(body as never)).toEqual([t('面積\n$$A\nC$$\n$x$')])
+    expect(textToFormula(formulaToText(body as never))).toEqual(body)
+    const note = [t('文字\n> '), d('A\nC')]
+    expect(formulaToText(note as never)).toEqual([t('文字\n> $$A\n> C$$')])
+    expect(textToFormula(formulaToText(note as never))).toEqual(note)
+  })
+
+  it('editableOffset 依展開後的長度計算', () => {
+    const content = [t('> '), d('A\nC'), t('x')] as never
+    expect(editableOffset(content, 1, 1)).toBe(2 + '$$A\n> C$$'.length)
+    expect(editableOffset(content, 2, 1)).toBe(2 + '$$A\n> C$$'.length + 1)
+  })
+
+  it('formulaRanges 涵蓋跨行的區塊公式', () => {
+    expect(formulaRanges('a\n$$\nx\n$$')).toEqual([[2, 9]])
   })
 })
 

@@ -1,10 +1,11 @@
 import { contentEquals, normalizeContent } from './content'
 import type { Segment } from './model'
 
-const PAIRS: [string, string][] = [
-  ['$$', '$$'],
-  ['\\[', '\\]'],
-  ['\\(', '\\)'],
+/** 開頭、結尾記號與是否為區塊公式 */
+const PAIRS: [string, string, boolean][] = [
+  ['$$', '$$', true],
+  ['\\[', '\\]', true],
+  ['\\(', '\\)', false],
 ]
 
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
@@ -24,7 +25,29 @@ function findInlineEnd(text: string, from: number): number {
   return -1
 }
 
-type Token = { kind: 'text'; text: string } | { kind: 'formula'; latex: string; start: number; end: number }
+/** 第 index 個字所在的行是否為備註行（行首為 >） */
+function inNoteLine(text: string, index: number): boolean {
+  return text.startsWith('>', text.lastIndexOf('\n', index - 1) + 1)
+}
+
+/**
+ * 區塊公式記號之間的原始碼轉為 LaTeX：保留原本的空白與換行（轉回文字時不變）；只有空白、或之間有空行時不是公式（回傳空字串）。
+ * 開頭在備註行時，後續各行也要是備註行，去掉行首的 > 與其後一個空白；開頭不在備註行時，後續各行不能是備註行
+ */
+function displayLatex(raw: string, note: boolean): string {
+  const [first, ...rest] = raw.split('\n')
+  const lines = [first]
+  for (const line of rest) {
+    if (line.startsWith('>') !== note) return ''
+    lines.push(note ? line.slice(line.startsWith('> ') ? 2 : 1) : line)
+  }
+  // 第一行與最後一行是記號所在的行，可以只有記號；中間的行是空行時不是公式
+  if (lines.slice(1, -1).some((line) => line.trim() === '')) return ''
+  const latex = lines.join('\n')
+  return latex.trim() ? latex : ''
+}
+
+type Token = { kind: 'text'; text: string } | { kind: 'formula'; latex: string; display: boolean; start: number; end: number }
 
 /** 掃描純文字，公式附原始碼範圍 [start, end) */
 function scanFormulaText(text: string): Token[] {
@@ -36,12 +59,14 @@ function scanFormulaText(text: string): Token[] {
       i += 2
       continue
     }
-    for (const [open, close] of PAIRS) {
+    for (const [open, close, display] of PAIRS) {
       if (!text.startsWith(open, i)) continue
       const end = text.indexOf(close, i + open.length)
-      const latex = end < 0 ? '' : text.slice(i + open.length, end).trim()
+      if (end < 0) continue
+      const raw = text.slice(i + open.length, end)
+      const latex = display ? displayLatex(raw, inNoteLine(text, i)) : raw.trim()
       if (latex) {
-        tokens.push({ kind: 'formula', latex, start: i, end: end + close.length })
+        tokens.push({ kind: 'formula', latex, display, start: i, end: end + close.length })
         i = end + close.length
         continue outer
       }
@@ -49,7 +74,7 @@ function scanFormulaText(text: string): Token[] {
     if (text[i] === '$' && !isSpace(text[i + 1])) {
       const end = findInlineEnd(text, i + 1)
       if (end > i + 1) {
-        tokens.push({ kind: 'formula', latex: text.slice(i + 1, end), start: i, end: end + 1 })
+        tokens.push({ kind: 'formula', latex: text.slice(i + 1, end), display: false, start: i, end: end + 1 })
         i = end + 1
         continue
       }
@@ -61,14 +86,18 @@ function scanFormulaText(text: string): Token[] {
 }
 
 /**
- * 純文字轉內容：$...$、$$...$$、\(...\)、\[...\] 成為公式。
+ * 純文字轉內容：$...$、\(...\) 成為行內公式；$$...$$、\[...\] 成為區塊公式（可跨行，之間有空行時不是公式）。
  * $ 後接空白或結尾 $ 後接數字不視為公式；\$ 為錢號。
  */
 export function parseFormulaText(text: string): Segment[] {
   return normalizeContent(
     scanFormulaText(text).map(
       (token): Segment =>
-        token.kind === 'text' ? { type: 'text', text: token.text } : { type: 'formula', latex: token.latex },
+        token.kind === 'text'
+          ? { type: 'text', text: token.text }
+          : token.display
+            ? { type: 'formula', latex: token.latex, display: true }
+            : { type: 'formula', latex: token.latex },
     ),
   )
 }
@@ -86,7 +115,7 @@ export function textToFormula(content: Segment[]): Segment[] {
 }
 
 /**
- * 公式轉為 $latex$ 文字，供編輯器以文字修改；
+ * 公式轉為 $latex$（區塊公式為 $$latex$$）文字，供編輯器以文字修改；
  * 原有文字會被誤判為公式時（或 escapeAll），文字中的 $ 改寫為 \$，轉回後仍是錢號
  */
 export function formulaToText(content: Segment[], escapeAll = false): Segment[] {
@@ -95,14 +124,37 @@ export function formulaToText(content: Segment[], escapeAll = false): Segment[] 
 
 const escapeDollar = (text: string) => text.replaceAll('$', '\\$')
 
+/**
+ * 每個片段在編輯器中的文字（圖片為 null）。
+ * 備註行（行首為 >）中的多行區塊公式，換行後補上 `> `，讓每一行仍是備註行
+ */
+function sources(content: Segment[], escape: boolean): (string | null)[] {
+  let lineStart = true
+  let noteLine = false
+  return content.map((segment) => {
+    if (segment.type === 'text') {
+      segment.text.split('\n').forEach((part, i) => {
+        if (i > 0) lineStart = true
+        if (lineStart && part) {
+          noteLine = part.startsWith('>')
+          lineStart = false
+        }
+      })
+      return escape ? escapeDollar(segment.text) : segment.text
+    }
+    if (lineStart) {
+      noteLine = false
+      lineStart = false
+    }
+    if (segment.type === 'image') return null
+    if (!segment.display) return `$${segment.latex}$`
+    return `$$${noteLine ? segment.latex.replaceAll('\n', '\n> ') : segment.latex}$$`
+  })
+}
+
 function convertToText(content: Segment[], escape: boolean): Segment[] {
-  return normalizeContent(
-    content.map((segment): Segment => {
-      if (segment.type === 'formula') return { type: 'text', text: `$${segment.latex}$` }
-      if (segment.type === 'text' && escape) return { type: 'text', text: escapeDollar(segment.text) }
-      return segment
-    }),
-  )
+  const texts = sources(content, escape)
+  return normalizeContent(content.map((segment, i): Segment => (texts[i] === null ? segment : { type: 'text', text: texts[i]! })))
 }
 
 function needsEscape(content: Segment[]): boolean {
@@ -115,12 +167,12 @@ function needsEscape(content: Segment[]): boolean {
  */
 export function editableOffset(content: Segment[], segment: number, offset: number): number {
   const escape = needsEscape(content)
-  const text = (value: string) => (escape ? escapeDollar(value) : value).length
-  const size = (s: Segment) => (s.type === 'text' ? text(s.text) : s.type === 'formula' ? s.latex.length + 2 : 1)
+  const texts = sources(content, escape)
+  const size = (i: number) => texts[i]?.length ?? 1
   let units = 0
-  content.slice(0, segment).forEach((s) => (units += size(s)))
+  for (let i = 0; i < segment && i < content.length; i++) units += size(i)
   const current = content[segment]
-  if (current?.type === 'text') units += text(current.text.slice(0, offset))
-  else if (current && offset > 0) units += size(current)
+  if (current?.type === 'text') units += (escape ? escapeDollar(current.text.slice(0, offset)) : current.text.slice(0, offset)).length
+  else if (current && offset > 0) units += size(segment)
   return units
 }

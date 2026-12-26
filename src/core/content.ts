@@ -26,7 +26,7 @@ function segmentEquals(a: Segment, b: Segment): boolean {
     case 'text':
       return b.type === 'text' && a.text === b.text
     case 'formula':
-      return b.type === 'formula' && a.latex === b.latex
+      return b.type === 'formula' && a.latex === b.latex && a.display === b.display
     case 'image':
       return b.type === 'image' && a.assetId === b.assetId && a.width === b.width && a.height === b.height
   }
@@ -36,7 +36,7 @@ export function contentEquals(a: Segment[], b: Segment[]): boolean {
   return a.length === b.length && a.every((segment, i) => segmentEquals(segment, b[i]))
 }
 
-/** 純文字表示：公式以 $latex$、圖片以 [圖片] 表示 */
+/** 純文字表示：行內公式以 $latex$、區塊公式以 $$latex$$、圖片以 [圖片] 表示 */
 export function plainText(content: Segment[]): string {
   return content
     .map((segment) => {
@@ -44,7 +44,7 @@ export function plainText(content: Segment[]): string {
         case 'text':
           return segment.text
         case 'formula':
-          return `$${segment.latex}$`
+          return segment.display ? `$$${segment.latex}$$` : `$${segment.latex}$`
         case 'image':
           return '[圖片]'
       }
@@ -61,7 +61,7 @@ export function isSegment(value: unknown): value is Segment {
     case 'text':
       return typeof value.text === 'string'
     case 'formula':
-      return typeof value.latex === 'string'
+      return typeof value.latex === 'string' && (value.display === undefined || value.display === true)
     case 'image':
       return typeof value.assetId === 'string' && typeof value.width === 'number' && typeof value.height === 'number'
     default:

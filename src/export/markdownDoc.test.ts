@@ -313,3 +313,34 @@ describe('Markdown 標籤', () => {
     expect(deep.content).toEqual([text('深')])
   })
 })
+
+describe('Markdown 區塊公式', () => {
+  const display = (latex: string): Segment => ({ type: 'formula', latex, display: true })
+  const inline = (latex: string): Segment => ({ type: 'formula', latex })
+
+  it('段落中的區塊公式寫成 $$...$$ 並保留換行；行內公式仍是 $...$', () => {
+    const file = build([[text('根')], [[[text('說明\n'), display('\nA = 1 \\\\\nC = 2\n'), text('\n行內 '), inline('x')], []]]])
+    expect(toMarkdownDoc(file).text).toBe('# 根\n\n## 說明\n$$\nA = 1 \\\\\nC = 2\n$$\n行內 $x$\n')
+  })
+
+  it('第一行的區塊公式把換行合併成空白，寫成單行標題，套用回來仍是區塊公式', () => {
+    const file = build([[display('\nA = 1 \\\\\nC = 2\n'), text('\n下一行')], []])
+    const { text: md } = toMarkdownDoc(file)
+    expect(md).toBe('# $$ A = 1 \\\\ C = 2 $$\n下一行\n')
+    expect(parseMarkdownDoc(md, [])!.content).toEqual([display(' A = 1 \\\\ C = 2 '), text('\n下一行')])
+  })
+
+  it('往返：段落與備註中的多行區塊公式還原', () => {
+    let file = build([[text('根')], [[[text('甲\n'), display('\nx\n')], []]]])
+    const child = file.nodes[file.rootId].children[0]
+    file = setNote(file, { kind: 'node', id: child }, [text('備註\n'), display('\ny\n')], 100)
+    const tree = parseMarkdownDoc(toMarkdownDoc(file).text, [])!
+    expect(tree.children[0].content).toEqual([text('甲\n'), display('\nx\n')])
+    expect(tree.children[0].note).toEqual([text('備註\n'), display('\ny\n')])
+  })
+
+  it('外部 Markdown：$$ 之間有空行時不是公式', () => {
+    const tree = parseMarkdownDoc('# 根\n$$\na\n\nb\n$$\n', [])!
+    expect(tree.content.some((segment) => segment.type === 'formula')).toBe(false)
+  })
+})
