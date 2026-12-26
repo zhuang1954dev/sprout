@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent, MouseEvent } from 'react'
 import type { NodeBox, Rect } from '../core/layout'
-import type { MindNode } from '../core/model'
+import type { MindNode, Segment } from '../core/model'
 import type { NoteTarget } from '../core/note'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
@@ -37,7 +37,7 @@ import type { LoadImage } from './imageUrl'
 import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
 import { formatLink } from '../core/linkSyntax'
-import { borderWidthOf, fontSizeOf, lineHeightOf, measureNode, paddingOf } from './nodeAppearance'
+import { borderWidthOf, fontSizeOf, lineHeightOf, paddingOf } from './nodeAppearance'
 
 interface Props {
   node: MindNode
@@ -48,21 +48,24 @@ interface Props {
   /** 進入編輯時點擊的內容位置；沒有時全選 */
   caretPos: ContentPos | null
   /** 節點的標籤名稱：顯示在編輯器下方（節點本身），編輯器對齊內容區 */
-  /** 內容區在節點框中的位置（扣掉標籤膠囊） */
+  /** 編輯內容在節點框中的位置（扣掉標籤膠囊） */
   contentRect: Rect
+  /** 這次編輯的識別 */
+  editKey: string
+  /** 編輯框的原始碼改變時通知畫布重新計算節點大小 */
+  onDraft: (draft: { key: string; content: Segment[] }) => void
   /** 重新進入編輯並把游標放在內容最後 */
   startEditingAtEnd: (id: string) => void
 }
 
 const ENTER_GUARD_MS = 600
 
-export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect }: Props) {
+export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect, editKey, onDraft }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const [merged] = useState(() => mergeNoteLines(node.content, node.note))
   const initial = useRef({ content: merged, caretPos, loadImage })
-  const [draft, setDraft] = useState(() => formulaToText(merged))
   const [link, setLink] = useState<LinkTarget | null>(null)
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))
@@ -77,7 +80,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       loadImage,
       saveImage,
       (next, edit) => {
-        setDraft(next)
+        onDraft({ key: editKey, content: next })
         publishDraft(textToFormula(next), self, edit)
       },
       setLink,
@@ -131,9 +134,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     () =>
       subscribeRestore((state) => {
         actions.restore(state)
-        setDraft(state.content)
+        onDraft({ key: editKey, content: state.content })
       }),
-    [actions],
+    [actions, editKey, onDraft],
   )
 
   /** 在編輯面板輸入時，節點跟著更新 */
@@ -251,17 +254,8 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
 
   const padding = paddingOf(node)
   const chromeX = padding.x + borderWidthOf(node)
-  // 固定寬度時編輯框和內容區同寬
-  const size = measureNode(node.width === undefined ? node : { ...node, width: contentRect.width + chromeX * 2 }, draft, false)
+  const chromeY = padding.y + borderWidthOf(node)
   const fontSize = fontSizeOf(node)
-  const anchorX = box.x + contentRect.x - chromeX
-  const anchorWidth = contentRect.width + chromeX * 2
-  const left =
-    box.side === 'left'
-      ? anchorX + anchorWidth - size.width
-      : box.side === 'root'
-        ? anchorX + (anchorWidth - size.width) / 2
-        : anchorX
 
   return (
     <>
@@ -272,10 +266,10 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       suppressContentEditableWarning
       spellCheck={false}
       style={{
-        left,
-        top: box.y + contentRect.y + contentRect.height / 2 - size.height / 2,
-        width: size.width,
-        height: size.height,
+        left: box.x + contentRect.x - chromeX,
+        top: box.y + contentRect.y - chromeY,
+        width: contentRect.width + chromeX * 2,
+        height: contentRect.height + chromeY * 2,
         padding: `${padding.y}px ${padding.x}px`,
         fontSize,
         lineHeight: `${lineHeightOf(fontSize)}px`,

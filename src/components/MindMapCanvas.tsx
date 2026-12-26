@@ -4,7 +4,8 @@ import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
 import { computeLayout } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
-import type { BorderStyle, MindNode } from '../core/model'
+import type { BorderStyle, MindNode, Segment } from '../core/model'
+import { formulaToText } from '../core/plainTextFormula'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
 import type { Rect, RelationCurve } from '../core/relationPath'
@@ -150,9 +151,30 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const style = resolveNoteStyle(node, noteTypes)
     return { content: node.note, style, size: measureNoteBox(node.note, style) }
   }
-  const frameOf = (node: MindNode) => nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
+  const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
+  const editKey = editPos && editPos.id === state.editingId ? `${editPos.id}:${editPos.session}` : state.editingId
+  /** 編輯框目前的原始碼；key 為所屬的那次編輯 */
+  const [editDraft, setEditDraft] = useState<{ key: string; content: Segment[] } | null>(null)
+  if (editDraft && editDraft.key !== editKey) setEditDraft(null)
+  const editingNode = state.editingId ? canvas.nodes[state.editingId] : undefined
+  const editingContent = useMemo(() => {
+    if (!editingNode) return undefined
+    return editDraft?.key === editKey ? editDraft.content : formulaToText(mergeNoteLines(editingNode.content, editingNode.note))
+  }, [editingNode, editDraft, editKey])
+  /** 節點框的排列；編輯中的節點依編輯框的原始碼（含 `>` 行）計算，不另外畫備註框 */
+  const frameOf = (node: MindNode) =>
+    node.id === state.editingId && editingContent
+      ? nodeFrame(node, tagsOfNode(node), editingContent, false)
+      : nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
   const measure = useNodeMeasure(tagSource, noteTypes)
-  const boxes = useMemo(() => computeLayout(canvas, measure), [canvas, measure])
+  const boxes = useMemo(() => {
+    if (!editingNode || !editingContent) return computeLayout(canvas, measure)
+    return computeLayout(canvas, (node) => {
+      if (node.id !== editingNode.id) return measure(node)
+      const frame = nodeFrame(node, styledNodeTags(tagSource, node), editingContent, false)
+      return { ...frame.size, margin: frame.margin }
+    })
+  }, [canvas, measure, editingNode, editingContent, tagSource])
   const searching = isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
   const hits = useMemo(() => {
@@ -190,7 +212,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [panning, setPanning] = useState(false)
   const [drop, setDrop] = useState<DropState | null>(null)
   /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
-  const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
   const suppressClickRef = useRef(false)
   const longPressRef = useRef<number | null>(null)
   const previewTimerRef = useRef<number | null>(null)
@@ -404,6 +425,30 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   useEffect(() => {
     if (size.width > 0) onViewChange?.(viewCenter(viewport, size))
   }, [viewport, size, onViewChange])
+
+  /** 節點框左上角或關聯線標籤在畫布上的位置；沒有顯示時為 undefined */
+  const positionOf = (id: string): Point | undefined => {
+    if (boxes[id]) return boxes[id]
+    const relation = relationsOf(canvas)[id]
+    const source = relation && boxes[relation.sourceId]
+    const target = relation && boxes[relation.targetId]
+    return source && target ? pointAt(relationCurve(source, target, relation), relation.labelPosition ?? 0.5) : undefined
+  }
+
+  /** 編輯中按下其他節點或關聯線標籤時記下它的位置：編輯結束後版面改變，畫面跟著平移，讓按下的項目留在游標下 */
+  const [pressed, setPressed] = useState<{ id: string; at: Point } | null>(null)
+  if (pressed && !editingId) {
+    setPressed(null)
+    const now = positionOf(pressed.id)
+    if (now) setViewport((v) => ({ ...v, x: v.x + (pressed.at.x - now.x) * v.scale, y: v.y + (pressed.at.y - now.y) * v.scale }))
+  }
+  const holdPressedItem = (e: ReactMouseEvent) => {
+    if (!editingId) return
+    const data = (e.target as Element).closest<HTMLElement>('[data-id], [data-note-of], [data-relation-id]')?.dataset
+    const id = data?.id ?? data?.noteOf ?? data?.relationId
+    const at = id ? positionOf(id) : undefined
+    setPressed(id && at ? { id, at: { x: at.x, y: at.y } } : null)
+  }
 
   /** 可見區域：扣掉手機底部面板與鍵盤 */
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomInset) }
@@ -987,6 +1032,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         dragging ? 'cursor-grabbing [&_.mind-node]:cursor-grabbing' : panning ? 'cursor-grabbing' : 'cursor-grab'
       }${connecting ? ' [&_.mind-node]:cursor-crosshair' : ''}`}
       style={{ fontFamily: FONT_FAMILY }}
+      onMouseDownCapture={holdPressedItem}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -1032,6 +1078,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             shown && noteRect && (
               <div
                 key={`${id}-note-box`}
+                data-note-of={id}
                 className={`mind-note-box absolute cursor-pointer ${noteBoxClass(shown.style)}`}
                 style={{ ...noteBoxStyle(shown.style), left: box.x + noteRect.x, top: box.y + noteRect.y, width: noteRect.width, height: noteRect.height }}
                 onClick={(e) => openNoteBox(e, { kind: 'node', id })}
@@ -1095,7 +1142,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {relationOverlay}
         {editingId && boxes[editingId] && (
           <NodeEditor
-            key={editPos?.id === editingId ? `${editingId}:${editPos.session}` : editingId}
+            key={editKey}
+            editKey={editKey!}
+            onDraft={setEditDraft}
             node={canvas.nodes[editingId]}
             box={boxes[editingId]}
             store={store}
