@@ -251,11 +251,6 @@ export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], conte
   return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width, note)
 }
 
-/** 節點大小（含節點內的標籤） */
-export function measureNode(node: MindNode, content: Segment[] = node.content, formatted = true, tags: readonly StyledTag[] = []): Size {
-  return nodeFrame(node, tags, content, formatted).size
-}
-
 /** 節點內距：讓內容剛好落在 frame 的內容區 */
 export function framePadding(node: MindNode, frame: TagFrame): string {
   const border = borderWidthOf(node)
