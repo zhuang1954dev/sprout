@@ -54,12 +54,15 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
   const fileInput = useRef<HTMLInputElement>(null)
   const [formulaOpen, setFormulaOpen] = useState(false)
   const [latex, setLatex] = useState('')
+  /** 公式小視窗插入區塊公式（$$...$$）；每次開啟預設為行內 */
+  const [display, setDisplay] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (!formulaRequests) return
     return subscribeFormulaRequest(() => {
       setFormulaOpen(true)
+      setDisplay(false)
       // 等節點或面板的編輯器取得焦點後，再把焦點移到 LaTeX 輸入框
       window.setTimeout(() => textarea.current?.focus())
     })
@@ -81,9 +84,14 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
     </button>
   )
 
+  const toggleFormula = () => {
+    setFormulaOpen((open) => !open)
+    setDisplay(false)
+  }
   const closeFormula = () => {
     setFormulaOpen(false)
     setLatex('')
+    setDisplay(false)
     target()?.focus?.()
   }
   const insertFormula = () => {
@@ -91,7 +99,8 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
     if (!value) return
     setFormulaOpen(false)
     setLatex('')
-    target()?.insertContent?.([{ type: 'formula', latex: value }])
+    setDisplay(false)
+    target()?.insertContent?.([display ? { type: 'formula', latex: value, display: true } : { type: 'formula', latex: value }])
   }
   const pickImage = () => {
     const file = fileInput.current?.files?.[0]
@@ -127,7 +136,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         {button('outdent', '減少縮排', withKey('減少行首縮排', keys, 'outdent'), () => target()?.indent('outdent'))}
         {divider}
         {button('link', '連結', withKey('插入連結', keys, 'insertLink'), () => target()?.openLink())}
-        {button('formula', '公式', '插入公式', () => setFormulaOpen((open) => !open), formulaOpen)}
+        {button('formula', '公式', '插入公式', toggleFormula, formulaOpen)}
         <button
           type="button"
           aria-label="圖片"
@@ -159,6 +168,26 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
       </div>
       {formulaOpen && (
         <div className="absolute top-full right-2 left-2 z-21 mobile:top-auto mobile:bottom-full flex flex-col gap-2 rounded-md border border-line bg-white p-3 shadow-panel">
+          <div role="group" aria-label="公式類型" title={withKey('切換行內／區塊', keys, 'toggleFormulaDisplay')} className="flex self-start rounded-md border border-line p-0.5">
+            {[
+              { value: false, label: '行內' },
+              { value: true, label: '區塊' },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={display === option.value}
+                className="cursor-pointer rounded-sm border-none bg-transparent px-2.5 py-1 font-inherit text-13 text-muted aria-pressed:bg-accent-soft aria-pressed:text-accent-strong mobile:px-3.5 mobile:py-1.5 mobile:text-14"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setDisplay(option.value)
+                  textarea.current?.focus()
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
           <textarea
             ref={textarea}
             aria-label="LaTeX"
@@ -177,15 +206,19 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
                 closeFormula()
                 return
               }
-              if (matchAction(keys, 'formula', comboFromEvent(e.nativeEvent)) === 'addFormula') {
+              const action = matchAction(keys, 'formula', comboFromEvent(e.nativeEvent))
+              if (action === 'addFormula') {
                 e.preventDefault()
                 insertFormula()
+              } else if (action === 'toggleFormulaDisplay') {
+                e.preventDefault()
+                setDisplay((value) => !value)
               }
             }}
           />
           <div
             className="max-h-32 min-h-8 overflow-auto rounded-sm border border-dashed border-line-soft p-1 [&_.katex-display]:m-0"
-            dangerouslySetInnerHTML={{ __html: latex.trim() ? renderFormula(latex.trim()) : '' }}
+            dangerouslySetInnerHTML={{ __html: latex.trim() ? renderFormula(latex.trim(), display) : '' }}
           />
           <div className="flex justify-end gap-1.5">
             <button type="button" className={panelButton} onMouseDown={(e) => e.preventDefault()} onClick={closeFormula}>

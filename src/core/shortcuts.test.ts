@@ -73,16 +73,16 @@ describe('快捷鍵', () => {
         '全部收起備註',
         '顯示／隱藏備註',
       ],
-      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '轉為表格', '切換焦點', '粗體', '斜體', '刪除線', '程式碼', '靠左對齊', '置中對齊', '靠右對齊', '展開／收合節點樣式', '顯示原始碼', '顯示渲染結果', '顯示原始碼與渲染結果', '插入公式'],
+      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '轉為表格', '切換焦點', '粗體', '斜體', '刪除線', '程式碼', '靠左對齊', '置中對齊', '靠右對齊', '展開／收合節點樣式', '顯示原始碼', '顯示渲染結果', '顯示原始碼與渲染結果', '插入公式', '切換行內／區塊'],
       general: ['上一步', '下一步', '收合／展開側欄', '新增檔案', '新增畫布', '匯入檔案', '篩選與排序檔案', '只顯示目前資料夾', '選取模式', '切換帳號', '上一步', '下一步'],
     })
   })
 
-  it('共 72 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(72)
+  it('共 73 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(73)
     expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(41)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(29)
-    expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(1)
+    expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(2)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
   })
 
