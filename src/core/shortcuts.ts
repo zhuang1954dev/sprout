@@ -44,6 +44,7 @@ export type ShortcutAction =
   | 'editDeleteNode'
   | 'toggleEditFocus'
   | 'addFormula'
+  | 'toggleFormulaDisplay'
   | 'toggleStylePanel'
   | 'toggleTagPanel'
   | 'insertFormula'
@@ -173,6 +174,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
   { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
+  { action: 'toggleFormulaDisplay', context: 'formula', category: 'text', label: '切換行內／區塊', defaults: [] },
   { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]
 

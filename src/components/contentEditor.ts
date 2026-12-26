@@ -180,8 +180,18 @@ export function createActions(
   }
 
   /** 插入內容（公式轉為 $...$ 文字），游標移到插入內容之後 */
+  /** 插入位置在備註行時，多行區塊公式的每一行補上 `> `，仍留在備註中 */
+  const sourceFor = (content: Segment[], range: Range): Segment[] => {
+    const text = unitText(root())
+    const at = unitsAt(root(), range.startContainer, range.startOffset)
+    if (!text.startsWith('>', text.lastIndexOf('\n', at - 1) + 1)) return formulaToText(content, true)
+    const [first, ...rest] = formulaToText([{ type: 'text', text: '> ' }, ...content], true)
+    const head = first.type === 'text' ? first.text.slice(2) : ''
+    return head ? [{ type: 'text', text: head }, ...rest] : rest
+  }
+
   const insert = (content: Segment[], range: Range) => {
-    const segments = formulaToText(content, true)
+    const segments = sourceFor(content, range)
     if (segments.every((segment) => segment.type === 'text')) {
       placeCaretAt(range)
       document.execCommand('insertText', false, plainText(segments))

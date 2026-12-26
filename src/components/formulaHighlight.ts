@@ -1,3 +1,4 @@
+import { codeBlockRanges } from '../core/codeBlock'
 import { inlineMarkers } from '../core/inlineMarks'
 import type { NoteLineRange } from '../core/noteLineEdit'
 import { noteLineRanges } from '../core/noteLineEdit'
@@ -56,14 +57,17 @@ function toRange(run: Run, [start, end]: [number, number]): Range {
   return range
 }
 
-/** 公式以外的文字中，行內格式記號的範圍（格式不跨公式） */
+/** 公式與程式碼區塊以外的文字中，行內格式記號的範圍（格式不跨公式）；程式碼區塊只標示記號行 */
 function markerRanges(text: string, formulas: [number, number][]): [number, number][] {
   const result: [number, number][] = []
+  const codes = codeBlockRanges(text)
+  for (const code of codes) result.push(...code.fences)
+  const skips = [...formulas, ...codes.map(({ start, end }): [number, number] => [start, end])].sort((a, b) => a[0] - b[0])
   let from = 0
-  for (const [start, end] of [...formulas, [text.length, text.length] as [number, number]]) {
+  for (const [start, end] of [...skips, [text.length, text.length] as [number, number]]) {
     const piece = text.slice(from, start)
     for (const [a, b] of inlineMarkers(piece)) result.push([from + a, from + b])
-    from = end
+    from = Math.max(from, end)
   }
   return result
 }

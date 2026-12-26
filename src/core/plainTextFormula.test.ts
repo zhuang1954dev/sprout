@@ -132,3 +132,13 @@ describe('formulaRanges', () => {
     expect(formulaRanges('\\(a\\) b')).toEqual([[0, 5]])
   })
 })
+
+describe('程式碼區塊內不轉換公式', () => {
+  it('程式碼區塊內的 $...$ 維持文字，區塊外照常轉換', () => {
+    expect(textToFormula([t('```\n$a$\n```\n$b$')] as never)).toEqual([t('```\n$a$\n```\n'), f('b')])
+  })
+
+  it('公式不跨進程式碼區塊', () => {
+    expect(textToFormula([t('$$a\n```\n$$\n```')] as never)).toEqual([t('$$a\n```\n$$\n```')])
+  })
+})

@@ -1,3 +1,4 @@
+import { codeBlockRanges } from './codeBlock'
 import { contentEquals, normalizeContent } from './content'
 import type { Segment } from './model'
 
@@ -49,11 +50,20 @@ function displayLatex(raw: string, note: boolean): string {
 
 type Token = { kind: 'text'; text: string } | { kind: 'formula'; latex: string; display: boolean; start: number; end: number }
 
-/** 掃描純文字，公式附原始碼範圍 [start, end) */
+/** 掃描純文字，公式附原始碼範圍 [start, end)；程式碼區塊內的文字不轉換，公式也不跨進程式碼區塊 */
 function scanFormulaText(text: string): Token[] {
   const tokens: Token[] = []
+  const codes = codeBlockRanges(text)
+  const codeAt = new Map(codes.map((code) => [code.start, code.end]))
+  const crossesCode = (from: number, to: number) => codes.some((code) => code.start > from && code.start < to)
   let i = 0
   outer: while (i < text.length) {
+    const codeEnd = codeAt.get(i)
+    if (codeEnd !== undefined && codeEnd > i) {
+      tokens.push({ kind: 'text', text: text.slice(i, codeEnd) })
+      i = codeEnd
+      continue
+    }
     if (text.startsWith('\\$', i)) {
       tokens.push({ kind: 'text', text: '$' })
       i += 2
@@ -62,7 +72,7 @@ function scanFormulaText(text: string): Token[] {
     for (const [open, close, display] of PAIRS) {
       if (!text.startsWith(open, i)) continue
       const end = text.indexOf(close, i + open.length)
-      if (end < 0) continue
+      if (end < 0 || crossesCode(i, end)) continue
       const raw = text.slice(i + open.length, end)
       const latex = display ? displayLatex(raw, inNoteLine(text, i)) : raw.trim()
       if (latex) {
