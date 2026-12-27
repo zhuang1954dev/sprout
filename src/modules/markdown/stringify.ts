@@ -3,11 +3,10 @@ import { closesFence, escapeLine, mapOutsideCode } from './syntax'
 import { tableLines } from './table'
 import type { Block, CodeBlock, MarkdownOptions, StringifyMarkdown } from './types'
 
-const nonBlankLines = (source: string, { formula }: MarkdownOptions) =>
-  (formula ? escapeDollars(source) : source)
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
+const trimmedLines = (source: string, { formula }: MarkdownOptions) =>
+  (formula ? escapeDollars(source) : source).split('\n').map((line) => line.trim())
+
+const nonBlankLines = (source: string, options: MarkdownOptions) => trimmedLines(source, options).filter((line) => line !== '')
 
 function codeLines({ fence, language, text }: CodeBlock): string[] {
   const lines = text === '' ? [] : text.replace(/\n$/, '').split('\n')
@@ -70,9 +69,9 @@ export const stringifyMarkdown: StringifyMarkdown = ({ blocks }, options = {}) =
       const [first] = children
       if (first?.type === 'paragraph') {
         // 項目的第一行一律是文字，不需要跳脫
-        const [title = '', ...rest] = nonBlankLines(first.content.source, options)
+        const [title, ...rest] = trimmedLines(first.content.source, options)
         write([`${marker} ${title}`.trimEnd()], indent)
-        write(rest.map(escapeLine), inner)
+        write(rest.filter((line) => line !== '').map(escapeLine), inner)
         push(children, inner, true, 1)
       } else {
         write([marker], indent)
@@ -83,7 +82,10 @@ export const stringifyMarkdown: StringifyMarkdown = ({ blocks }, options = {}) =
     const { block, indent, previous, inItem } = task
     if (previous && needsBlank(previous, block, inItem)) output.push('')
     if (block.type === 'list') {
-      for (let i = block.items.length - 1; i >= 0; i--) tasks.push({ ...block.items[i], indent })
+      for (let i = block.items.length - 1; i >= 0; i--) {
+        const { marker, children } = block.items[i]
+        tasks.push({ marker, children, indent })
+      }
     } else write(linesOf(block, options), indent)
   }
   return output.length > 0 ? `${output.join('\n')}\n` : ''

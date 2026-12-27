@@ -1,4 +1,4 @@
-import { mapOutsideCode } from './syntax'
+import { findImage, mapOutsideCode } from './syntax'
 
 /** 原文中的公式，範圍 [start, end) 含記號 */
 export interface FormulaRange {
@@ -46,10 +46,30 @@ function formulaAt(text: string, at: number): FormulaRange | null {
   return end > at + 1 ? { start: at, end: end + 1, latex: text.slice(at + 1, end), display: false } : null
 }
 
-/** 掃描公式與不屬於公式的 $；`\$` 是錢號，不列入 */
-function scan(text: string): { formulas: FormulaRange[]; dollars: number[] } {
-  const formulas: FormulaRange[] = []
-  const dollars: number[] = []
+interface ScanResult {
+  formulas: FormulaRange[]
+  dollars: number[]
+}
+
+/** 掃描公式與不屬於公式的 $；`\$` 是錢號，不列入。公式不包含圖片，圖片前後分開掃描 */
+function scan(text: string): ScanResult {
+  const result: ScanResult = { formulas: [], dollars: [] }
+  let from = 0
+  for (let at = text.indexOf('!['); at >= 0; at = text.indexOf('![', at)) {
+    const lineEnd = text.indexOf('\n', at)
+    const image = findImage(text, at, lineEnd < 0 ? text.length : lineEnd)
+    if (image) {
+      scanPart(text.slice(from, at), from, result)
+      from = image.end
+    }
+    at = image?.end ?? at + 2
+  }
+  scanPart(text.slice(from), from, result)
+  return result
+}
+
+/** 掃描沒有圖片的一段文字，offset 為這一段在原文中的位置 */
+function scanPart(text: string, offset: number, { formulas, dollars }: ScanResult) {
   let i = 0
   while (i < text.length) {
     if (text.startsWith('\\$', i)) {
@@ -58,14 +78,13 @@ function scan(text: string): { formulas: FormulaRange[]; dollars: number[] } {
     }
     const formula = text[i] === '$' || text[i] === '\\' ? formulaAt(text, i) : null
     if (formula) {
-      formulas.push(formula)
+      formulas.push({ ...formula, start: formula.start + offset, end: formula.end + offset })
       i = formula.end
       continue
     }
-    if (text[i] === '$') dollars.push(i)
+    if (text[i] === '$') dollars.push(i + offset)
     i++
   }
-  return { formulas, dollars }
 }
 
 export const findFormulas = (text: string): FormulaRange[] => scan(text).formulas

@@ -1,5 +1,6 @@
 import { findFormulas, maskFormulas, unescapeDollars } from './formula'
 import type { FormulaRange } from './formula'
+import { findImage, findTarget } from './syntax'
 import type { Inline, MarkdownOptions, ParseInline } from './types'
 
 const ESCAPABLE = new Set(['\\', '*', '~', '`', '[', ']', '(', ')', '>'])
@@ -36,28 +37,6 @@ function findClose(text: string, from: number, limit: number, marker: string): n
   return -1
 }
 
-/** 從 `(` 開始的網址或路徑：`(網址)`，或含空白時的 `(<網址>)`；end 為 `)` 之後的位置 */
-function findTarget(text: string, at: number, limit: number): { url: string; end: number } | null {
-  if (text[at] !== '(') return null
-  if (text[at + 1] === '<') {
-    const close = text.indexOf('>)', at + 2)
-    if (close > at + 2 && close < limit) return { url: text.slice(at + 2, close), end: close + 2 }
-  }
-  const close = text.indexOf(')', at + 1)
-  if (close <= at + 1 || close >= limit) return null
-  const url = text.slice(at + 1, close)
-  return /\s/.test(url) ? null : { url, end: close + 1 }
-}
-
-/** at 位置的圖片 `![替代文字](路徑)`；不是圖片時為 null */
-function findImage(text: string, at: number, limit: number): Extract<Inline, { type: 'image' }> | null {
-  if (!text.startsWith('![', at)) return null
-  const close = text.indexOf(']', at + 2)
-  if (close < 0 || close >= limit) return null
-  const target = findTarget(text, close + 1, limit)
-  return target && { type: 'image', path: target.url, alt: text.slice(at + 2, close), start: at, end: target.end }
-}
-
 /** 找連結文字的 ]（略過跳脫字元與圖片） */
 function findLabelEnd(text: string, from: number, limit: number): number {
   for (let j = from; j < limit; j++) {
@@ -75,10 +54,23 @@ interface Context {
   /** 開頭位置 → 公式 */
   formulas: Map<number, FormulaRange>
   options: MarkdownOptions
+  /** 記號 → 行尾位置：到該行尾為止已確定沒有結尾記號，避免很長的行重複搜尋 */
+  unclosed: Map<string, number>
+}
+
+/** 從 inner 開始找結尾記號；沒有時記下來 */
+function closeOf({ text, unclosed }: Context, inner: number, limit: number, marker: string): number {
+  // 開頭後面還是 * 時，連續的 * 會從不同位置開始配對，不能沿用先前的結果
+  const reusable = marker !== '*' || text[inner] !== '*'
+  if (isSpace(text[inner]) || (reusable && unclosed.get(marker) === limit)) return -1
+  const close = findClose(text, inner, limit, marker)
+  // 其後有 ` 時，換個起點略過的行內程式碼可能不同，不能沿用這次的結果
+  if (close < 0 && !text.slice(inner, limit).includes('`')) unclosed.set(marker, limit)
+  return close
 }
 
 function parseRange(context: Context, from: number, to: number, inLink: boolean): Inline[] {
-  const { source, text, formulas, options } = context
+  const { source, text, formulas, options, unclosed } = context
   /** 範圍內沒有公式 */
   const isPlain = (start: number, end: number) => formulas.size === 0 || text.slice(start, end) === source.slice(start, end)
   const result: Inline[] = []
@@ -127,7 +119,7 @@ function parseRange(context: Context, from: number, to: number, inLink: boolean)
     const pair = PAIRS.find(({ marker, type }) => text.startsWith(marker, i) && (type !== 'strikethrough' || options.strikethrough))
     if (pair) {
       const inner = i + pair.marker.length
-      const close = isSpace(text[inner]) ? -1 : findClose(text, inner, limit, pair.marker)
+      const close = closeOf(context, inner, limit, pair.marker)
       if (close > inner) {
         const end = close + pair.marker.length
         add({ type: pair.type, children: parseRange(context, inner, close, inLink), start: i, end })
@@ -144,7 +136,8 @@ function parseRange(context: Context, from: number, to: number, inLink: boolean)
       }
     }
     if (c === '[' && !inLink) {
-      const labelEnd = findLabelEnd(text, i + 1, limit)
+      const labelEnd = unclosed.get('[') === limit ? -1 : findLabelEnd(text, i + 1, limit)
+      if (labelEnd < 0) unclosed.set('[', limit)
       const target = labelEnd > i + 1 ? findTarget(text, labelEnd + 1, limit) : null
       if (target && isPlain(labelEnd, target.end)) {
         add({ type: 'link', url: target.url, children: parseRange(context, i + 1, labelEnd, true), start: i, end: target.end })
@@ -162,7 +155,8 @@ function parseRange(context: Context, from: number, to: number, inLink: boolean)
 export function parseInlineContent(source: string, options: MarkdownOptions): Inline[] {
   const formulas = options.formula ? findFormulas(source) : []
   const text = maskFormulas(source, formulas)
-  return parseRange({ source, text, formulas: new Map(formulas.map((formula) => [formula.start, formula])), options }, 0, source.length, false)
+  const byStart = new Map(formulas.map((formula) => [formula.start, formula]))
+  return parseRange({ source, text, formulas: byStart, options, unclosed: new Map() }, 0, source.length, false)
 }
 
 /** 啟用 escapedDollarAsFormula 時，先把 \$ 換成 $ */

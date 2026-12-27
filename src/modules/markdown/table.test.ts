@@ -12,10 +12,13 @@ const parse = (text: string, options = enabled) =>
   })
 const rewrite = (text: string, options = enabled) => stringifyMarkdown(parseMarkdown(text, options), options)
 
+/** 去掉清單項目的縮排寬度，輸出時會重新決定 */
+const withoutIndent = (document: unknown) => JSON.parse(JSON.stringify(document, (key, value) => (key === 'indent' ? undefined : value)))
+
 /** 輸出再解析後結構不變 */
 const expectStable = (text: string, options = enabled) => {
   const document = parseMarkdown(text, options)
-  expect(parseMarkdown(stringifyMarkdown(document, options), options)).toEqual(document)
+  expect(withoutIndent(parseMarkdown(stringifyMarkdown(document, options), options))).toEqual(withoutIndent(document))
 }
 
 it('未啟用時表格與 ~~文字~~ 是一般文字', () => {
