@@ -1,17 +1,26 @@
-/** 行內片段：前六種為 CommonMark，formula、strikethrough 需啟用擴充功能 */
-export type Inline =
-  | { type: 'text'; text: string }
-  | { type: 'bold'; children: Inline[] }
-  | { type: 'italic'; children: Inline[] }
-  | { type: 'code'; text: string }
-  /** url 為網址原文，是否安全由呼叫端判斷 */
-  | { type: 'link'; url: string; children: Inline[] }
-  | { type: 'image'; path: string; alt: string }
-  /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$ */
-  | { type: 'formula'; latex: string; display: boolean }
-  | { type: 'strikethrough'; children: Inline[] }
+/** 片段在所屬 InlineContent.source 中的範圍 [start, end)，含記號 */
+export interface SourceRange {
+  start: number
+  end: number
+}
 
-/** 行內內容：例如原文 `**重要** 事項`，解析結果為粗體「重要」與文字「 事項」 */
+/** 行內片段：前六種為 CommonMark，formula、strikethrough 需啟用擴充功能 */
+export type Inline = SourceRange &
+  (
+    /** text 等於原文的 [start, end)；跳脫用的 \ 不屬於任何片段，前後分成兩段 */
+    | { type: 'text'; text: string }
+    | { type: 'bold'; children: Inline[] }
+    | { type: 'italic'; children: Inline[] }
+    | { type: 'code'; text: string }
+    /** url 為網址原文，是否安全由呼叫端判斷 */
+    | { type: 'link'; url: string; children: Inline[] }
+    | { type: 'image'; path: string; alt: string }
+    /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$ */
+    | { type: 'formula'; latex: string; display: boolean }
+    | { type: 'strikethrough'; children: Inline[] }
+  )
+
+/** 行內內容，輸出時以 source 為準：例如原文 `**重要** 事項`，解析結果為粗體「重要」與文字「 事項」 */
 export interface InlineContent {
   source: string
   inline: Inline[]
@@ -29,6 +38,8 @@ export interface Paragraph {
 }
 
 export interface ListItem {
+  /** 項目記號：`-`、`*`、`+`、`1.`、`1)` 等 */
+  marker: string
   children: Block[]
 }
 
@@ -40,14 +51,18 @@ export interface List {
 
 export interface Quote {
   type: 'quote'
+  /** 各行去掉 `>` 與其後一個空白的原文；輸出時以此為準，children 是它的解析結果 */
+  source: string
   children: Block[]
 }
 
 export interface CodeBlock {
   type: 'code'
+  /** 開頭記號：3 個以上的 ` 或 ~ */
+  fence: string
   /** 開頭記號後面的語言名稱，沒有時為空字串 */
   language: string
-  /** 記號行之間的原文 */
+  /** 記號行之間的原文，每行都以換行結尾；沒有內容時為空字串 */
   text: string
 }
 
