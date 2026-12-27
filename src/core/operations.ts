@@ -90,7 +90,7 @@ export function replaceCanvas(file: MindFile, canvas: Canvas): MindFile {
 }
 
 /** 下一個預設畫布名稱：「畫布 N」，N 為未使用的最小正整數 */
-function nextCanvasTitle(file: MindFile): string {
+export function nextCanvasTitle(file: MindFile): string {
   const used = new Set(file.canvases.map((canvas) => canvas.title))
   let n = 1
   while (used.has(`${DEFAULT_CANVAS_TITLE} ${n}`)) n++
