@@ -55,6 +55,7 @@ const PATHS = {
   dockRight: 'M4 5h16v14H4z M14 5v14',
   dockLeft: 'M4 5h16v14H4z M10 5v14',
   dockBottom: 'M4 5h16v14H4z M4 13h16',
+  dockFloat: 'M8 16H4V5h13v3 M8 9h12v10H8z',
   bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7z M7 12h7a3.5 3.5 0 0 1 0 7H7z',
   italic: 'M10 5h8 M6 19h8 M14 5l-4 14',
   strike: 'M5 12h14 M16 7.5C15.4 6 14 5 12 5c-2.5 0-4 1.3-4 3 0 1.4.9 2.3 2.5 3 M8 16.5C8.6 18 10 19 12 19c2.5 0 4-1.3 4-3 0-.8-.3-1.5-.9-2',
