@@ -67,6 +67,9 @@ import { createSyncEngine } from './sync/syncEngine'
 import { FONT_FAMILY } from './components/nodeAppearance'
 import { useVisualViewport } from './components/useVisualViewport'
 
+/** 沒有開啟畫布時的瀏覽器分頁標題 */
+const APP_TITLE = 'Sprout'
+
 /** syncing：首次同步中，禁止操作；picking：選擇檔案；ready：已開啟檔案 */
 type Status = 'syncing' | 'picking' | 'ready' | 'error'
 
@@ -241,6 +244,15 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     noticeRef.current = null
     showToast(RESTORE_NOTICE_TEXT[notice])
   }, [status])
+
+  /** 瀏覽器分頁標題顯示目前畫布的名稱；登出或切換帳號時還原 */
+  useEffect(() => {
+    if (status !== 'ready') return
+    document.title = canvasTitle
+    return () => {
+      document.title = APP_TITLE
+    }
+  }, [status, canvasTitle])
 
   useEffect(() => {
     if (status === 'ready') return recorder.start()
