@@ -108,9 +108,3 @@ export function inlineMarkers(text: string): [number, number][] {
 export function markPairs(text: string): MarkPair[] {
   return parse(text).pairs
 }
-
-/** 顯示文字中的位置換算回原始文字的位置 */
-export function rawOffset(leaves: InlineLeaf[], leafIndex: number, offset: number): number {
-  const leaf = leaves[leafIndex]
-  return leaf ? leaf.start + Math.min(offset, leaf.text.length) : 0
-}

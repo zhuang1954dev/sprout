@@ -1,3 +1,4 @@
+export { findFormulas } from './formula'
 export { parseInline } from './inline'
 export { parseMarkdown } from './parse'
 export { stringifyMarkdown } from './stringify'
@@ -8,6 +9,7 @@ export type {
   CellRange,
   CodeBlock,
   CodePart,
+  FormulaRange,
   Heading,
   Inline,
   InlineContent,

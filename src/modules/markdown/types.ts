@@ -99,6 +99,12 @@ export interface MarkdownDocument {
   blocks: Block[]
 }
 
+/** 公式在原文中的範圍（含記號）；latex、display 同行內片段的 formula */
+export interface FormulaRange extends SourceRange {
+  latex: string
+  display: boolean
+}
+
 /** splitCodeBlocks 切出的一段：code 為 true 時是程式碼區塊（含記號行） */
 export interface CodePart {
   code: boolean

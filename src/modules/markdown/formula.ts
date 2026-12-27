@@ -1,15 +1,7 @@
 import { findImage, mapOutsideCode } from './syntax'
-import type { MarkdownOptions } from './types'
+import type { FormulaRange, MarkdownOptions } from './types'
 
 type ScanOptions = Pick<MarkdownOptions, 'image'>
-
-/** 原文中的公式，範圍 [start, end) 含記號 */
-export interface FormulaRange {
-  start: number
-  end: number
-  latex: string
-  display: boolean
-}
 
 /** 開頭、結尾記號與是否為區塊公式；單一 $ 的規則不同，另外處理 */
 const PAIRS: [string, string, boolean][] = [
@@ -90,6 +82,7 @@ function scanPart(text: string, offset: number, { formulas, dollars }: ScanResul
   }
 }
 
+/** 找出一段文字中的公式，供呼叫端對應回原文；不判斷程式碼區塊與行內程式碼，圖片設定見 MarkdownOptions.image */
 export const findFormulas = (text: string, options: ScanOptions = {}): FormulaRange[] => scan(text, options).formulas
 
 /** 公式換成同樣長度的一般字元（保留換行），用來判斷其他語法的記號 */
