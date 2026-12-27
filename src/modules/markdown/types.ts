@@ -81,6 +81,18 @@ export interface Table {
   rows: InlineContent[][]
 }
 
+/** 儲存格在原文中的範圍：start、end 為去掉前後空白的內容，cellStart 為前一個 `|` 之後（含空白） */
+export interface CellRange extends SourceRange {
+  cellStart: number
+}
+
+/** 表格在原文中的範圍（不含最後一列的換行）；各列的儲存格數量規則同 Table，補上的空白儲存格位於該列結尾 */
+export interface TableRange extends SourceRange {
+  aligns: TableAlign[]
+  header: CellRange[]
+  rows: CellRange[][]
+}
+
 export type Block = Heading | Paragraph | List | Quote | CodeBlock | Table
 
 export interface MarkdownDocument {

@@ -1,5 +1,5 @@
 import { parseInline as parseMarkdownInline } from '../modules/markdown'
-import type { Inline, MarkdownOptions } from '../modules/markdown'
+import type { Inline, InlineContent, MarkdownOptions } from '../modules/markdown'
 
 export type Mark = 'bold' | 'italic' | 'strike' | 'code'
 
@@ -14,7 +14,7 @@ export interface InlineLeaf {
 export const SAFE_LINK = /^(https?:\/\/|mailto:|canvas:)\S+$/
 
 /** 節點文字的行內語法：圖片與公式在節點中是獨立片段，不在文字中解析；不安全的網址保留為文字 */
-const INLINE_OPTIONS: MarkdownOptions = { image: false, strikethrough: true, isLink: (target) => SAFE_LINK.test(target) }
+export const INLINE_OPTIONS: MarkdownOptions = { image: false, strikethrough: true, isLink: (target) => SAFE_LINK.test(target) }
 
 /** 一組行內格式記號：開頭與結尾記號在原始文字中的範圍 */
 export interface MarkPair {
@@ -36,8 +36,24 @@ const PAIRED = {
   code: { mark: 'code', length: 1 },
 } as const
 
-/** 模組的行內片段轉為顯示文字、記號範圍與記號配對；nodes 涵蓋原始文字從 from 開始的一段 */
-function collect(nodes: Inline[], from: number, marks: Mark[], link: string | undefined, result: Result) {
+/** 顯示文字 text 對應到原始文字 raw 的各段；text 是 raw 去掉部分跳脫用的 \ */
+function alignText(text: string, raw: string): { text: string; at: number }[] {
+  if (text === raw) return [{ text, at: 0 }]
+  const parts: { text: string; at: number }[] = []
+  let from = 0
+  let skipped = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === raw[i + skipped]) continue
+    if (i > from) parts.push({ text: text.slice(from, i), at: from + skipped })
+    from = i
+    skipped++
+  }
+  parts.push({ text: text.slice(from), at: from + skipped })
+  return parts
+}
+
+/** 模組的行內片段轉為顯示文字、記號範圍與記號配對；nodes 涵蓋原始文字 source 從 from 開始的一段 */
+function collect(source: string, nodes: Inline[], from: number, marks: Mark[], link: string | undefined, result: Result) {
   const leaf = (text: string, start: number, leafMarks: Mark[]) =>
     result.leaves.push({ text, start, marks: leafMarks, ...(link ? { link } : {}) })
   let last = from
@@ -50,24 +66,30 @@ function collect(nodes: Inline[], from: number, marks: Mark[], link: string | un
     else if (node.type === 'link') {
       const labelEnd = node.children.at(-1)!.end
       result.markers.push([start, start + 1], [labelEnd, end])
-      collect(node.children, start + 1, marks, node.url, result)
+      collect(source, node.children, start + 1, marks, node.url, result)
     } else if (node.type !== 'image' && node.type !== 'formula') {
       const { mark, length } = PAIRED[node.type]
       const open: [number, number] = [start, start + length]
       const close: [number, number] = [end - length, end]
       result.markers.push(open, close)
       result.pairs.push({ mark, open, close })
-      if (node.type === 'code') leaf(node.text, open[1], [...marks, mark])
-      else collect(node.children, open[1], [...marks, mark], link, result)
+      if (node.type === 'code') {
+        for (const { text, at } of alignText(node.text, source.slice(open[1], close[0]))) leaf(text, open[1] + at, [...marks, mark])
+      } else collect(source, node.children, open[1], [...marks, mark], link, result)
     }
   }
 }
 
-function parse(text: string): Result {
+function convert({ source, inline }: InlineContent): Result {
   const result: Result = { leaves: [], markers: [], pairs: [] }
-  collect(parseMarkdownInline(text, INLINE_OPTIONS).inline, 0, [], undefined, result)
+  collect(source, inline, 0, [], undefined, result)
   return result
 }
+
+const parse = (text: string) => convert(parseMarkdownInline(text, INLINE_OPTIONS))
+
+/** 模組的行內解析結果轉為顯示用的文字 */
+export const toLeaves = (content: InlineContent): InlineLeaf[] => convert(content).leaves
 
 /**
  * 解析行內 Markdown：**粗體**、*斜體*、~~刪除線~~、`程式碼`、[文字](網址)；
