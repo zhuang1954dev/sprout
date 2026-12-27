@@ -11,7 +11,7 @@ export type Inline =
   | { type: 'formula'; latex: string; display: boolean }
   | { type: 'strikethrough'; children: Inline[] }
 
-/** 行內內容：例如原文 `**重要** 事項`，解析結果為粗體「重要」與文字「 事項」 */
+/** 行內內容，輸出時以 source 為準：例如原文 `**重要** 事項`，解析結果為粗體「重要」與文字「 事項」 */
 export interface InlineContent {
   source: string
   inline: Inline[]
@@ -29,6 +29,8 @@ export interface Paragraph {
 }
 
 export interface ListItem {
+  /** 項目記號：`-`、`*`、`+`、`1.`、`1)` 等 */
+  marker: string
   children: Block[]
 }
 
@@ -40,14 +42,18 @@ export interface List {
 
 export interface Quote {
   type: 'quote'
+  /** 各行去掉 `>` 與其後一個空白的原文；輸出時以此為準，children 是它的解析結果 */
+  source: string
   children: Block[]
 }
 
 export interface CodeBlock {
   type: 'code'
+  /** 開頭記號：3 個以上的 ` 或 ~ */
+  fence: string
   /** 開頭記號後面的語言名稱，沒有時為空字串 */
   language: string
-  /** 記號行之間的原文 */
+  /** 記號行之間的原文，每行都以換行結尾；沒有內容時為空字串 */
   text: string
 }
 

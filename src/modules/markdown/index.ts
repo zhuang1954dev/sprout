@@ -1,3 +1,5 @@
+export { parseMarkdown } from './parse'
+export { stringifyMarkdown } from './stringify'
 export type {
   Block,
   CodeBlock,
