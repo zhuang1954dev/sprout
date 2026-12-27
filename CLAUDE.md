@@ -19,6 +19,7 @@
 - `src/store/`：應用狀態與復原／重做
 - `src/storage/`：資料存取層
 - `src/export/`：匯入／匯出（JSON、Markdown）
+- `src/modules/`：可給其他工具重用的模組（純邏輯，規則見 [.claude/rules/module-workflow.md](.claude/rules/module-workflow.md)）
 - `docs/specs/`：功能規格，一個功能一份，只寫現況（格式見 `.claude/skills/req/templates/spec.md`）
 - `docs/adr/`：架構決策紀錄（格式與觸發條件見 `.claude/skills/req/templates/adr.md`與本檔的「專案專屬（不同步）」）
 
@@ -51,6 +52,7 @@
   - `scope:storage`：本機資料存取（`src/storage/`）
   - `scope:export`：匯入匯出（`src/export/`）
   - `scope:sync`：跨裝置同步（`src/sync/`）
+  - `scope:modules`：可重用模組（`src/modules/`）
 
 ## req 設定
 
