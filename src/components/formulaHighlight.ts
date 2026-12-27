@@ -95,12 +95,23 @@ function paintNoteLines(root: HTMLElement, lines: NoteLineRange[]) {
     const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale - root.clientTop + root.scrollTop
     return [middle - half, middle + half]
   }
-  for (const { line } of lines) {
-    const first = lineBox(line[0])
-    const last = lineBox(line[1] - 1)
-    if (!first || !last) continue
-    const top = first[0]
-    const height = last[1] - top
+  const blocks = lineBlocks(root)
+  /** 一個備註行的 [上緣, 下緣]：依區塊的實際高度（行內可能有比文字高的圖片）；沒有包成區塊時依頭尾的字計算 */
+  const noteLineBox = ([start, end]: [number, number], index: number): [number, number] | null => {
+    if (blocks.length === lines.length) {
+      const rect = blocks[index].getBoundingClientRect()
+      const top = (rect.top - box.top) / scale - root.clientTop + root.scrollTop
+      return [top, top + rect.height / scale]
+    }
+    const first = lineBox(start)
+    const last = lineBox(end - 1)
+    return first && last && [first[0], last[1]]
+  }
+  for (const [index, { line }] of lines.entries()) {
+    const edges = noteLineBox(line, index)
+    if (!edges) continue
+    const top = edges[0]
+    const height = edges[1] - top
     images.push(fill('var(--color-note-line-border)'), fill('var(--color-note-line)'))
     positions.push(`0 ${top}px`, `0 ${top}px`)
     sizes.push(`${NOTE_BORDER}px ${height}px`, `100% ${height}px`)
