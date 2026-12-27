@@ -68,12 +68,13 @@ export interface CodeBlock {
 
 export type TableAlign = 'left' | 'center' | 'right'
 
-/** 需啟用 table 擴充功能 */
+/** 需啟用 table 擴充功能；儲存格的 source 保留 `\|`，inline 中為 `|` */
 export interface Table {
   type: 'table'
   /** 各欄對齊，數量等於 header */
   aligns: TableAlign[]
   header: InlineContent[]
+  /** 各列的儲存格，比 header 少時補空白；比 header 多的保留在後面，不屬於任何一欄 */
   rows: InlineContent[][]
 }
 

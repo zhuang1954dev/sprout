@@ -1,5 +1,6 @@
 import { escapeDollars } from './formula'
 import { closesFence, escapeLine, mapOutsideCode } from './syntax'
+import { tableLines } from './table'
 import type { Block, CodeBlock, MarkdownOptions, StringifyMarkdown } from './types'
 
 const nonBlankLines = (source: string, { formula }: MarkdownOptions) =>
@@ -31,7 +32,7 @@ function linesOf(block: Exclude<Block, { type: 'list' }>, options: MarkdownOptio
     case 'code':
       return codeLines(block)
     case 'table':
-      throw new Error('table is not supported')
+      return tableLines(block, options, (source) => nonBlankLines(source, options).join(' '))
   }
 }
 
@@ -40,12 +41,13 @@ function needsBlank(previous: Block, next: Block, inItem: boolean): boolean {
   // 項目中的段落後面接編號不是 1 的有序清單時要空行，否則會併入段落
   if (next.type === 'list') return !inItem || previous.type === 'list' || (next.ordered && parseInt(next.items[0]?.marker) !== 1)
   if (next.type === 'heading' || previous.type === 'list' || previous.type === 'quote') return true
+  if (next.type === 'table' || previous.type === 'table') return true
   return previous.type === 'paragraph' && next.type === 'paragraph'
 }
 
 type Task = { block: Block; indent: string; previous?: Block; inItem: boolean } | { marker: string; indent: string; children: Block[] }
 
-/** 文件結構輸出為 Markdown；標題、段落與程式碼區塊之間不空行，清單項目之間不空行 */
+/** 文件結構輸出為 Markdown；標題、段落與程式碼區塊之間不空行，表格前後空一行，清單項目之間不空行 */
 export const stringifyMarkdown: StringifyMarkdown = ({ blocks }, options = {}) => {
   const output: string[] = []
   // 以堆疊取代遞迴，層級很深的清單也能輸出

@@ -1,6 +1,7 @@
 import { parseInlineContent, prepareSource } from './inline'
 import { closesFence, openFence, unescapeLine } from './syntax'
-import type { Block, CodeBlock, Heading, InlineContent, List, MarkdownOptions, Paragraph, ParseMarkdown, Quote } from './types'
+import { addRow, openTable } from './table'
+import type { Block, CodeBlock, Heading, InlineContent, List, MarkdownOptions, Paragraph, ParseMarkdown, Quote, Table } from './types'
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*))?$/
 const LIST_ITEM = /^([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/
@@ -17,13 +18,20 @@ interface OpenItem {
   children: Block[]
 }
 
+interface OpenParagraph {
+  block: Paragraph
+  lines: string[]
+  container: Block[]
+}
+
 /** 解析一層區塊；引用的內容不在這裡解析，由呼叫端依 source 處理 */
 function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, options: MarkdownOptions): Quote[] {
   const inlineOf = (text: string): InlineContent => ({ source: text, inline: parseInlineContent(text, options) })
   const quotes: Quote[] = []
-  const paragraphs: { block: Paragraph; lines: string[] }[] = []
+  const paragraphs: OpenParagraph[] = []
   const items: OpenItem[] = []
-  let paragraph: string[] | null = null
+  let paragraph: OpenParagraph | null = null
+  let table: Table | null = null
   let quote: string[] | null = null
   const quoteLines: string[][] = []
   let code: { block: CodeBlock; lines: string[]; indent: number } | null = null
@@ -35,9 +43,18 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
   }
   const openParagraph = (container: Block[], line: string) => {
     const block: Paragraph = { type: 'paragraph', content: { source: '', inline: [] } }
-    paragraph = [line]
-    paragraphs.push({ block, lines: paragraph })
+    paragraph = { block, lines: [line], container }
+    paragraphs.push(paragraph)
     container.push(block)
+  }
+  /** 段落的最後一行是標題列、這一行是分隔列時，把標題列從段落移到新的表格 */
+  const startTable = ({ block, lines, container }: OpenParagraph, line: string): Table | null => {
+    const opened = openTable(lines[lines.length - 1], line, options)
+    if (!opened) return null
+    lines.pop()
+    if (lines.length === 0) container.splice(container.indexOf(block), 1)
+    container.push(opened)
+    return opened
   }
   const closeCode = () => {
     code!.block.text = code!.lines.map((line) => `${line}\n`).join('')
@@ -55,6 +72,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
     if (body.trim() === '') {
       paragraph = null
       quote = null
+      table = null
       continue
     }
     if (quotesAllowed && body.startsWith('>')) {
@@ -68,6 +86,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
         quotes.push(block)
       }
       paragraph = null
+      table = null
       continue
     }
     quote = null
@@ -79,6 +98,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
       containerAt(indent).push(block)
       code = { block, lines: [], indent: leading.length }
       paragraph = null
+      table = null
       continue
     }
     const heading = HEADING.exec(body)
@@ -88,6 +108,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
         const level = heading[1].length as Heading['level']
         containerAt(indent).push({ type: 'heading', level, content: inlineOf((heading[2] ?? '').trim()) })
         paragraph = null
+        table = null
         continue
       }
     }
@@ -105,12 +126,21 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
       list.items.push({ marker, children })
       items.push({ indent, content: indent + marker.length + 1, ordered, children })
       paragraph = null
+      table = null
       if (text.trim()) openParagraph(children, text.trim())
       continue
     }
     const line = unescapeLine(body.trim())
-    if (paragraph) (paragraph as string[]).push(line)
-    else openParagraph(containerAt(indent), line)
+    if (table) {
+      if (addRow(table, line, options)) continue
+      table = null
+    }
+    if (paragraph) {
+      const current = paragraph as OpenParagraph
+      table = options.table ? startTable(current, line) : null
+      if (table) paragraph = null
+      else current.lines.push(line)
+    } else openParagraph(containerAt(indent), line)
   }
   if (code) closeCode()
 
@@ -120,7 +150,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
 }
 
 /**
- * 解析 CommonMark 的標題、段落、清單、引用、程式碼區塊，其他區塊語法（例如 `---`、HTML）保留為段落文字。
+ * 解析 CommonMark 的標題、段落、清單、引用、程式碼區塊，擴充表格；其他區塊語法（例如 `---`、HTML）保留為段落文字。
  * 與 CommonMark 不同的地方：
  * - 清單項目的縮排比上一個項目深就是下一層，不要求對齊內容
  * - 清單項目的第一行一律是段落文字，不再解析其中的標題、引用等區塊
