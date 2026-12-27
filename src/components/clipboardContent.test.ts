@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClipNode } from '../core/clipboardTree'
 import { treeToMarkdown } from '../export/markdownDoc'
-import { localizePayloadContent, localizeTrees, plainTextTrees } from './clipboardContent'
+import { localizePayloadContent, localizeTrees, plainTextTrees, textSegments } from './clipboardContent'
 
 const io = { load: async () => undefined, save: async () => 'x' }
 
@@ -51,6 +51,14 @@ describe('貼上外部多行文字', () => {
 
   it('沒有 # 標題行：每行一個節點，依縮排成為子節點', () => {
     expect(plainTextTrees('', '甲\n\t乙\n丙')).toEqual([leaf('甲', [leaf('乙')]), leaf('丙')])
+  })
+
+  it('\\$ 換成 $ 再辨識公式：編輯中貼上與選取時貼上', () => {
+    expect(textSegments('', '\\$S=Y-C\\$')).toEqual([{ type: 'formula', latex: 'S=Y-C' }])
+    expect(textSegments('', '\\$\\$ S=Y-C \\$\\$')).toEqual([{ type: 'formula', latex: ' S=Y-C ', display: true }])
+    expect(plainTextTrees('', '# 甲 \\$x\\$\n## 乙')).toEqual([
+      { ...leaf('甲 ', [leaf('乙')]), content: [{ type: 'text', text: '甲 ' }, { type: 'formula', latex: 'x' }] },
+    ])
   })
 
   it('從 Sprout 複製的 Markdown 文字貼回，節點與備註還原', () => {

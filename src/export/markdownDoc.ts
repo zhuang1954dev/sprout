@@ -187,7 +187,7 @@ function lineContent(line: string, images: Map<string, DocImage>): Segment[] {
   for (const match of line.matchAll(IMAGE_PATTERN)) {
     const image = images.get(match[2])
     if (!image) continue
-    segments.push(...parseFormulaText(line.slice(last, match.index)))
+    segments.push(...parseFormulaText(line.slice(last, match.index), true))
     const size = /(\d+)x(\d+)/.exec(match[1])
     segments.push({
       type: 'image',
@@ -197,7 +197,7 @@ function lineContent(line: string, images: Map<string, DocImage>): Segment[] {
     })
     last = match.index + match[0].length
   }
-  segments.push(...parseFormulaText(line.slice(last)))
+  segments.push(...parseFormulaText(line.slice(last), true))
   return segments
 }
 

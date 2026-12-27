@@ -49,7 +49,7 @@ function htmlSegments(html: string): Segment[] {
   const segments: Segment[] = []
   let buffer = ''
   const flush = () => {
-    segments.push(...parseFormulaText(buffer))
+    segments.push(...parseFormulaText(buffer, true))
     buffer = ''
   }
   const newline = () => {
@@ -95,7 +95,7 @@ const formulaCount = (content: Segment[]) => content.filter((segment) => segment
  * （例：AI 聊天畫面複製時，網頁中的 \[...\] 只剩中括號，純文字仍是 \[...\]）
  */
 export function textSegments(html: string, text: string): Segment[] {
-  const plain = parseFormulaText(text)
+  const plain = parseFormulaText(text, true)
   if (!html.includes('application/x-tex')) return plain
   const web = htmlSegments(html)
   return formulaCount(plain) > formulaCount(web) ? plain : web
