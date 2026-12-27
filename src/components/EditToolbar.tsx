@@ -123,6 +123,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
           </span>
         )}
         {INLINE_FORMATS.map(({ action, icon, label, marker }) => button(icon, label, withKey(label, keys, action), () => target()?.wrap?.(marker)))}
+        {button('codeBlock', '程式碼區塊', withKey('程式碼區塊', keys, 'codeBlock'), () => target()?.insertCodeBlock?.())}
         {align && (
           <>
             {divider}

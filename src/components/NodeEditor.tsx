@@ -177,6 +177,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       case 'convertTable':
         actions.convertTable()
         break
+      case 'codeBlock':
+        actions.insertCodeBlock()
+        break
       case 'editAddChild':
         actions.commit()
         store.addChild()

@@ -5,6 +5,7 @@ import { noteBackspace, noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
 import { convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
+import { insertCodeBlock } from '../core/codeBlockConvert'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -317,6 +318,23 @@ export function createActions(
         if (!result) {
           placeCaretAt(range)
           if (start === end) showToast('請先選取要轉成表格的文字')
+          return
+        }
+        replaceSource(result.content)
+        placeCaretAt(rangeAtUnits(root(), result.caret))
+        update()
+      })
+    },
+    /** 插入程式碼區塊（規則見 core/codeBlockConvert）：有選取時包住選取的行，沒有選取時插入空的區塊，仍在編輯中 */
+    insertCodeBlock() {
+      if (done) return
+      tracker.operate('other', () => {
+        const range = currentRange()
+        const [start, end] = units(range)
+        root().focus({ preventScroll: true })
+        const result = insertCodeBlock(read(), start, end)
+        if (!result) {
+          placeCaretAt(range)
           return
         }
         replaceSource(result.content)

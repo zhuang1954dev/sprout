@@ -66,6 +66,7 @@ export type ShortcutAction =
   | 'italic'
   | 'strike'
   | 'code'
+  | 'codeBlock'
   | 'alignLeft'
   | 'alignCenter'
   | 'alignRight'
@@ -163,6 +164,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'italic', context: 'editing', category: 'text', label: '斜體', defaults: ['Mod+I'] },
   { action: 'strike', context: 'editing', category: 'text', label: '刪除線', defaults: [] },
   { action: 'code', context: 'editing', category: 'text', label: '程式碼', defaults: [] },
+  { action: 'codeBlock', context: 'editing', category: 'text', label: '程式碼區塊', defaults: [] },
   { action: 'alignLeft', context: 'editing', category: 'text', label: '靠左對齊', defaults: [] },
   { action: 'alignCenter', context: 'editing', category: 'text', label: '置中對齊', defaults: [] },
   { action: 'alignRight', context: 'editing', category: 'text', label: '靠右對齊', defaults: [] },
