@@ -238,9 +238,9 @@ export function currentDraft(): Segment[] | null {
   return active ? draft : null
 }
 
-/** 焦點移到的位置是否在編輯面板內（不算結束編輯） */
+/** 焦點移到的位置是否在編輯面板或調整大小的分隔線（不算結束編輯） */
 export function isInEditPanel(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[data-panel="edit"]') !== null
+  return target instanceof Element && target.closest('[data-panel="edit"], [data-dock-resizer]') !== null
 }
 
 /** 焦點在 container 內時移回節點編輯器（例如要隱藏面板的輸入區時），不結束編輯 */

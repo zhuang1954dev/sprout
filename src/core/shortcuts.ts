@@ -74,6 +74,9 @@ export type ShortcutAction =
   | 'showSource'
   | 'showRender'
   | 'showBoth'
+  | 'dockEditRight'
+  | 'dockEditLeft'
+  | 'dockEditBottom'
   | 'toggleEditingNoteShown'
   | 'confirmTarget'
 
@@ -172,6 +175,9 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'showSource', context: 'editing', category: 'text', label: '顯示原始碼', defaults: [] },
   { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
   { action: 'showBoth', context: 'editing', category: 'text', label: '顯示原始碼與渲染結果', defaults: [] },
+  { action: 'dockEditRight', context: 'editing', category: 'text', label: '編輯面板固定在右側', defaults: [] },
+  { action: 'dockEditLeft', context: 'editing', category: 'text', label: '編輯面板固定在左側', defaults: [] },
+  { action: 'dockEditBottom', context: 'editing', category: 'text', label: '編輯面板固定在下方', defaults: [] },
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },

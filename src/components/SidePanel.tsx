@@ -36,7 +36,7 @@ const SHEET_FIXED =
   'mobile:h-[clamp(max(--spacing(30),calc(var(--app-height,100vh)*0.25)),var(--sheet-height),calc(var(--app-height,100vh)*0.85))]'
 const FULL_SCREEN = 'mobile:fixed mobile:inset-x-0 mobile:top-[var(--app-top,0)] mobile:z-25 mobile:h-[var(--app-height,100vh)]'
 
-/** 桌面右側欄（兩個面板時上下並列）；手機從底部展開或全螢幕 */
+/** 桌面填滿所在的欄位（兩個面板時上下並列）；手機從底部展開或全螢幕 */
 export function SidePanel({ title, onClose, ref, fullScreenOnMobile = false, headerExtra, panel, keepFocus = false, desktopOnly = false, closable = true, mobileTitle, children }: Props) {
   const sheet = useSheetHeight()
   const isSheet = !desktopOnly && !fullScreenOnMobile
@@ -48,7 +48,7 @@ export function SidePanel({ title, onClose, ref, fullScreenOnMobile = false, hea
       data-panel={panel}
       onMouseDown={keepFocus ? (e) => !(e.target as Element).closest(NATIVE_CONTROL) && e.preventDefault() : undefined}
       style={isSheet && sheet.height !== null ? ({ '--sheet-height': `${sheet.height}px` } as CSSProperties) : undefined}
-      className={`flex min-h-0 w-full flex-1 flex-col border-l border-l-line-soft bg-white not-first:border-t not-first:border-t-line-soft mobile:w-auto mobile:border-l-0 ${
+      className={`flex min-h-0 w-full flex-1 flex-col bg-white not-first:border-t not-first:border-t-line-soft mobile:w-auto ${
         desktopOnly ? 'mobile:hidden' : fullScreenOnMobile ? FULL_SCREEN : sheetClass
       }`}
     >
