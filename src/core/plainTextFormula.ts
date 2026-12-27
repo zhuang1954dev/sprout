@@ -79,7 +79,19 @@ export function formulaToText(content: Segment[], escapeAll = false): Segment[] 
   return convertToText(content, escapeAll || needsEscape(content))
 }
 
-const escapeDollar = (text: string) => text.replaceAll('$', '\\$')
+/** 文字片段中的 $ 寫成 \$；程式碼區塊內不改寫，因為轉回時會原樣保留 */
+function escapeDollars(content: Segment[], texts: (string | null)[]): (string | null)[] {
+  const codes = codeBlockRanges(texts.map((text) => text ?? '\uFFFC').join(''))
+  let end = 0
+  return texts.map((text, i) => {
+    const start = end
+    end += text?.length ?? 1
+    if (text === null || content[i].type !== 'text') return text
+    return text.replace(/\$/g, (dollar, at: number) =>
+      codes.some((code) => start + at >= code.start && start + at < code.end) ? dollar : '\\$',
+    )
+  })
+}
 
 /**
  * 每個片段在編輯器中的文字（圖片為 null）。
@@ -88,7 +100,7 @@ const escapeDollar = (text: string) => text.replaceAll('$', '\\$')
 function sources(content: Segment[], escape: boolean): (string | null)[] {
   let lineStart = true
   let noteLine = false
-  return content.map((segment) => {
+  const texts = content.map((segment) => {
     if (segment.type === 'text') {
       segment.text.split('\n').forEach((part, i) => {
         if (i > 0) lineStart = true
@@ -97,7 +109,7 @@ function sources(content: Segment[], escape: boolean): (string | null)[] {
           lineStart = false
         }
       })
-      return escape ? escapeDollar(segment.text) : segment.text
+      return segment.text
     }
     if (lineStart) {
       noteLine = false
@@ -107,6 +119,7 @@ function sources(content: Segment[], escape: boolean): (string | null)[] {
     if (!segment.display) return `$${segment.latex}$`
     return `$$${noteLine ? segment.latex.replaceAll('\n', '\n> ') : segment.latex}$$`
   })
+  return escape ? escapeDollars(content, texts) : texts
 }
 
 function convertToText(content: Segment[], escape: boolean): Segment[] {
@@ -129,7 +142,11 @@ export function editableOffset(content: Segment[], segment: number, offset: numb
   let units = 0
   for (let i = 0; i < segment && i < content.length; i++) units += size(i)
   const current = content[segment]
-  if (current?.type === 'text') units += (escape ? escapeDollar(current.text.slice(0, offset)) : current.text.slice(0, offset)).length
-  else if (current && offset > 0) units += size(segment)
+  if (current?.type === 'text') {
+    const text = texts[segment]!
+    let at = 0
+    for (let i = 0; i < Math.min(offset, current.text.length); i++) at += current.text[i] === '$' && text[at] === '\\' ? 2 : 1
+    units += at
+  } else if (current && offset > 0) units += size(segment)
   return units
 }

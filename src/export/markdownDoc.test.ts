@@ -374,6 +374,15 @@ describe('Markdown 程式碼區塊', () => {
     expect(parseMarkdownDoc(doc, [])!.children).toHaveLength(1)
   })
 
+  it('程式碼區塊中的錢號原樣寫出，重複套用內容不變；區塊外的錢號仍寫成 \\$（#492）', () => {
+    const content = [text('價格 $5\n```\necho $HOME\n```')]
+    const first = toMarkdownDoc(build([content, []]))
+    expect(first.text).toBe('# 價格 \\$5\n```\necho $HOME\n```\n')
+    const applied = parseMarkdownDoc(first.text, first.images)!.content
+    expect(applied).toEqual(content)
+    expect(toMarkdownDoc(build([applied, []])).text).toBe(first.text)
+  })
+
   it('清單項目中的程式碼區塊去掉清單縮排', () => {
     const tree = parseMarkdownDoc(['# 根', '- 項目', '  ```', '    縮排', '  ```'].join('\n'), [])!
     expect(words(tree.children[0].content)).toBe('項目\n```\n  縮排\n```')

@@ -150,6 +150,29 @@ describe('程式碼區塊內不轉換公式', () => {
   })
 })
 
+describe('程式碼區塊內的錢號（#492）', () => {
+  const content = [t('文字 $a$\n```\necho $HOME\n```\n$b$')] as never
+
+  it('只改寫程式碼區塊外的 $，反覆轉換內容不變', () => {
+    const text = formulaToText(content)
+    expect(text).toEqual([t('文字 \\$a\\$\n```\necho $HOME\n```\n\\$b\\$')])
+    expect(textToFormula(text)).toEqual(content)
+    expect(formulaToText(textToFormula(text))).toEqual(text)
+  })
+
+  it('插入內容（escapeAll）：備註中與含圖片的程式碼區塊也不改寫', () => {
+    const image = { type: 'image', assetId: 'img1', width: 100, height: 50 }
+    expect(formulaToText([t('$5\n> ```\n> $x\n> ```\n$6')] as never, true)).toEqual([t('\\$5\n> ```\n> $x\n> ```\n\\$6')])
+    expect(formulaToText([t('```\n$x'), image, t('$y\n```\n$6')] as never, true)).toEqual([t('```\n$x'), image, t('$y\n```\n\\$6')])
+  })
+
+  it('editableOffset 只計入程式碼區塊外多出的反斜線', () => {
+    const raw = '文字 $a$\n```\necho $HOME\n```\n$b$'
+    expect(editableOffset(content, 0, raw.indexOf('$HOME') + 1)).toBe(raw.indexOf('$HOME') + 1 + 2)
+    expect(editableOffset(content, 0, raw.length)).toBe(raw.length + 4)
+  })
+})
+
 describe('備註行中的行內公式', () => {
   it('跨行時去掉後續各行的備註記號，不跨到一般行', () => {
     expect(parseFormulaText('> \\(a\n> b\\)')).toEqual([{ type: 'text', text: '> ' }, { type: 'formula', latex: 'a\nb' }])
