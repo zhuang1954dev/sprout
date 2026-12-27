@@ -12,7 +12,7 @@ const VIEWS: [SideView, string][] = [
 /** 右側欄頂端的切換列（桌面編輯中）；✕ 關閉整個右側欄 */
 export function SideSwitch({ view, onChange, onClose }: { view: SideView; onChange: (view: SideView) => void; onClose: () => void }) {
   return (
-    <div className="flex h-11 flex-none items-center gap-2 border-b border-b-line-soft border-l border-l-line-soft bg-sidebar pr-2 pl-3 mobile:hidden">
+    <div className="flex h-11 flex-none items-center gap-2 border-b border-b-line-soft bg-sidebar pr-2 pl-3 mobile:hidden">
       <div role="group" aria-label="右側欄顯示" className="flex flex-1 rounded-lg bg-segment p-0.75">
         {VIEWS.map(([value, label]) => (
           <button

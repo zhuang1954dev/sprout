@@ -18,7 +18,10 @@ import { commitEditing, focusNodeEditor } from './components/editorBridge'
 import type { SideView } from './components/SideSwitch'
 import { MobileSideTabs, SideSwitch } from './components/SideSwitch'
 import { isMobile } from './components/mobile'
-import { SideResizer } from './components/SideResizer'
+import { DockResizer } from './components/DockResizer'
+import { dockLayout } from './components/dockLayout'
+import type { DockSide } from './components/dockLayout'
+import { useEditPanelDock } from './components/useEditPanelDock'
 import { useSideWidth } from './components/useSideWidth'
 import { NotePanel } from './components/NotePanel'
 import { NOTE_PANEL } from './core/features'
@@ -69,6 +72,12 @@ import { useVisualViewport } from './components/useVisualViewport'
 
 /** 沒有開啟畫布時的瀏覽器分頁標題 */
 const APP_TITLE = 'Sprout'
+/** 桌面編輯面板與畫布相鄰的邊 */
+const EDIT_BORDER: Record<DockSide, string> = {
+  right: 'border-l border-l-line-soft',
+  left: 'border-r border-r-line-soft',
+  bottom: 'border-t border-t-line-soft',
+}
 
 /** syncing：首次同步中，禁止操作；picking：選擇檔案；ready：已開啟檔案 */
 type Status = 'syncing' | 'picking' | 'ready' | 'error'
@@ -138,6 +147,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const editingRelationId = useEditingRelation()
   const editingRelation = editingRelationId ? relationsOf(currentCanvas(editorState))[editingRelationId] : undefined
   const [sideWidth, setSideWidth] = useSideWidth()
+  const [dock, setDock] = useEditPanelDock()
+  const canvasArea = useRef<HTMLElement>(null)
   const [sideView, setSideViewState] = useState<SideView>('edit')
   const [viewFor, setViewFor] = useState<string | null>(null)
   // 開始編輯時：備註開著為並列（手機不並列），否則只有編輯面板
@@ -157,6 +168,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const mobileTabs = NOTE_PANEL ? <MobileSideTabs view={sideView} onChange={setSideView} /> : undefined
   const showEdit = editingNode !== undefined && sideView !== 'note'
   const showNote = NOTE_PANEL && noteOpen && (editingNode === undefined || sideView !== 'edit')
+  const sideOpen = showNote || panel === 'style' || panel === 'tag'
+  const editDock: DockSide = dock.position === 'floating' ? 'right' : dock.position
+  const dockProps = { dock: editDock, onDockChange: (position: DockSide) => setDock({ position }) }
+  const editing = editingNode !== undefined || editingRelation !== undefined
   const viewKey = `${fileId}:${canvasId}:${layout}`
   // 切換畫布或開啟其他檔案時清除搜尋條件
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
@@ -339,8 +354,15 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
               {tooLarge.map((title) => `「${title}」`).join('、')}檔案太大，無法同步，資料保留在本機。
             </p>
           )}
-          <div className="relative flex min-h-0 flex-1">
-            <main className="min-w-0 flex-1">
+          <div
+            className="relative grid min-h-0 flex-1 mobile:flex"
+            style={dockLayout({
+              edit: editing ? editDock : null,
+              side: sideOpen,
+              sizes: { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight },
+            })}
+          >
+            <main ref={canvasArea} className="min-h-0 min-w-0 flex-1 [grid-area:canvas]">
               <MindMapCanvas
                 key={viewKey}
                 store={store}
@@ -353,12 +375,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 onSearchChange={setSearch}
               />
             </main>
-            {(editingNode || editingRelation || noteOpen || (panel !== null && panel !== 'more')) && (
-              <div
-                className={`relative flex ${editingNode || editingRelation ? 'w-110' : 'w-80'} max-w-[calc(100%-400px)] min-w-80 flex-none flex-col mobile:contents`}
-                style={sideWidth === null ? undefined : { width: sideWidth }}
-              >
-                <SideResizer onChange={setSideWidth} />
+            {editing && (
+              <div className={`flex min-h-0 min-w-0 flex-col [grid-area:edit] mobile:contents ${EDIT_BORDER[editDock]}`}>
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
                 {editingRelation && (
                   <EditPanel
@@ -367,11 +385,27 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     session={session}
                     content={mergeLabelNote(editingRelation.label, editingRelation.note)}
                     relationId={editingRelation.id}
+                    {...dockProps}
                   />
                 )}
                 {showEdit && (
-                  <EditPanel key={editingNode.id} store={store} session={session} content={mergeNoteLines(editingNode.content, editingNode.note)} tabs={editingNode && mobileTabs} />
+                  <EditPanel
+                    key={editingNode.id}
+                    store={store}
+                    session={session}
+                    content={mergeNoteLines(editingNode.content, editingNode.note)}
+                    tabs={editingNode && mobileTabs}
+                    {...dockProps}
+                  />
                 )}
+              </div>
+            )}
+            {sideOpen && (
+              <div
+                className={`flex min-h-0 min-w-0 flex-col border-l border-l-line-soft [grid-area:side] mobile:contents ${
+                  editing && editDock === 'right' ? 'border-t border-t-line-soft' : ''
+                }`}
+              >
                 {showNote && (
                   <NotePanel
                     store={store}
@@ -385,6 +419,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 {panel === 'tag' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
               </div>
             )}
+            {(sideOpen || (editing && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}
+            {editing && editDock === 'left' && <DockResizer side="left" canvas={canvasArea} onChange={(leftWidth) => setDock({ leftWidth })} />}
+            {editing && editDock === 'bottom' && <DockResizer side="bottom" canvas={canvasArea} onChange={(bottomHeight) => setDock({ bottomHeight })} />}
           </div>
           <header className="hidden h-13 flex-none items-center border-b border-b-line-soft bg-surface px-1 mobile:flex">
             <button

@@ -7,6 +7,8 @@ export interface MenuItem {
   run: () => void
   disabled?: boolean
   danger?: boolean
+  /** 單選選單：目前的選項為 true，其他為 false */
+  checked?: boolean
 }
 
 const MORE_BUTTON =
@@ -101,9 +103,10 @@ export function ItemMenu({
               <button
                 key={item.label}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={item.checked}
                 disabled={item.disabled}
-                className={`flex h-9 cursor-pointer items-center rounded-md border-none bg-transparent px-3 text-left font-inherit text-14 hover:enabled:bg-hover disabled:cursor-default disabled:text-faint mobile:h-11 mobile:text-15 ${
+                className={`flex h-9 cursor-pointer items-center rounded-md border-none bg-transparent px-3 text-left font-inherit text-14 hover:enabled:bg-hover disabled:cursor-default disabled:text-faint aria-checked:bg-accent-soft aria-checked:text-accent-strong mobile:h-11 mobile:text-15 ${
                   item.danger ? 'text-danger' : 'text-ink'
                 }`}
                 onClick={(e) => {
