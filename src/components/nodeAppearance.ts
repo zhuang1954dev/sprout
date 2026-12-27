@@ -3,6 +3,7 @@ import type { Size } from '../core/layout'
 import { isLightColor } from '../core/color'
 import type { MindNode, NodeShape, NodeStyle, Segment, Tag, TagAlign, TagPlacement, TagTypeStyle } from '../core/model'
 import type { TagFrame, TagGroupSize } from '../core/tagLayout'
+import { isBlankLine } from '../core/noteLines'
 import { arrangeTags, contentWrapWidth, TAG_GAP } from '../core/tagLayout'
 import { parseNodeWidth } from '../core/nodeStyle'
 import { contentToHtml } from './contentDom'
@@ -248,7 +249,9 @@ export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], conte
   }))
   const width = parseNodeWidth(node.width)
   const wrap = width === undefined ? undefined : Math.max(contentWrapWidth(width, chrome.x, groups), MIN_TEXT_WIDTH)
-  return arrangeTags(measureContent(content, fontSizeOf(node), formatted, wrap), chrome, groups, width, note, node.style.align)
+  // 節點沒有文字、只有展開的備註時，不留文字的位置
+  const size = note && isBlankLine(content) ? { width: 0, height: 0 } : measureContent(content, fontSizeOf(node), formatted, wrap)
+  return arrangeTags(size, chrome, groups, width, note, node.style.align)
 }
 
 /** 節點內距：讓內容剛好落在 frame 的內容區 */
