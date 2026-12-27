@@ -48,6 +48,10 @@ describe('解析公式', () => {
     expect(parse('[$x$](https://a.tw)')).toEqual([['link', ['$', 'x']]])
   })
 
+  it('公式不包含圖片', () => {
+    expect(parse('$a![圖](a.png)b$ $x$')).toEqual(['$a', ['image', 'a.png'], 'b$ ', ['$', 'x']])
+  })
+
   it('公式優先於行內程式碼', () => {
     expect(parse('`$x$`')).toEqual(['`', ['$', 'x'], '`'])
   })

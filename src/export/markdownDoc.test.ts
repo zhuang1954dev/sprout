@@ -378,4 +378,36 @@ describe('Markdown 程式碼區塊', () => {
     const tree = parseMarkdownDoc(['# 根', '- 項目', '  ```', '    縮排', '  ```'].join('\n'), [])!
     expect(words(tree.children[0].content)).toBe('項目\n```\n  縮排\n```')
   })
+
+  it('程式碼區塊中的圖片與公式文字：圖片還原，公式保留為文字', () => {
+    const images = [{ path: 'images/1.png', assetId: 'a', width: 40, height: 20 }]
+    const tree = parseMarkdownDoc('# 根\n```\n![圖片 40x20](images/1.png)$x$\n```\n$y$', images)!
+    expect(tree.content).toEqual([text('根\n```\n'), image('a'), text('$x$\n```\n'), { type: 'formula', latex: 'y' }])
+  })
+})
+
+describe('外部 Markdown 的其他寫法', () => {
+  it('有序清單併入目前節點，其下的 - 項目成為子節點', () => {
+    const tree = parseMarkdownDoc('# 根\n3. 甲\n   - 乙\n4. 丙', [])!
+    expect(tree.content).toEqual([text('根\n3. 甲')])
+    expect(tree.children.map((child) => child.content)).toEqual([[text('乙\n4. 丙')]])
+  })
+
+  it('清單縮排不受中間沒有縮排的段落影響', () => {
+    const tree = parseMarkdownDoc('# 根\n- 甲\n\n段落\n  - 乙', [])!
+    expect(tree.children[0].content).toEqual([text('甲\n段落')])
+    expect(tree.children[0].children.map((child) => child.content)).toEqual([[text('乙')]])
+  })
+
+  it('以引用或清單開頭：第一行是根節點的文字', () => {
+    const quoted = parseMarkdownDoc('> 甲\n> 乙', [])!
+    expect([quoted.content, quoted.note]).toEqual([[text('> 甲')], [text('乙')]])
+    const listed = parseMarkdownDoc('- 甲\n- 乙', [])!
+    expect([listed.content, listed.children.map((child) => child.content)]).toEqual([[text('- 甲')], [[text('乙')]]])
+  })
+
+  it('公式不跨過圖片', () => {
+    const images = [{ path: 'images/1.png', assetId: 'a', width: 40, height: 20 }]
+    expect(parseMarkdownDoc('# \\$a![圖片 40x20](images/1.png)b\\$', images)!.content).toEqual([text('$a'), image('a'), text('b$')])
+  })
 })

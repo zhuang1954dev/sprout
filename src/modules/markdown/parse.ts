@@ -41,9 +41,11 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
     while (items.length > 0 && items[items.length - 1].indent >= indent) items.pop()
     return items.at(-1)?.children ?? blocks
   }
-  const openParagraph = (container: Block[], line: string) => {
+  const openParagraph = (container: Block[], line: string, onMarkerLine = false) => {
     const block: Paragraph = { type: 'paragraph', content: { source: '', inline: [] } }
-    paragraph = { block, lines: [line], container }
+    // 清單項目的第一個段落不在記號那一行時，以空白的第一行表示
+    const lines = !onMarkerLine && container === items.at(-1)?.children && container.length === 0 ? ['', line] : [line]
+    paragraph = { block, lines, container }
     paragraphs.push(paragraph)
     container.push(block)
   }
@@ -52,7 +54,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
     const opened = openTable(lines[lines.length - 1], line, options)
     if (!opened) return null
     lines.pop()
-    if (lines.length === 0) container.splice(container.indexOf(block), 1)
+    if (lines.every((text) => text === '')) container.splice(container.indexOf(block), 1)
     container.push(opened)
     return opened
   }
@@ -123,11 +125,11 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
       if (previous?.type === 'list' && previous.items[0].marker.at(-1) === marker.at(-1)) list = previous
       else container.push((list = { type: 'list', ordered, items: [] }))
       const children: Block[] = []
-      list.items.push({ marker, children })
+      list.items.push({ marker, indent, children })
       items.push({ indent, content: indent + marker.length + 1, ordered, children })
       paragraph = null
       table = null
-      if (text.trim()) openParagraph(children, text.trim())
+      if (text.trim()) openParagraph(children, text.trim(), true)
       continue
     }
     const line = unescapeLine(body.trim())

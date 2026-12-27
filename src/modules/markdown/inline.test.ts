@@ -62,6 +62,12 @@ describe('行內語法', () => {
   })
 })
 
+it.each(['**a ', '*a ', '~~a ', '[a ', '![', '`'])('一行有大量沒有結尾的 %s 時不會花費過長時間', (part) => {
+  const start = performance.now()
+  parseInline(part.repeat(30_000), { strikethrough: true })
+  expect(performance.now() - start).toBeLessThan(1000)
+})
+
 describe('在原文中的範圍', () => {
   const source = 'x **a[b](c)** `d` \\*e'
   const { inline } = parseInline(source)

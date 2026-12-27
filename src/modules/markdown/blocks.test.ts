@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown, stringifyMarkdown } from './index'
+import { parseMarkdown, splitCodeBlocks, stringifyMarkdown } from './index'
 import type { Block } from './index'
 
 /** 區塊的簡短寫法：文字區塊只留原文 */
@@ -21,10 +21,13 @@ const brief = (block: Block): unknown => {
 }
 const parse = (text: string) => parseMarkdown(text).blocks.map(brief)
 
+/** 去掉清單項目的縮排寬度，輸出時會重新決定 */
+const withoutIndent = (document: unknown) => JSON.parse(JSON.stringify(document, (key, value) => (key === 'indent' ? undefined : value)))
+
 /** 輸出再解析後結構不變 */
 const expectStable = (text: string) => {
   const document = parseMarkdown(text)
-  expect(parseMarkdown(stringifyMarkdown(document))).toEqual(document)
+  expect(withoutIndent(parseMarkdown(stringifyMarkdown(document)))).toEqual(withoutIndent(document))
 }
 
 describe('標題', () => {
@@ -107,6 +110,17 @@ describe('清單', () => {
     expectStable('-\n  ```\n  a\n  ```\n-\n  - 甲')
   })
 
+  it('記號後面沒有文字、下一行才是段落', () => {
+    expect(parse('-\n  甲')).toEqual([[{ '-': ['\n甲'] }]])
+    expect(stringifyMarkdown(parseMarkdown('-\n  甲\n- 乙'))).toBe('-\n  甲\n- 乙\n')
+  })
+
+  it('項目記下記號前的縮排寬度', () => {
+    expect(parseMarkdown('- 甲\n\t- 乙').blocks).toMatchObject([
+      { items: [{ indent: 0, children: [{}, { type: 'list', items: [{ indent: 2 }] }] }] },
+    ])
+  })
+
   it('空行後沒有縮排的段落不屬於清單', () => {
     expect(parse('- 甲\n\n乙')).toEqual([[{ '-': ['甲'] }], '乙'])
     expectStable('- 甲\n  - 乙\n\n  丙\n\n丁')
@@ -168,6 +182,21 @@ describe('程式碼區塊', () => {
 
   it('內容含有同樣的記號時，輸出改用較長的記號', () => {
     expect(stringifyMarkdown({ blocks: [{ type: 'code', fence: '```', language: '', text: '```' }] })).toBe('````\n```\n````\n')
+  })
+})
+
+describe('splitCodeBlocks', () => {
+  it('切成程式碼區塊與其他文字，以換行接回就是原文', () => {
+    const text = '甲\n# 乙\n```js\n# a\n\n```\n```\nb\n```\n\n    ```\n~~~\n沒有結尾'
+    const parts = splitCodeBlocks(text)
+    expect(parts).toEqual([
+      { code: false, text: '甲\n# 乙' },
+      { code: true, text: '```js\n# a\n\n```' },
+      { code: true, text: '```\nb\n```' },
+      { code: false, text: '\n    ```' },
+      { code: true, text: '~~~\n沒有結尾' },
+    ])
+    expect(parts.map((part) => part.text).join('\n')).toBe(text)
   })
 })
 

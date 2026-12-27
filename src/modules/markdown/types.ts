@@ -40,6 +40,9 @@ export interface Paragraph {
 export interface ListItem {
   /** 項目記號：`-`、`*`、`+`、`1.`、`1)` 等 */
   marker: string
+  /** 記號前的縮排寬度（tab 算 2），只供解析後參考，輸出時依層級決定縮排 */
+  indent: number
+  /** 第一個段落從記號那一行開始；記號後面沒有文字、下一行才是段落時，段落的 source 以換行開頭 */
   children: Block[]
 }
 
@@ -82,6 +85,12 @@ export type Block = Heading | Paragraph | List | Quote | CodeBlock | Table
 
 export interface MarkdownDocument {
   blocks: Block[]
+}
+
+/** splitCodeBlocks 切出的一段：code 為 true 時是程式碼區塊（含記號行） */
+export interface CodePart {
+  code: boolean
+  text: string
 }
 
 /** CommonMark 以外的擴充功能，沒有指定的項目一律關閉 */
