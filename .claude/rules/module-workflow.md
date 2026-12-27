@@ -10,7 +10,7 @@ Sprout 中可給其他工具重用的功能以「模組」開發，目標是模�
 
 ## 2. 模組位置
 
-- 模組目錄：待確認（例如 `src/modules/<模組名稱>/`）。
+- 模組目錄：`src/modules/<模組名稱>/`，入口為 `src/modules/<模組名稱>/index.ts`。例：`src/modules/markdown/index.ts`。
 - 一個模組一個目錄，目錄名稱即模組名稱，使用英文 kebab-case。
 
 ## 3. 對外介面
