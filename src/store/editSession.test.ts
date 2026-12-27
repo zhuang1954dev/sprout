@@ -153,3 +153,63 @@ describe('編輯中的復原紀錄', () => {
     expect(available()).toEqual([true, true])
   })
 })
+
+describe('畫布名稱跟隨根節點', () => {
+  const titles = (store: Store) => [currentCanvas(store.getState()).title, store.getState().history.present.canvases[0].title]
+
+  it('完成編輯才改名，上一步與下一步時名稱和根節點一起還原', () => {
+    const { store, rootId, shown } = setup()
+    store.startEditing(rootId)
+    const type = typist(store, { kind: 'node', id: rootId }, '根')
+    type('', 'delete')
+    type('專', 'insert')
+    type('專案', 'insert')
+    expect(titles(store)[0]).toBe('畫布 1')
+    store.setStyle({ align: 'left' })
+    expect(titles(store)[0]).toBe('畫布 1')
+    store.updateContentWithNote(rootId, textContent('專案'))
+    expect(titles(store)).toEqual(['專案', '專案'])
+    const seen = [1, 2, 3].map(() => {
+      store.undo()
+      return [currentCanvas(store.getState()).title, plainText(shown().content)]
+    })
+    expect(seen).toEqual([['專案', '專案'], ['畫布 1', ''], ['畫布 1', '根']])
+    for (let i = 0; i < 3; i++) store.redo()
+    expect(titles(store)[0]).toBe('專案')
+  })
+
+  it('退回到編輯途中的一步後再修改，仍繼續自動改名', () => {
+    const { store, rootId } = setup()
+    store.updateContent(rootId, textContent('專案'))
+    store.startEditing(rootId)
+    const type = typist(store, { kind: 'node', id: rootId }, '專案')
+    type('', 'delete')
+    type('規劃', 'insert')
+    store.updateContentWithNote(rootId, textContent('規劃'))
+    store.undo()
+    expect(titles(store)[0]).toBe('畫布 1')
+    store.updateContent(rootId, textContent('新規劃'))
+    expect(titles(store)[0]).toBe('新規劃')
+  })
+
+  it('手動改過的名稱與子節點的修改不影響畫布名稱', () => {
+    const { store, rootId } = setup()
+    store.renameCanvas(store.getState().canvasId, '第一章')
+    store.updateContent(rootId, textContent('專案'))
+    expect(titles(store)[0]).toBe('第一章')
+    store.renameCanvas(store.getState().canvasId, '專案')
+    store.addChild()
+    store.updateContent(store.getState().selectedId!, textContent('子'))
+    expect(titles(store)[0]).toBe('專案')
+    store.updateContent(rootId, textContent('專案二'))
+    expect(titles(store)[0]).toBe('專案二')
+  })
+
+  it('套用 Markdown 時改名，和套用算同一步', () => {
+    const { store } = setup()
+    store.replaceTree({ content: textContent('**專案**'), children: [] } as unknown as Parameters<Store['replaceTree']>[0])
+    expect(titles(store)[0]).toBe('專案')
+    store.undo()
+    expect(titles(store)[0]).toBe('畫布 1')
+  })
+})

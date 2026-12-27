@@ -1,3 +1,4 @@
+import { NEW_ROOT_TEXT, followRootTitle } from '../core/canvasTitle'
 import type { ClipNode, ClipRelation } from '../core/clipboardTree'
 import { collectTags, insertTrees } from '../core/clipboardTree'
 import { replaceTree } from '../core/replaceTree'
@@ -23,7 +24,7 @@ import * as tagTypes from '../core/tagTypes'
 import { DEFAULT_PALETTE } from '../core/palette'
 
 /** 新畫布與新檔案的根節點文字 */
-export const NEW_ROOT_TEXT = '中心主題'
+export { NEW_ROOT_TEXT }
 
 export interface EditorState {
   history: History
@@ -56,6 +57,8 @@ export interface EditSession {
   canvasId: string
   /** 進入編輯時的項目 */
   original: MindNode | Relation
+  /** 進入編輯時的畫布名稱 */
+  title: string
 }
 
 /** 跳轉連結的結果：目標畫布或節點已刪除時通知使用者 */
@@ -206,11 +209,11 @@ const isSameTarget = (a: NoteTarget | undefined, b: NoteTarget) => a?.kind === b
 function createSession(state: EditorState, target: NoteTarget): EditSession | null {
   const canvas = currentLive(state)
   const original = target.kind === 'node' ? canvas.nodes[target.id] : relationsOf(canvas)[target.id]
-  return original ? { id: createId(), target, canvasId: canvas.id, original } : null
+  return original ? { id: createId(), target, canvasId: canvas.id, original, title: canvas.title } : null
 }
 
-/** 編輯中的項目換回進入編輯時的文字與備註，其他修改（例如樣式）保留 */
-function settledFile(file: MindFile, { target, canvasId, original }: EditSession): MindFile {
+/** 編輯中的項目換回進入編輯時的文字與備註，跟隨根節點的畫布名稱也換回；其他修改（例如樣式）保留 */
+function settledFile(file: MindFile, { target, canvasId, original, title }: EditSession): MindFile {
   const canvas = ops.findCanvas(file, canvasId)
   if (!canvas) return file
   const restore = <T extends MindNode | Relation>(item: T, fields: Partial<T>): T => {
@@ -221,7 +224,9 @@ function settledFile(file: MindFile, { target, canvasId, original }: EditSession
   }
   if (target.kind === 'node') {
     const { content } = original as MindNode
-    return ops.replaceCanvas(file, { ...canvas, nodes: { ...canvas.nodes, [target.id]: restore(canvas.nodes[target.id], { content }) } })
+    const settled = { ...canvas, nodes: { ...canvas.nodes, [target.id]: restore(canvas.nodes[target.id], { content }) } }
+    const renamed = target.id === canvas.rootId && followRootTitle(file, { ...settled, title }, { ...canvas, title }).title === canvas.title
+    return ops.replaceCanvas(file, renamed ? { ...settled, title } : settled)
   }
   const relations = relationsOf(canvas)
   const { label } = original as Relation
@@ -398,6 +403,14 @@ export function createEditorStore(
     setState({ ...state, history: record(ops.replaceCanvas(live(), next)) })
   }
 
+  /** 改到目前畫布的根節點內容時，畫布名稱跟著更新；編輯根節點時以進入編輯時的名稱與內容為基準 */
+  const withRootTitle = (next: Canvas): Canvas => {
+    const current = canvas()
+    const { session } = state
+    const editingRoot = session?.target.kind === 'node' && session.target.id === current.rootId
+    return followRootTitle(live(), current, next, editingRoot ? { title: session.title, content: (session.original as MindNode).content } : undefined)
+  }
+
   const applyCanvas = (
     next: Canvas,
     selectedId = state.selectedId,
@@ -410,7 +423,7 @@ export function createEditorStore(
       onNodeLimit?.()
       return false
     }
-    apply(ops.replaceCanvas(base, next), selectedId, editingId)
+    apply(ops.replaceCanvas(base, withRootTitle(next)), selectedId, editingId)
     return true
   }
 
@@ -582,7 +595,7 @@ export function createEditorStore(
         previewBase = null
       }
       if (!isSameTarget(state.session?.target, target)) return
-      const next = ops.replaceCanvas(live(), updateDraftWithNote(canvas(), target, content))
+      const next = ops.replaceCanvas(live(), withRootTitle(updateDraftWithNote(canvas(), target, content)))
       const at = { canvasId: state.canvasId, nodeId: target.kind === 'node' ? target.id : null }
       const recorded = history.commitEdit(state.history, next, at, { ...edit, target }, state.session!.id)
       if (recorded !== state.history) setState({ ...state, history: recorded }, true)

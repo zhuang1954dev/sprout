@@ -73,9 +73,13 @@ function parseRange(text: string, from: number, to: number, marks: Mark[], link:
   const marker = (start: number, end: number) => result.markers.push([start, end])
 
   let i = from
+  let limit = -1
   while (i < to) {
-    const lineEnd = text.indexOf('\n', i)
-    const limit = lineEnd < 0 || lineEnd > to ? to : lineEnd
+    // 換到下一行時才重新找行尾，單行很長時不重複搜尋
+    if (i > limit) {
+      const lineEnd = text.indexOf('\n', i)
+      limit = lineEnd < 0 || lineEnd > to ? to : lineEnd
+    }
     const c = text[i]
     if (c === '\\' && i + 1 < to && ESCAPABLE.has(text[i + 1])) {
       marker(i, i + 1)
