@@ -95,13 +95,24 @@ function scanFormulaText(text: string): Token[] {
   return tokens
 }
 
+/** 程式碼區塊以外的 \$ 換成 $（外部貼上與 Markdown 套用時，AI 對話複製的內容常把公式的 $ 跳脫） */
+function unescapeDollars(text: string): string {
+  let result = ''
+  let last = 0
+  for (const code of codeBlockRanges(text)) {
+    result += text.slice(last, code.start).replaceAll('\\$', '$') + text.slice(code.start, code.end)
+    last = code.end
+  }
+  return result + text.slice(last).replaceAll('\\$', '$')
+}
+
 /**
  * 純文字轉內容：$...$、\(...\) 成為行內公式；$$...$$、\[...\] 成為區塊公式（可跨行，之間有空行時不是公式）。
- * $ 後接空白或結尾 $ 後接數字不視為公式；\$ 為錢號。
+ * $ 後接空白或結尾 $ 後接數字不視為公式；\$ 為錢號，unescapeDollar 時先把 \$ 換成 $ 再判斷。
  */
-export function parseFormulaText(text: string): Segment[] {
+export function parseFormulaText(text: string, unescapeDollar = false): Segment[] {
   return normalizeContent(
-    scanFormulaText(text).map(
+    scanFormulaText(unescapeDollar ? unescapeDollars(text) : text).map(
       (token): Segment =>
         token.kind === 'text'
           ? { type: 'text', text: token.text }

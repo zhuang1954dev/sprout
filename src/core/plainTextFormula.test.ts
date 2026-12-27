@@ -27,6 +27,13 @@ describe('parseFormulaText', () => {
     expect(parseFormulaText('\\$5 與 $x$')).toEqual([t('$5 與 '), f('x')])
   })
 
+  it('unescapeDollar：\\$ 先換成 $ 再判斷，程式碼區塊內不換', () => {
+    expect(parseFormulaText('\\$S=Y-C\\$', true)).toEqual([f('S=Y-C')])
+    expect(parseFormulaText('\\$\\$ \\boxed{S=10,000} \\$\\$', true)).toEqual([d(' \\boxed{S=10,000} ')])
+    expect(parseFormulaText('價格 \\$5 到 \\$10', true)).toEqual([t('價格 $5 到 $10')])
+    expect(parseFormulaText('```\n\\$a\\$\n```\n\\$b\\$', true)).toEqual([t('```\n\\$a\\$\n```\n'), f('b')])
+  })
+
   it('公式內的 \\$ 不結束公式；單一 $ 不跨行', () => {
     expect(parseFormulaText('$a\\$b$')).toEqual([f('a\\$b')])
     expect(parseFormulaText('$a\nb$')).toEqual([t('$a\nb$')])

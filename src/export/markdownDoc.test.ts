@@ -137,6 +137,12 @@ describe('parseMarkdownDoc', () => {
     )
   })
 
+  it('外部 Markdown：\\$ 換成 $ 再還原公式（AI 對話複製的內容）', () => {
+    const tree = parseMarkdownDoc('# 儲蓄 \\$S\\$\n公式：\n\\$\\$ S=Y-C \\$\\$\n## 價格 \\$5 到 \\$10', [])
+    expect(tree?.content).toEqual([text('儲蓄 '), { type: 'formula', latex: 'S' }, text('\n公式：\n'), { type: 'formula', latex: ' S=Y-C ', display: true }])
+    expect(tree?.children[0].content).toEqual([text('價格 $5 到 $10')])
+  })
+
   it('外部 Markdown：跳級標題、清單縮排、第一行不是標題', () => {
     const tree = parseMarkdownDoc(
       ['前言', '說明', '', '### 跳級', '* 項目', '    * 子項', '  接續', '- 項目二', '## 同層'].join('\n'),
