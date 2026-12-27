@@ -1,98 +1,32 @@
-import { codeBlockRanges } from './codeBlock'
+import { findFormulas } from '../modules/markdown'
+import type { FormulaRange } from '../modules/markdown'
+import { codeBlockRanges, textParts } from './codeBlock'
 import { contentEquals, normalizeContent } from './content'
 import type { Segment } from './model'
 
-/** 開頭、結尾記號與是否為區塊公式 */
-const PAIRS: [string, string, boolean][] = [
-  ['$$', '$$', true],
-  ['\\[', '\\]', true],
-  ['\\(', '\\)', false],
-]
-
-const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
-const isDigit = (c: string | undefined) => c !== undefined && /[0-9]/.test(c)
-
-/** 找單一 $ 的結尾：前一字不是空白、後一字不是數字；不跨行 */
-function findInlineEnd(text: string, from: number): number {
-  for (let j = from; j < text.length; j++) {
-    const c = text[j]
-    if (c === '\n') return -1
-    if (c === '\\') {
-      j++
-      continue
-    }
-    if (c === '$' && !isSpace(text[j - 1]) && !isDigit(text[j + 1])) return j
-  }
-  return -1
-}
-
-/** 第 index 個字所在的行是否為備註行（行首為 >） */
-function inNoteLine(text: string, index: number): boolean {
-  return text.startsWith('>', text.lastIndexOf('\n', index - 1) + 1)
-}
+type Token = { type: 'code'; start: number; end: number } | ({ type: 'formula' } & FormulaRange)
 
 /**
- * 區塊公式記號之間的原始碼轉為 LaTeX：保留原本的空白與換行（轉回文字時不變）；只有空白、或之間有空行時不是公式（回傳空字串）。
- * 開頭在備註行時，後續各行也要是備註行，去掉行首的 > 與其後一個空白；開頭不在備註行時，後續各行不能是備註行
+ * 依序找出文字中的程式碼區塊與公式，範圍 [start, end) 為原文的位置。
+ * 程式碼區塊內不是公式；備註行中的多行區塊公式，後續各行的備註記號不屬於公式
  */
-function displayLatex(raw: string, note: boolean): string {
-  const [first, ...rest] = raw.split('\n')
-  const lines = [first]
-  for (const line of rest) {
-    if (line.startsWith('>') !== note) return ''
-    lines.push(note ? line.slice(line.startsWith('> ') ? 2 : 1) : line)
-  }
-  // 第一行與最後一行是記號所在的行，可以只有記號；中間的行是空行時不是公式
-  if (lines.slice(1, -1).some((line) => line.trim() === '')) return ''
-  const latex = lines.join('\n')
-  return latex.trim() ? latex : ''
-}
-
-type Token = { kind: 'text'; text: string } | { kind: 'formula'; latex: string; display: boolean; start: number; end: number }
-
-/** 掃描純文字，公式附原始碼範圍 [start, end)；程式碼區塊內的文字不轉換，公式也不跨進程式碼區塊 */
-function scanFormulaText(text: string): Token[] {
-  const tokens: Token[] = []
-  const codes = codeBlockRanges(text)
-  const codeAt = new Map(codes.map((code) => [code.start, code.end]))
-  const crossesCode = (from: number, to: number) => codes.some((code) => code.start > from && code.start < to)
-  let i = 0
-  outer: while (i < text.length) {
-    const codeEnd = codeAt.get(i)
-    if (codeEnd !== undefined && codeEnd > i) {
-      tokens.push({ kind: 'text', text: text.slice(i, codeEnd) })
-      i = codeEnd
-      continue
+function scanText(text: string): Token[] {
+  return textParts(text).flatMap(({ code, lines }): Token[] => {
+    if (code) return [{ type: 'code', start: lines[0].start, end: lines[lines.length - 1].end }]
+    let index = 0
+    let base = 0
+    /** 去掉備註記號後的位置換算回原文；依序呼叫，位置只會往後 */
+    const toRaw = (at: number) => {
+      while (at > base + lines[index].body.length) base += lines[index++].body.length + 1
+      return lines[index].bodyStart + at - base
     }
-    if (text.startsWith('\\$', i)) {
-      tokens.push({ kind: 'text', text: '$' })
-      i += 2
-      continue
-    }
-    for (const [open, close, display] of PAIRS) {
-      if (!text.startsWith(open, i)) continue
-      const end = text.indexOf(close, i + open.length)
-      if (end < 0 || crossesCode(i, end)) continue
-      const raw = text.slice(i + open.length, end)
-      const latex = display ? displayLatex(raw, inNoteLine(text, i)) : raw.trim()
-      if (latex) {
-        tokens.push({ kind: 'formula', latex, display, start: i, end: end + close.length })
-        i = end + close.length
-        continue outer
-      }
-    }
-    if (text[i] === '$' && !isSpace(text[i + 1])) {
-      const end = findInlineEnd(text, i + 1)
-      if (end > i + 1) {
-        tokens.push({ kind: 'formula', latex: text.slice(i + 1, end), display: false, start: i, end: end + 1 })
-        i = end + 1
-        continue
-      }
-    }
-    tokens.push({ kind: 'text', text: text[i] })
-    i++
-  }
-  return tokens
+    return findFormulas(lines.map((line) => line.body).join('\n'), { image: false }).map((formula) => ({
+      ...formula,
+      type: 'formula',
+      start: toRaw(formula.start),
+      end: toRaw(formula.end),
+    }))
+  })
 }
 
 /** 程式碼區塊以外的 \$ 換成 $（外部貼上與 Markdown 套用時，AI 對話複製的內容常把公式的 $ 跳脫） */
@@ -111,21 +45,23 @@ function unescapeDollars(text: string): string {
  * $ 後接空白或結尾 $ 後接數字不視為公式；\$ 為錢號，unescapeDollar 時先把 \$ 換成 $ 再判斷。
  */
 export function parseFormulaText(text: string, unescapeDollar = false): Segment[] {
-  return normalizeContent(
-    scanFormulaText(unescapeDollar ? unescapeDollars(text) : text).map(
-      (token): Segment =>
-        token.kind === 'text'
-          ? { type: 'text', text: token.text }
-          : token.display
-            ? { type: 'formula', latex: token.latex, display: true }
-            : { type: 'formula', latex: token.latex },
-    ),
-  )
+  const source = unescapeDollar ? unescapeDollars(text) : text
+  const content: Segment[] = []
+  let last = 0
+  const addText = (to: number) => content.push({ type: 'text', text: source.slice(last, to).replaceAll('\\$', '$') })
+  for (const token of scanText(source)) {
+    addText(token.start)
+    if (token.type === 'code') content.push({ type: 'text', text: source.slice(token.start, token.end) })
+    else content.push(token.display ? { type: 'formula', latex: token.latex, display: true } : { type: 'formula', latex: token.latex })
+    last = token.end
+  }
+  addText(source.length)
+  return normalizeContent(content)
 }
 
 /** 文字中會轉為公式的原始碼範圍 [start, end) */
 export function formulaRanges(text: string): [number, number][] {
-  return scanFormulaText(text).flatMap((token) => (token.kind === 'formula' ? [[token.start, token.end]] : []))
+  return scanText(text).flatMap(({ type, start, end }) => (type === 'formula' ? [[start, end]] : []))
 }
 
 /** 文字片段中的 $...$ 轉為公式（圖片不變） */

@@ -12,7 +12,7 @@ export type Inline = SourceRange &
     | { type: 'bold'; children: Inline[] }
     | { type: 'italic'; children: Inline[] }
     | { type: 'code'; text: string }
-    /** url 為網址原文，是否安全由呼叫端判斷 */
+    /** url 為網址原文，是否安全由呼叫端判斷（見 MarkdownOptions.isLink） */
     | { type: 'link'; url: string; children: Inline[] }
     | { type: 'image'; path: string; alt: string }
     /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$；latex 為記號之間的內容 */
@@ -81,20 +81,44 @@ export interface Table {
   rows: InlineContent[][]
 }
 
+/** 儲存格在原文中的範圍：start、end 為去掉前後空白的內容，cellStart 為前一個 `|` 之後（含空白） */
+export interface CellRange extends SourceRange {
+  cellStart: number
+}
+
+/** 表格在原文中的範圍（不含最後一列的換行）；各列的儲存格數量規則同 Table，補上的空白儲存格位於該列結尾 */
+export interface TableRange extends SourceRange {
+  aligns: TableAlign[]
+  header: CellRange[]
+  rows: CellRange[][]
+}
+
 export type Block = Heading | Paragraph | List | Quote | CodeBlock | Table
 
 export interface MarkdownDocument {
   blocks: Block[]
 }
 
+/** 公式在原文中的範圍（含記號）；latex、display 同行內片段的 formula */
+export interface FormulaRange extends SourceRange {
+  latex: string
+  display: boolean
+}
+
 /** splitCodeBlocks 切出的一段：code 為 true 時是程式碼區塊（含記號行） */
 export interface CodePart {
   code: boolean
+  /** 程式碼區塊有結尾記號行；其他文字為 false */
+  closed: boolean
   text: string
 }
 
-/** CommonMark 以外的擴充功能，沒有指定的項目一律關閉 */
+/** 解析選項；CommonMark 以外的擴充功能沒有指定時一律關閉 */
 export interface MarkdownOptions {
+  /** 圖片 ![替代文字](路徑)；設為 false 時 `![` 是一般文字，例如 `![甲](a)` 為文字 `!` 與連結「甲」；預設 true */
+  image?: boolean
+  /** 判斷 [文字](網址) 是否為連結，target 為 ( ) 之間的原文；回傳 false 時整段是一般文字；沒有指定時都是連結 */
+  isLink?: (target: string) => boolean
   /** 公式 $...$、\(...\)、$$...$$、\[...\]，輸出時文字中的 $ 寫成 \$；預設 false */
   formula?: boolean
   /** 解析前先把程式碼區塊以外的 \$ 換成 $（source 也是換過的內容），只在 formula 啟用時有作用；預設 false */

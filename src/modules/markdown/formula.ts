@@ -1,12 +1,7 @@
 import { findImage, mapOutsideCode } from './syntax'
+import type { FormulaRange, MarkdownOptions } from './types'
 
-/** 原文中的公式，範圍 [start, end) 含記號 */
-export interface FormulaRange {
-  start: number
-  end: number
-  latex: string
-  display: boolean
-}
+type ScanOptions = Pick<MarkdownOptions, 'image'>
 
 /** 開頭、結尾記號與是否為區塊公式；單一 $ 的規則不同，另外處理 */
 const PAIRS: [string, string, boolean][] = [
@@ -52,10 +47,10 @@ interface ScanResult {
 }
 
 /** 掃描公式與不屬於公式的 $；`\$` 是錢號，不列入。公式不包含圖片，圖片前後分開掃描 */
-function scan(text: string): ScanResult {
+function scan(text: string, { image: images = true }: ScanOptions): ScanResult {
   const result: ScanResult = { formulas: [], dollars: [] }
   let from = 0
-  for (let at = text.indexOf('!['); at >= 0; at = text.indexOf('![', at)) {
+  for (let at = images ? text.indexOf('![') : -1; at >= 0; at = text.indexOf('![', at)) {
     const lineEnd = text.indexOf('\n', at)
     const image = findImage(text, at, lineEnd < 0 ? text.length : lineEnd)
     if (image) {
@@ -87,7 +82,8 @@ function scanPart(text: string, offset: number, { formulas, dollars }: ScanResul
   }
 }
 
-export const findFormulas = (text: string): FormulaRange[] => scan(text).formulas
+/** 找出一段文字中的公式，供呼叫端對應回原文；不判斷程式碼區塊與行內程式碼，圖片設定見 MarkdownOptions.image */
+export const findFormulas = (text: string, options: ScanOptions = {}): FormulaRange[] => scan(text, options).formulas
 
 /** 公式換成同樣長度的一般字元（保留換行），用來判斷其他語法的記號 */
 export function maskFormulas(text: string, formulas: FormulaRange[]): string {
@@ -101,10 +97,10 @@ export function maskFormulas(text: string, formulas: FormulaRange[]): string {
 }
 
 /** 不屬於公式的 $ 改寫為 \$ */
-export function escapeDollars(text: string): string {
+export function escapeDollars(text: string, options: ScanOptions = {}): string {
   let result = ''
   let last = 0
-  for (const at of scan(text).dollars) {
+  for (const at of scan(text, options).dollars) {
     result += `${text.slice(last, at)}\\`
     last = at
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown, stringifyMarkdown } from './index'
+import { findTables, parseMarkdown, parseTableCell, stringifyMarkdown } from './index'
 import type { MarkdownOptions } from './index'
 
 const enabled: MarkdownOptions = { table: true, strikethrough: true }
@@ -111,4 +111,49 @@ it('隨機組合的 Markdown 輸出再解析後結構不變', () => {
   for (let i = 0; i < 5000; i++) {
     expectStable(Array.from({ length: 1 + (next() % 16) }, () => parts[next() % parts.length]).join(''))
   }
+})
+
+describe('findTables', () => {
+  const show = (text: string, options?: MarkdownOptions) =>
+    findTables(text, options).map(({ start, end, aligns, header, rows }) => ({
+      text: text.slice(start, end),
+      aligns,
+      rows: [header, ...rows].map((row) => row.map((cell) => text.slice(cell.start, cell.end))),
+    }))
+
+  it('表格的範圍、對齊與各儲存格的內容', () => {
+    expect(show('前\n| 甲 | 乙 |\n|---|:-:|\n| 1 \\| 2 |\n|a|b|c|\n後\nd|e\n-|-')).toEqual([
+      {
+        text: '| 甲 | 乙 |\n|---|:-:|\n| 1 \\| 2 |\n|a|b|c|',
+        aligns: ['left', 'center'],
+        rows: [['甲', '乙'], ['1 \\| 2', ''], ['a', 'b', 'c']],
+      },
+      { text: 'd|e\n-|-', aligns: ['left', 'left'], rows: [['d', 'e']] },
+    ])
+  })
+
+  it('cellStart 包含前面的空白；空白與補上的儲存格也有位置', () => {
+    const [{ rows }] = findTables('|a|b|c|\n|-|-|-|\n|  x | |')
+    expect(rows).toEqual([
+      [
+        { start: 19, end: 20, cellStart: 17 },
+        { start: 22, end: 22, cellStart: 22 },
+        { start: 24, end: 24, cellStart: 24 },
+      ],
+    ])
+  })
+
+  it('啟用公式時，公式中的 | 不切開', () => {
+    expect(show('|a|\n|-|\n|$|x|$|', { formula: true })[0].rows[1]).toEqual(['$|x|$'])
+  })
+})
+
+describe('parseTableCell', () => {
+  it('\\| 顯示為 |，位置對應原文', () => {
+    expect(parseTableCell('x \\| **y**').inline).toEqual([
+      { type: 'text', text: 'x ', start: 0, end: 2 },
+      { type: 'text', text: '| ', start: 3, end: 5 },
+      { type: 'bold', start: 5, end: 10, children: [{ type: 'text', text: 'y', start: 7, end: 8 }] },
+    ])
+  })
 })

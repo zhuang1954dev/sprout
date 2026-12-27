@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseInline, parseMarkdown, stringifyMarkdown } from './index'
+import { findFormulas, parseInline, parseMarkdown, stringifyMarkdown } from './index'
 import type { Inline, MarkdownOptions } from './index'
 
 const brief = (node: Inline): unknown => {
@@ -95,6 +95,15 @@ describe('把 \\$ 當成公式記號', () => {
       { type: 'code', text: '\\$b\\$\n' },
       { type: 'quote', children: [{ type: 'code', text: '\\$c\\$\n' }] },
       { content: { source: '$d$' } },
+    ])
+  })
+})
+
+describe('findFormulas', () => {
+  it('公式在原文中的範圍', () => {
+    expect(findFormulas('價 \\$5 $x$\n$$\na\n$$')).toEqual([
+      { start: 6, end: 9, latex: 'x', display: false },
+      { start: 10, end: 17, latex: '\na\n', display: true },
     ])
   })
 })

@@ -190,11 +190,11 @@ describe('splitCodeBlocks', () => {
     const text = '甲\n# 乙\n```js\n# a\n\n```\n```\nb\n```\n\n    ```\n~~~\n沒有結尾'
     const parts = splitCodeBlocks(text)
     expect(parts).toEqual([
-      { code: false, text: '甲\n# 乙' },
-      { code: true, text: '```js\n# a\n\n```' },
-      { code: true, text: '```\nb\n```' },
-      { code: false, text: '\n    ```' },
-      { code: true, text: '~~~\n沒有結尾' },
+      { code: false, closed: false, text: '甲\n# 乙' },
+      { code: true, closed: true, text: '```js\n# a\n\n```' },
+      { code: true, closed: true, text: '```\nb\n```' },
+      { code: false, closed: false, text: '\n    ```' },
+      { code: true, closed: false, text: '~~~\n沒有結尾' },
     ])
     expect(parts.map((part) => part.text).join('\n')).toBe(text)
   })
@@ -223,4 +223,15 @@ it('隨機組合的 Markdown 輸出再解析後結構不變', () => {
   for (let i = 0; i < 5000; i++) {
     expectStable(Array.from({ length: 1 + (next() % 20) }, () => parts[next() % parts.length]).join(''))
   }
+})
+
+describe('程式碼區塊的結尾記號', () => {
+  it('後面有全形空白時不是結尾記號', () => {
+    expect(splitCodeBlocks('```\na\n```　')).toEqual([{ code: true, closed: false, text: '```\na\n```　' }])
+  })
+
+  it('內容有縮排的記號行時，輸出較長的記號', () => {
+    const code: Block = { type: 'code', fence: '```', language: '', text: '  ```\n' }
+    expect(stringifyMarkdown({ blocks: [code] })).toBe('````\n  ```\n````\n')
+  })
 })

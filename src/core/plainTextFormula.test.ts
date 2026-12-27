@@ -149,3 +149,10 @@ describe('程式碼區塊內不轉換公式', () => {
     expect(textToFormula([t('$$a\n```\n$$\n```')] as never)).toEqual([t('$$a\n```\n$$\n```')])
   })
 })
+
+describe('備註行中的行內公式', () => {
+  it('跨行時去掉後續各行的備註記號，不跨到一般行', () => {
+    expect(parseFormulaText('> \\(a\n> b\\)')).toEqual([{ type: 'text', text: '> ' }, { type: 'formula', latex: 'a\nb' }])
+    expect(formulaRanges('> \\(a\nb\\)')).toEqual([])
+  })
+})

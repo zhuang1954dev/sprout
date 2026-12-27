@@ -1,3 +1,6 @@
+import { parseInline as parseMarkdownInline } from '../modules/markdown'
+import type { Inline, InlineContent, MarkdownOptions } from '../modules/markdown'
+
 export type Mark = 'bold' | 'italic' | 'strike' | 'code'
 
 /** 顯示用的一段文字：start 為第一個字在原始文字中的位置，其後各字依序對應 */
@@ -8,42 +11,10 @@ export interface InlineLeaf {
   link?: string
 }
 
-const ESCAPABLE = new Set(['\\', '*', '~', '`', '[', ']', '(', ')', '>'])
 export const SAFE_LINK = /^(https?:\/\/|mailto:|canvas:)\S+$/
-const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
 
-/** 找結尾記號（不跨行）：前一字不是空白；略過跳脫字元與行內程式碼 */
-function findClose(text: string, from: number, limit: number, marker: string): number {
-  for (let j = from; j < limit; j++) {
-    const c = text[j]
-    if (c === '\\' && ESCAPABLE.has(text[j + 1])) {
-      j++
-      continue
-    }
-    if (c === '`') {
-      const end = text.indexOf('`', j + 1)
-      if (end > j && end < limit) j = end
-      continue
-    }
-    if (marker === '*' && c === '*' && text[j + 1] === '*' && j + 1 < limit) {
-      j++
-      continue
-    }
-    if (!text.startsWith(marker, j) || isSpace(text[j - 1]) || j === from) continue
-    if (marker === '**' && text.startsWith('***', j)) return j + 1
-    return j
-  }
-  return -1
-}
-
-/** 找連結文字的 ]（略過跳脫字元） */
-function findLabelEnd(text: string, from: number, limit: number): number {
-  for (let j = from; j < limit; j++) {
-    if (text[j] === '\\' && ESCAPABLE.has(text[j + 1])) j++
-    else if (text[j] === ']') return j
-  }
-  return -1
-}
+/** 節點文字的行內語法：圖片與公式在節點中是獨立片段，不在文字中解析；不安全的網址保留為文字 */
+export const INLINE_OPTIONS: MarkdownOptions = { image: false, strikethrough: true, isLink: (target) => SAFE_LINK.test(target) }
 
 /** 一組行內格式記號：開頭與結尾記號在原始文字中的範圍 */
 export interface MarkPair {
@@ -58,89 +29,71 @@ interface Result {
   pairs: MarkPair[]
 }
 
-function parseRange(text: string, from: number, to: number, marks: Mark[], link: string | undefined, result: Result) {
-  let buffer = ''
-  let bufferStart = from
-  const flush = () => {
-    if (buffer) result.leaves.push({ text: buffer, start: bufferStart, marks, ...(link ? { link } : {}) })
-    buffer = ''
-  }
-  const literal = (c: string, raw: number) => {
-    if (buffer && bufferStart + buffer.length !== raw) flush()
-    if (!buffer) bufferStart = raw
-    buffer += c
-  }
-  const marker = (start: number, end: number) => result.markers.push([start, end])
+const PAIRED = {
+  bold: { mark: 'bold', length: 2 },
+  italic: { mark: 'italic', length: 1 },
+  strikethrough: { mark: 'strike', length: 2 },
+  code: { mark: 'code', length: 1 },
+} as const
 
-  let i = from
-  let limit = -1
-  while (i < to) {
-    // 換到下一行時才重新找行尾，單行很長時不重複搜尋
-    if (i > limit) {
-      const lineEnd = text.indexOf('\n', i)
-      limit = lineEnd < 0 || lineEnd > to ? to : lineEnd
-    }
-    const c = text[i]
-    if (c === '\\' && i + 1 < to && ESCAPABLE.has(text[i + 1])) {
-      marker(i, i + 1)
-      literal(text[i + 1], i + 1)
-      i += 2
-      continue
-    }
-    if (c === '`') {
-      const end = text.indexOf('`', i + 1)
-      if (end > i + 1 && end < limit) {
-        flush()
-        marker(i, i + 1)
-        marker(end, end + 1)
-        result.pairs.push({ mark: 'code', open: [i, i + 1], close: [end, end + 1] })
-        result.leaves.push({ text: text.slice(i + 1, end), start: i + 1, marks: [...marks, 'code'], ...(link ? { link } : {}) })
-        i = end + 1
-        continue
-      }
-    }
-    const pair = (['**', '~~', '*'] as const).find((m) => text.startsWith(m, i))
-    if (pair && !isSpace(text[i + pair.length])) {
-      const end = findClose(text, i + pair.length, limit, pair)
-      if (end > i + pair.length) {
-        flush()
-        marker(i, i + pair.length)
-        marker(end, end + pair.length)
-        const mark: Mark = pair === '**' ? 'bold' : pair === '~~' ? 'strike' : 'italic'
-        result.pairs.push({ mark, open: [i, i + pair.length], close: [end, end + pair.length] })
-        parseRange(text, i + pair.length, end, [...marks, mark], link, result)
-        i = end + pair.length
-        continue
-      }
-    }
-    if (c === '[' && !link) {
-      const labelEnd = findLabelEnd(text, i + 1, limit)
-      const urlEnd = labelEnd > i && text[labelEnd + 1] === '(' ? text.indexOf(')', labelEnd + 2) : -1
-      const url = urlEnd > 0 && urlEnd < limit ? text.slice(labelEnd + 2, urlEnd) : ''
-      if (labelEnd > i + 1 && SAFE_LINK.test(url)) {
-        flush()
-        marker(i, i + 1)
-        marker(labelEnd, urlEnd + 1)
-        parseRange(text, i + 1, labelEnd, marks, url, result)
-        i = urlEnd + 1
-        continue
-      }
-    }
-    literal(c, i)
-    i++
+/** 顯示文字 text 對應到原始文字 raw 的各段；text 是 raw 去掉部分跳脫用的 \ */
+function alignText(text: string, raw: string): { text: string; at: number }[] {
+  if (text === raw) return [{ text, at: 0 }]
+  const parts: { text: string; at: number }[] = []
+  let from = 0
+  let skipped = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === raw[i + skipped]) continue
+    if (i > from) parts.push({ text: text.slice(from, i), at: from + skipped })
+    from = i
+    skipped++
   }
-  flush()
+  parts.push({ text: text.slice(from), at: from + skipped })
+  return parts
 }
 
-function parse(text: string): Result {
+/** 模組的行內片段轉為顯示文字、記號範圍與記號配對；nodes 涵蓋原始文字 source 從 from 開始的一段 */
+function collect(source: string, nodes: Inline[], from: number, marks: Mark[], link: string | undefined, result: Result) {
+  const leaf = (text: string, start: number, leafMarks: Mark[]) =>
+    result.leaves.push({ text, start, marks: leafMarks, ...(link ? { link } : {}) })
+  let last = from
+  for (const node of nodes) {
+    const { start, end } = node
+    // 片段之間沒有涵蓋到的是跳脫用的 \
+    if (start > last) result.markers.push([last, start])
+    last = end
+    if (node.type === 'text') leaf(node.text, start, marks)
+    else if (node.type === 'link') {
+      const labelEnd = node.children.at(-1)!.end
+      result.markers.push([start, start + 1], [labelEnd, end])
+      collect(source, node.children, start + 1, marks, node.url, result)
+    } else if (node.type !== 'image' && node.type !== 'formula') {
+      const { mark, length } = PAIRED[node.type]
+      const open: [number, number] = [start, start + length]
+      const close: [number, number] = [end - length, end]
+      result.markers.push(open, close)
+      result.pairs.push({ mark, open, close })
+      if (node.type === 'code') {
+        for (const { text, at } of alignText(node.text, source.slice(open[1], close[0]))) leaf(text, open[1] + at, [...marks, mark])
+      } else collect(source, node.children, open[1], [...marks, mark], link, result)
+    }
+  }
+}
+
+function convert({ source, inline }: InlineContent): Result {
   const result: Result = { leaves: [], markers: [], pairs: [] }
-  parseRange(text, 0, text.length, [], undefined, result)
+  collect(source, inline, 0, [], undefined, result)
   return result
 }
 
+const parse = (text: string) => convert(parseMarkdownInline(text, INLINE_OPTIONS))
+
+/** 模組的行內解析結果轉為顯示用的文字 */
+export const toLeaves = (content: InlineContent): InlineLeaf[] => convert(content).leaves
+
 /**
  * 解析行內 Markdown：**粗體**、*斜體*、~~刪除線~~、`程式碼`、[文字](網址)；
- * 記號不跨行，網址只接受 http、https、mailto，\ 跳脫記號字元
+ * 記號不跨行，網址只接受 http、https、mailto、canvas，\ 跳脫記號字元
  */
 export function parseInline(text: string): InlineLeaf[] {
   return parse(text).leaves
@@ -154,10 +107,4 @@ export function inlineMarkers(text: string): [number, number][] {
 /** 文字中的行內格式記號配對（粗體、斜體、刪除線、程式碼），外層在前 */
 export function markPairs(text: string): MarkPair[] {
   return parse(text).pairs
-}
-
-/** 顯示文字中的位置換算回原始文字的位置 */
-export function rawOffset(leaves: InlineLeaf[], leafIndex: number, offset: number): number {
-  const leaf = leaves[leafIndex]
-  return leaf ? leaf.start + Math.min(offset, leaf.text.length) : 0
 }
