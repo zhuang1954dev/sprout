@@ -1,7 +1,9 @@
 import { contentEquals } from './content'
+import type { InlineLeaf } from './inlineMarks'
 import { parseInline } from './inlineMarks'
 import type { Canvas, MindFile, Segment } from './model'
 import { DEFAULT_CANVAS_TITLE, nextCanvasTitle } from './operations'
+import { contentBlocks, parseCellInline } from './table'
 
 /** 新畫布的根節點文字 */
 export const NEW_ROOT_TEXT = '中心主題'
@@ -11,8 +13,11 @@ const FORMULA_MARK = '\uE000'
 
 const DEFAULT_TITLE = new RegExp(`^${DEFAULT_CANVAS_TITLE} \\d+$`)
 
-/** 根節點內容對應的畫布名稱：第一行去掉行內格式記號，公式寫成 $latex$，圖片略過；沒有文字時為空字串 */
-export function rootTitle(content: Segment[]): string {
+/** 行首的標題（#）或清單（-）記號，後面要有空白或沒有其他內容 */
+const LINE_MARK = /^\s*(?:#{1,6}|-)(?:\s+|$)/
+
+/** 內容第一行的文字：parse 去掉行內格式記號，公式寫成 $latex$，圖片略過 */
+function firstLine(content: Segment[], parse: (text: string) => string): string {
   const formulas: string[] = []
   const text = content
     .map((segment) => {
@@ -23,11 +28,29 @@ export function rootTitle(content: Segment[]): string {
       return FORMULA_MARK
     })
     .join('')
-  return parseInline(text.split('\n')[0])
-    .map((leaf) => leaf.text)
-    .join('')
+  return parse(text.split('\n')[0])
     .replaceAll(FORMULA_MARK, () => formulas.shift()!)
     .trim()
+}
+
+const leafText = (leaves: InlineLeaf[]) => leaves.map((leaf) => leaf.text).join('')
+
+/**
+ * 根節點內容對應的畫布名稱：第一行去掉行首與行內的格式記號；沒有文字時為空字串。
+ * 第一行起是表格時取標題列各格的文字，是程式碼區塊時取內容的第一行
+ */
+export function rootTitle(content: Segment[]): string {
+  const [first] = contentBlocks(content)
+  if (!first) return ''
+  if (first.type === 'table') {
+    return first.header.cells
+      .map(({ pieces }) => firstLine(pieces.map((piece) => piece.segment), (text) => leafText(parseCellInline(text))))
+      .filter(Boolean)
+      .join(' ')
+  }
+  const segments = first.pieces.map((piece) => piece.segment)
+  if (first.type === 'code') return firstLine(segments, (text) => text)
+  return firstLine(segments, (text) => leafText(parseInline(text.replace(LINE_MARK, ''))))
 }
 
 /** 修改根節點前的畫布名稱與根節點內容 */
