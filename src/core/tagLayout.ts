@@ -49,6 +49,7 @@ export function contentWrapWidth(width: number, chromeX: number, groups: readonl
  * 排列節點內容與膠囊群組：節點內的膠囊在內距內、內容的上下左右；節點外的在框外 4px；
  * 框線上的中線對齊上、下框線，在節點內的一半加 4px 不放內容。chrome 為內距加框線；width 為固定寬度（含 chrome）；
  * note 為展開的備註框，放在節點內、內容與節點內下方膠囊的下方 4px，寬度撐滿節點內部；
+ * content 高度為 0 時（節點沒有文字）不留內容的位置與間隔；
  * contentAlign 為節點的對齊設定，節點內部比內容寬時內容依此靠左、置中或靠右
  */
 export function arrangeTags(content: Size, chrome: { x: number; y: number }, groups: readonly TagGroupSize[], width?: number, note?: Size, contentAlign: TextAlign = 'center'): TagFrame {
@@ -64,11 +65,15 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
   const bandWidth = sidePart(left) + content.width + sidePart(right)
   const bandHeight = Math.max(content.height, left?.height ?? 0, right?.height ?? 0)
   const innerWidth = Math.max(width === undefined ? 0 : width - chrome.x * 2, bandWidth, top?.width ?? 0, bottom?.width ?? 0, note?.width ?? 0)
-  const notePart = note ? note.height + TAG_GAP : 0
-  const innerHeight = topReserve + (top ? top.height + TAG_GAP : 0) + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + notePart + bottomReserve
+  const topPart = top ? top.height + TAG_GAP : 0
+  // 節點內下方膠囊、備註框相對於內容上緣的位置；沒有內容（高度 0）時不留間隔
+  const bottomOffset = bandHeight > 0 ? bandHeight + TAG_GAP : 0
+  const noteOffset = bottomOffset + (bottom ? bottom.height + TAG_GAP : 0)
+  const bodyHeight = note ? noteOffset + note.height : bottom ? bottomOffset + bottom.height : bandHeight
+  const innerHeight = topReserve + topPart + bodyHeight + bottomReserve
   const size = { width: innerWidth + chrome.x * 2, height: innerHeight + chrome.y * 2 }
 
-  const bandY = chrome.y + topReserve + (top ? top.height + TAG_GAP : 0)
+  const bandY = chrome.y + topReserve + topPart
   const middle = innerWidth - sidePart(left) - sidePart(right)
   const contentRect: Rect = {
     x: chrome.x + sidePart(left) + (middle - content.width) * ALIGN_RATIO[contentAlign],
@@ -84,7 +89,7 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
       case 'inside-top':
         return at(aligned(align, chrome.x, innerWidth, w), chrome.y + topReserve)
       case 'inside-bottom':
-        return at(aligned(align, chrome.x, innerWidth, w), bandY + bandHeight + TAG_GAP)
+        return at(aligned(align, chrome.x, innerWidth, w), bandY + bottomOffset)
       case 'inside-left':
         return at(chrome.x, aligned(align, bandY, bandHeight, h))
       case 'inside-right':
@@ -107,7 +112,7 @@ export function arrangeTags(content: Size, chrome: { x: number; y: number }, gro
   const placed = groups.map((group) => ({ placement: group.placement, rect: rectOf(group) }))
   const noteRect: Rect | undefined = note && {
     x: chrome.x,
-    y: bandY + bandHeight + (bottom ? bottom.height + TAG_GAP : 0) + TAG_GAP,
+    y: bandY + noteOffset,
     width: innerWidth,
     height: note.height,
   }

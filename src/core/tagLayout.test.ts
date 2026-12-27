@@ -87,6 +87,19 @@ describe('arrangeTags', () => {
     expect(frame.note).toEqual({ x: 13, y: 7 + 20 + TAG_GAP, width: 100, height: 30 })
   })
 
+  it('內容高度為 0（節點沒有文字）時不留內容的位置與間隔，節點內只有備註框', () => {
+    const frame = arrangeTags({ width: 0, height: 0 }, CHROME, [], undefined, { width: 40, height: 30 })
+    expect(frame.size).toEqual({ width: 40 + 26, height: 30 + 14 })
+    expect(frame.note).toEqual({ x: 13, y: 7, width: 40, height: 30 })
+  })
+
+  it('內容高度為 0 時，節點內下方的膠囊與備註框仍間隔 4px', () => {
+    const frame = arrangeTags({ width: 0, height: 0 }, CHROME, [group('inside-bottom', 40)], undefined, { width: 40, height: 30 })
+    expect(rectOf(frame, 'inside-bottom').y).toBe(7)
+    expect(frame.note!.y).toBe(7 + 18 + TAG_GAP)
+    expect(frame.size.height).toBe(14 + 18 + TAG_GAP + 30)
+  })
+
   it('沒有展開備註時沒有 note', () => {
     expect(arrangeTags(CONTENT, CHROME, []).note).toBeUndefined()
   })
