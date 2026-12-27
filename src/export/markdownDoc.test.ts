@@ -123,7 +123,7 @@ describe('parseMarkdownDoc', () => {
       build([
         [text('物理 '), { type: 'formula', latex: 'x^2' }],
         [
-          [[text('甲\n第二行 $5\n- 清單字\n# 井號\n3. 數字\n```不是程式碼'), image('a')], [[[text('乙')], []]]],
+          [[text('甲\n第二行 $5\n- 清單字\n# 井號\n3. 數字\n``` 不是`程式碼'), image('a')], [[[text('乙')], []]]],
           [[image('a'), text('丙')], []],
         ],
       ]),
@@ -342,5 +342,34 @@ describe('Markdown 區塊公式', () => {
   it('外部 Markdown：$$ 之間有空行時不是公式', () => {
     const tree = parseMarkdownDoc('# 根\n$$\na\n\nb\n$$\n', [])!
     expect(tree.content.some((segment) => segment.type === 'formula')).toBe(false)
+  })
+})
+
+describe('Markdown 程式碼區塊', () => {
+  const words = (content: Segment[]) => content.map((s) => (s.type === 'text' ? s.text : s.type)).join('')
+
+  it('程式碼區塊原樣寫出：保留縮排與空行，區塊內的 #、>、- 不加跳脫', () => {
+    const doc = toMarkdownDoc(build([[text('標題\n```js\n# 註解\n> 引用\n\n  - 項目\n```\n後')], []])).text
+    expect(doc).toBe('# 標題\n```js\n# 註解\n> 引用\n\n  - 項目\n```\n後\n')
+    expect(words(parseMarkdownDoc(doc, [])!.content)).toBe('標題\n```js\n# 註解\n> 引用\n\n  - 項目\n```\n後')
+  })
+
+  it('第一行就是程式碼區塊時標題為空，套用回來後第一行仍是程式碼區塊', () => {
+    const doc = toMarkdownDoc(build([[text('```\nlet a = 1\n```')], [[[text('子')], []]]])).text
+    expect(doc).toBe('#\n```\nlet a = 1\n```\n\n## 子\n')
+    const tree = parseMarkdownDoc(doc, [])!
+    expect(words(tree.content)).toBe('```\nlet a = 1\n```')
+    expect(tree.children.map((child) => words(child.content))).toEqual(['子'])
+  })
+
+  it('沒有結尾記號的程式碼區塊寫出時補上結尾，不延續到下一個節點', () => {
+    const doc = toMarkdownDoc(build([[text('甲\n~~~~\nx')], [[[text('乙')], []]]])).text
+    expect(doc).toBe('# 甲\n~~~~\nx\n~~~~\n\n## 乙\n')
+    expect(parseMarkdownDoc(doc, [])!.children).toHaveLength(1)
+  })
+
+  it('清單項目中的程式碼區塊去掉清單縮排', () => {
+    const tree = parseMarkdownDoc(['# 根', '- 項目', '  ```', '    縮排', '  ```'].join('\n'), [])!
+    expect(words(tree.children[0].content)).toBe('項目\n```\n  縮排\n```')
   })
 })

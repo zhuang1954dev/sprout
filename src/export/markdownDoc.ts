@@ -1,5 +1,7 @@
 import type { ClipNode } from '../core/clipboardTree'
 import { extractTree } from '../core/clipboardTree'
+import { closesFence, openFence } from '../core/codeBlock'
+import type { Fence } from '../core/codeBlock'
 import { normalizeContent } from '../core/content'
 import { normalizeNote } from '../core/note'
 import type { Canvas, ImageSegment, Segment, Tag } from '../core/model'
@@ -120,24 +122,51 @@ export function treeToMarkdown(
     return lines
   }
 
+  /**
+   * 節點內容的各行：一般行去掉前後空白、略過空行並加跳脫；程式碼區塊（含記號行）原樣保留，只去掉行尾空白，沒有結尾記號時補上。
+   * 第一行是程式碼區塊的開頭時，標題為空，整個區塊寫在下方段落
+   */
+  const contentLines = (content: Segment[]): { title: string; body: string[] } => {
+    const lines = linesOf(flattenFirstLine(content))
+    const result: { text: string; code: boolean }[] = []
+    let fence: Fence | null = null
+    for (const line of lines) {
+      if (fence) {
+        if (closesFence(line, fence)) fence = null
+        result.push({ text: trimBlankEnd(line), code: true })
+        continue
+      }
+      fence = openFence(line)
+      result.push(fence ? { text: trimBlankEnd(line), code: true } : { text: line.trim(), code: false })
+    }
+    // 沒有結尾記號的程式碼區塊在節點內延續到最後；寫出時補上結尾，避免延續到後面的節點
+    if (fence) result.push({ text: fence.char.repeat(fence.length), code: true })
+    const [first, ...rest] = result
+    const body = first.code ? result : rest
+    return {
+      title: first.code ? '' : first.text,
+      body: body.filter((line) => line.code || line.text !== '').map((line) => (line.code ? line.text : escapeLine(line.text))),
+    }
+  }
+
   const blocks: { item: boolean; text: string }[] = []
   const stack = [{ node: root, depth: 0 }]
   while (stack.length > 0) {
     const { node, depth } = stack.pop()!
     const id = node.ref
-    const [title, ...rest] = linesOf(flattenFirstLine(node.content)).map((line) => line.trim())
+    const { title, body: rest } = contentLines(node.content)
     const text = [escapeTagLike(title), ...(node.tags ?? []).map((tag) => `#${tag.name}`)].join(' ').trim()
     const first = id !== undefined && anchors.has(id) ? `${text} <a id="${id}"></a>`.trimStart() : text
     // 備註：每行前面加 > ，保留行首縮排
     const note = node.note ? linesOf(node.note).map((line) => trimBlankEnd(line)).map((line) => (line ? `> ${line}` : '>')) : []
-    const body = [...rest.filter((line) => line !== '').map(escapeLine), ...note]
+    const body = [...rest, ...note]
     if (depth <= MAX_HEADING_DEPTH) {
       const heading = `${'#'.repeat(depth + 1)} ${first}`.trimEnd()
       blocks.push({ item: false, text: [heading, ...body].join('\n') })
     } else {
       const indent = INDENT.repeat(depth - MAX_HEADING_DEPTH - 1)
       const item = `${indent}- ${first}`.trimEnd()
-      blocks.push({ item: true, text: [item, ...body.map((line) => `${indent}${INDENT}${line}`)].join('\n') })
+      blocks.push({ item: true, text: [item, ...body.map((line) => (line ? `${indent}${INDENT}${line}` : ''))].join('\n') })
     }
     for (let i = node.children.length - 1; i >= 0; i--) stack.push({ node: node.children[i], depth: depth + 1 })
   }
@@ -177,6 +206,8 @@ interface Draft {
   tags: string[]
   /** 備註的各行（已去掉開頭的 >） */
   note: string[]
+  /** 標題為空，下方段落以程式碼區塊開頭：還原成節點第一行就是程式碼區塊 */
+  codeFirst?: boolean
   /** 空行出現在 lines、note 的第幾行之前（區塊公式不跨過空行） */
   lineBreaks: number[]
   noteBreaks: number[]
@@ -219,7 +250,8 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   let current: Draft | null = null
   let headingDepth = 0
   let listIndents: number[] = []
-  let fence: string | null = null
+  /** 目前的程式碼區塊與開頭記號行的縮排（區塊內各行去掉同樣多的縮排） */
+  let fence: { fence: Fence; indent: number } | null = null
 
   const attach = (depth: number, line: string): number => {
     const { text, tags } = splitTags(line)
@@ -234,18 +266,41 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   }
 
   for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const body = raw.trimStart()
+    if (fence !== null) {
+      // 程式碼區塊內：空行保留，各行去掉開頭記號行的縮排，`#`、`>` 開頭的行不是標題或備註
+      if (closesFence(body, fence.fence)) {
+        fence = null
+        current!.lines.push(body.trimEnd())
+        continue
+      }
+      let at = 0
+      while (at < fence.indent && (raw[at] === ' ' || raw[at] === '\t')) at++
+      current!.lines.push(trimBlankEnd(raw.slice(at)))
+      continue
+    }
     if (raw.trim() === '') {
       const draft = current as Draft | null
       draft?.lineBreaks.push(draft.lines.length)
       draft?.noteBreaks.push(draft.note.length)
       continue
     }
-    const marker = FENCE.exec(raw)?.[1] ?? null
-    const code = fence !== null || marker !== null
-    if (fence === null) fence = marker
-    else if (marker === fence) fence = null
-    const heading = code ? null : HEADING.exec(raw)
-    const item = heading || code ? null : LIST_ITEM.exec(raw)
+    const opened = openFence(body)
+    if (opened) {
+      fence = { fence: opened, indent: raw.length - body.length }
+      if (!root) {
+        root = { lines: [body.trimEnd()], tags: [], note: [], lineBreaks: [], noteBreaks: [], children: [] }
+        stack = [{ draft: root, depth: 0 }]
+        current = root
+        continue
+      }
+      const draft = current!
+      if (draft.lines.length === 1 && draft.lines[0] === '' && draft.note.length === 0) draft.codeFirst = true
+      draft.lines.push(body.trimEnd())
+      continue
+    }
+    const heading = HEADING.exec(raw)
+    const item = heading ? null : LIST_ITEM.exec(raw)
     if (!root) {
       const first = heading ? splitTags(trimBlankEnd(heading[2])) : { text: raw.trim(), tags: [] }
       root = { lines: [first.text], tags: first.tags, note: [], lineBreaks: [], noteBreaks: [], children: [] }
@@ -264,9 +319,9 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
       listIndents.push(indent)
       attach(headingDepth + 1 + level, trimBlankEnd(item[2]))
     } else {
-      const note = code ? null : NOTE_LINE.exec(raw)
+      const note = NOTE_LINE.exec(raw)
       if (note) current!.note.push(trimBlankEnd(note[1]))
-      else current!.lines.push(code ? raw.trim() : unescapeLine(raw.trim()))
+      else current!.lines.push(unescapeLine(raw.trim()))
     }
   }
   if (!root) return null
@@ -284,7 +339,9 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
     return content
   }
   const toClip = (draft: Draft): ClipNode => {
-    const clip: ClipNode = { content: normalizeContent(joinLines(draft.lines, draft.lineBreaks)), style: {}, collapsed: false, children: [] }
+    const lines = draft.codeFirst ? draft.lines.slice(1) : draft.lines
+    const breaks = draft.codeFirst ? draft.lineBreaks.map((at) => at - 1) : draft.lineBreaks
+    const clip: ClipNode = { content: normalizeContent(joinLines(lines, breaks)), style: {}, collapsed: false, children: [] }
     const note = normalizeNote(joinLines(draft.note, draft.noteBreaks))
     if (note) clip.note = note
     if (draft.tags.length > 0) clip.tags = draft.tags.map((name) => ({ name }))

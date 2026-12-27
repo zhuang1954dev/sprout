@@ -358,3 +358,19 @@ describe('分支的標籤', () => {
     expect('width' in pasted.canvas.nodes[pasted.ids[1]]).toBe(false)
   })
 })
+
+describe('outlineTrees 程式碼區塊', () => {
+  const show = (nodes: ClipNode[]): unknown => nodes.map((node) => [node.content.map((s) => (s.type === 'text' ? s.text : s.type)).join(''), show(node.children)])
+
+  it('程式碼區塊整段成為一個節點，保留區塊內的縮排與空行', () => {
+    const trees = outlineTrees([{ type: 'text', text: '說明\n  ```js\n  if (a) {\n\n    b()\n  }\n  ```\n下一行' }])
+    expect(show(trees)).toEqual([
+      ['說明', [['```js\nif (a) {\n\n  b()\n}\n```', []]]],
+      ['下一行', []],
+    ])
+  })
+
+  it('沒有結尾記號時延續到最後', () => {
+    expect(show(outlineTrees([{ type: 'text', text: '```\na\nb' }]))).toEqual([['```\na\nb', []]])
+  })
+})
