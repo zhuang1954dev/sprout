@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { MindMapCanvas } from './components/MindMapCanvas'
 import type { SearchState } from './components/searchState'
@@ -20,6 +20,11 @@ import { MobileSideTabs, SideSwitch } from './components/SideSwitch'
 import { isMobile } from './components/mobile'
 import { DockResizer } from './components/DockResizer'
 import { dockLayout } from './components/dockLayout'
+import { FloatingResizers } from './components/FloatingResizers'
+import { useTitleDrag } from './components/useTitleDrag'
+import { useViewSize } from './components/useViewSize'
+import { FLOATING_DEFAULT, defaultFloatingRect, fitRect } from './core/floatingPanel'
+import type { EditPanelPosition } from './storage/editPanelDock'
 import type { DockSide } from './components/dockLayout'
 import { useEditPanelDock } from './components/useEditPanelDock'
 import { useSideWidth } from './components/useSideWidth'
@@ -78,6 +83,8 @@ const EDIT_BORDER: Record<DockSide, string> = {
   left: 'border-r border-r-line-soft',
   bottom: 'border-t border-t-line-soft',
 }
+/** 桌面浮動的編輯面板：疊在畫布上 */
+const EDIT_FLOATING = 'fixed z-15 box-border rounded-lg border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-lg mobile:border-0'
 
 /** syncing：首次同步中，禁止操作；picking：選擇檔案；ready：已開啟檔案 */
 type Status = 'syncing' | 'picking' | 'ready' | 'error'
@@ -149,6 +156,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [sideWidth, setSideWidth] = useSideWidth()
   const [dock, setDock] = useEditPanelDock()
   const canvasArea = useRef<HTMLElement>(null)
+  const dockArea = useRef<HTMLDivElement>(null)
   const [sideView, setSideViewState] = useState<SideView>('edit')
   const [viewFor, setViewFor] = useState<string | null>(null)
   // 開始編輯時：備註開著為並列（手機不並列），否則只有編輯面板
@@ -169,9 +177,30 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const showEdit = editingNode !== undefined && sideView !== 'note'
   const showNote = NOTE_PANEL && noteOpen && (editingNode === undefined || sideView !== 'edit')
   const sideOpen = showNote || panel === 'style' || panel === 'tag'
-  const editDock: DockSide = dock.position === 'floating' ? 'right' : dock.position
-  const dockProps = { dock: editDock, onDockChange: (position: DockSide) => setDock({ position }) }
   const editing = editingNode !== undefined || editingRelation !== undefined
+  const view = useViewSize()
+  const {
+    drag,
+    handlers: titleDrag,
+    cancel: cancelDrag,
+  } = useTitleDrag({
+    area: dockArea,
+    view,
+    size: dock.floating ?? FLOATING_DEFAULT,
+    onDock: (position) => setDock({ position }),
+    onFloat: (floating) => setDock({ position: 'floating', floating }),
+  })
+  if (drag && !editing) cancelDrag()
+  /** 固定的位置；浮動或拖曳中為 null */
+  const editDock = drag || dock.position === 'floating' ? null : dock.position
+  const floatingRect = editDock ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
+  // 第一次從選單選「浮動」時，依畫布目前的範圍放在右上角
+  const placing = editing && !isMobile() && dock.position === 'floating' && !dock.floating
+  useLayoutEffect(() => {
+    if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
+  })
+  const dockSizes = { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight }
+  const dockProps = { dock: dock.position, onDockChange: (position: EditPanelPosition) => setDock({ position }), titleDrag }
   const viewKey = `${fileId}:${canvasId}:${layout}`
   // 切換畫布或開啟其他檔案時清除搜尋條件
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
@@ -355,11 +384,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             </p>
           )}
           <div
+            ref={dockArea}
             className="relative grid min-h-0 flex-1 mobile:flex"
             style={dockLayout({
               edit: editing ? editDock : null,
               side: sideOpen,
-              sizes: { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight },
+              sizes: dockSizes,
             })}
           >
             <main ref={canvasArea} className="min-h-0 min-w-0 flex-1 [grid-area:canvas]">
@@ -376,7 +406,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
               />
             </main>
             {editing && (
-              <div className={`flex min-h-0 min-w-0 flex-col [grid-area:edit] mobile:contents ${EDIT_BORDER[editDock]}`}>
+              <div
+                className={`flex min-h-0 min-w-0 flex-col mobile:contents ${editDock ? `[grid-area:edit] ${EDIT_BORDER[editDock]}` : EDIT_FLOATING}`}
+                style={floatingRect ? { left: floatingRect.x, top: floatingRect.y, width: floatingRect.width, height: floatingRect.height } : undefined}
+              >
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
                 {editingRelation && (
                   <EditPanel
@@ -398,6 +431,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     {...dockProps}
                   />
                 )}
+                {floatingRect && <FloatingResizers rect={floatingRect} view={view} onChange={(floating) => setDock({ floating })} />}
               </div>
             )}
             {sideOpen && (
@@ -417,6 +451,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 )}
                 {panel === 'style' && <StylePanel store={store} onClose={closePanel} onCoverChange={setCover} />}
                 {panel === 'tag' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
+              </div>
+            )}
+            {drag?.edge && (
+              <div className="pointer-events-none absolute inset-0 z-14 grid mobile:hidden" style={dockLayout({ edit: drag.edge, side: sideOpen, sizes: dockSizes })}>
+                <div data-dock-preview={drag.edge} className="border-2 border-accent bg-accent-tint [grid-area:edit]" />
               </div>
             )}
             {(sideOpen || (editing && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}

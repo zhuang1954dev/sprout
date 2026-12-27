@@ -40,7 +40,8 @@ import { clickedImage } from './clickedImage'
 import { LinkDialog } from './LinkDialog'
 import { isMobile } from './mobile'
 import { DockMenu } from './DockMenu'
-import type { DockSide } from './dockLayout'
+import type { EditPanelPosition } from '../storage/editPanelDock'
+import type { TitleDragHandlers } from './useTitleDrag'
 import { ModeSwitch } from './ModeSwitch'
 import { usePanelMode } from './usePanelMode'
 import { ContentWithNotes } from './ContentWithNotes'
@@ -66,13 +67,14 @@ interface Props {
   tabs?: ReactNode
   /** 編輯關聯線標籤時為該線的 ID；沒有時編輯節點 */
   relationId?: string
-  /** 桌面固定的位置 */
-  dock: DockSide
-  onDockChange: (dock: DockSide) => void
+  /** 桌面的位置 */
+  dock: EditPanelPosition
+  onDockChange: (dock: EditPanelPosition) => void
+  titleDrag: TitleDragHandlers
 }
 
-/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
-export function EditPanel({ store, session, content: initial, tabs, relationId, dock, onDockChange }: Props) {
+/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下或浮動，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
+export function EditPanel({ store, session, content: initial, tabs, relationId, dock, onDockChange, titleDrag }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [mode, saveMode] = usePanelMode()
   const [content, setContent] = useState(() => currentDraft() ?? initial)
@@ -133,7 +135,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   const picked = imageAt === null ? undefined : content[imageAt]
 
   return (
-    <SidePanel ref={ref} title="編輯" onClose={commitEditing} headerExtra={modes} panel="edit" keepFocus fullScreenOnMobile mobileTitle={tabs}>
+    <SidePanel ref={ref} title="編輯" onClose={commitEditing} headerExtra={modes} panel="edit" keepFocus fullScreenOnMobile mobileTitle={tabs} titleDrag={titleDrag}>
       <div className="relative flex h-full flex-col">
         <div className="flex flex-none items-center gap-2 px-4 pt-2 pb-1">
           <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">

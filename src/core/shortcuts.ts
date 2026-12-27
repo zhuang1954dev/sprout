@@ -77,6 +77,7 @@ export type ShortcutAction =
   | 'dockEditRight'
   | 'dockEditLeft'
   | 'dockEditBottom'
+  | 'floatEdit'
   | 'toggleEditingNoteShown'
   | 'confirmTarget'
 
@@ -178,6 +179,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'dockEditRight', context: 'editing', category: 'text', label: '編輯面板固定在右側', defaults: [] },
   { action: 'dockEditLeft', context: 'editing', category: 'text', label: '編輯面板固定在左側', defaults: [] },
   { action: 'dockEditBottom', context: 'editing', category: 'text', label: '編輯面板固定在下方', defaults: [] },
+  { action: 'floatEdit', context: 'editing', category: 'text', label: '編輯面板浮動', defaults: [] },
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
