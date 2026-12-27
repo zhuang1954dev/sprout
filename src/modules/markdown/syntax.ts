@@ -7,10 +7,10 @@ export function openFence(line: string): { fence: string; language: string } | n
   return { fence: match[1], language: match[2].trim() }
 }
 
-/** 結尾記號行：同樣的記號、長度不短於開頭，後面只能有空白 */
+/** 結尾記號行：同樣的記號、長度不短於開頭，後面只能有空白或 tab */
 export function closesFence(line: string, fence: string): boolean {
-  const marker = line.trim()
-  return marker.length >= fence.length && marker === fence[0].repeat(marker.length)
+  const marker = /^(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1]
+  return marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length
 }
 
 /** 段落中的一行開頭會被當成其他區塊時，加上跳脫，例如 `# 不是標題` 寫成 `\# 不是標題` */
@@ -95,19 +95,21 @@ export function findImage(text: string, at: number, limit: number): Extract<Inli
  * 記號行的行首最多 3 個空白；沒有結尾記號時延續到最後
  */
 export function splitCodeBlocks(source: string): CodePart[] {
-  const parts: { code: boolean; lines: string[] }[] = []
+  const parts: { code: boolean; closed: boolean; lines: string[] }[] = []
   const markerOf = (line: string) => /^ {0,3}([`~].*)$/.exec(line)?.[1] ?? ''
   let fence: string | null = null
   for (const line of source.split('\n')) {
     if (fence !== null) {
-      parts[parts.length - 1].lines.push(line)
-      if (closesFence(markerOf(line), fence)) fence = null
+      const block = parts[parts.length - 1]
+      block.lines.push(line)
+      block.closed = closesFence(markerOf(line), fence)
+      if (block.closed) fence = null
       continue
     }
     fence = openFence(markerOf(line))?.fence ?? null
     const last = parts.at(-1)
     if (fence === null && last && !last.code) last.lines.push(line)
-    else parts.push({ code: fence !== null, lines: [line] })
+    else parts.push({ code: fence !== null, closed: false, lines: [line] })
   }
-  return parts.map(({ code, lines }) => ({ code, text: lines.join('\n') }))
+  return parts.map(({ code, closed, lines }) => ({ code, closed, text: lines.join('\n') }))
 }

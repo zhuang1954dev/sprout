@@ -38,11 +38,11 @@ function findClose(text: string, from: number, limit: number, marker: string): n
 }
 
 /** 找連結文字的 ]（略過跳脫字元與圖片） */
-function findLabelEnd(text: string, from: number, limit: number): number {
+function findLabelEnd(text: string, from: number, limit: number, image: boolean): number {
   for (let j = from; j < limit; j++) {
     if (isEscape(text, j)) j++
     else if (text[j] === ']') return j
-    else if (text[j] === '!') j = (findImage(text, j, limit)?.end ?? j + 1) - 1
+    else if (image && text[j] === '!') j = (findImage(text, j, limit)?.end ?? j + 1) - 1
   }
   return -1
 }
@@ -71,6 +71,7 @@ function closeOf({ text, unclosed }: Context, inner: number, limit: number, mark
 
 function parseRange(context: Context, from: number, to: number, inLink: boolean): Inline[] {
   const { source, text, formulas, options, unclosed } = context
+  const { image: images = true, isLink = () => true } = options
   /** 範圍內沒有公式 */
   const isPlain = (start: number, end: number) => formulas.size === 0 || text.slice(start, end) === source.slice(start, end)
   const result: Inline[] = []
@@ -127,7 +128,7 @@ function parseRange(context: Context, from: number, to: number, inLink: boolean)
         continue
       }
     }
-    if (c === '!') {
+    if (images && c === '!') {
       const image = findImage(text, i, limit)
       if (image && isPlain(i, image.end)) {
         add(image)
@@ -136,10 +137,10 @@ function parseRange(context: Context, from: number, to: number, inLink: boolean)
       }
     }
     if (c === '[' && !inLink) {
-      const labelEnd = unclosed.get('[') === limit ? -1 : findLabelEnd(text, i + 1, limit)
+      const labelEnd = unclosed.get('[') === limit ? -1 : findLabelEnd(text, i + 1, limit, images)
       if (labelEnd < 0) unclosed.set('[', limit)
       const target = labelEnd > i + 1 ? findTarget(text, labelEnd + 1, limit) : null
-      if (target && isPlain(labelEnd, target.end)) {
+      if (target && isPlain(labelEnd, target.end) && isLink(source.slice(labelEnd + 2, target.end - 1))) {
         add({ type: 'link', url: target.url, children: parseRange(context, i + 1, labelEnd, true), start: i, end: target.end })
         i = target.end
         continue
@@ -153,7 +154,7 @@ function parseRange(context: Context, from: number, to: number, inLink: boolean)
 
 /** 解析行內語法；\$ 已依選項處理過的內容使用 */
 export function parseInlineContent(source: string, options: MarkdownOptions): Inline[] {
-  const formulas = options.formula ? findFormulas(source) : []
+  const formulas = options.formula ? findFormulas(source, options) : []
   const text = maskFormulas(source, formulas)
   const byStart = new Map(formulas.map((formula) => [formula.start, formula]))
   return parseRange({ source, text, formulas: byStart, options, unclosed: new Map() }, 0, source.length, false)
@@ -165,7 +166,7 @@ export const prepareSource = (text: string, { formula, escapedDollarAsFormula }:
 
 /**
  * 解析行內語法：**粗體**、*斜體*、`程式碼`、[文字](網址)、![替代文字](路徑)，擴充 ~~刪除線~~ 與公式。
- * 記號不跨行，開頭記號後與結尾記號前不能是空白，\ 跳脫記號字元；網址不檢查是否安全。
+ * 記號不跨行，開頭記號後與結尾記號前不能是空白，\ 跳脫記號字元；網址是否安全由呼叫端以 isLink 判斷。
  * 公式優先於其他語法，例如 `$x$` 在行內程式碼的記號之間仍是公式
  */
 export const parseInline: ParseInline = (text, options = {}) => {

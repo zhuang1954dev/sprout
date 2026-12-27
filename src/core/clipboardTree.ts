@@ -1,4 +1,4 @@
-import { closesFence, openFence } from './codeBlock'
+import { codeLineSpans } from './codeBlock'
 import { isNoteField, isSegment, normalizeContent } from './content'
 import { createId } from './id'
 import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
@@ -240,24 +240,23 @@ export function outlineTrees(content: Segment[]): ClipNode[] {
   const roots: ClipNode[] = []
   const stack: { indent: number; node: ClipNode }[] = []
   const lines = splitLines(content)
+  const codes = codeLineSpans(lines.map((line) => lineText(line).trimStart()))
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]
     const first = line[0]
     const indent = first?.type === 'text' ? indentOf(first.text) : 0
-    const fence = openFence(lineText(line).trimStart())
-    if (fence) {
+    const code = codes.get(index)
+    if (code) {
       const raw = lineText(line)
       const width = raw.length - raw.trimStart().length
-      let close = index + 1
-      while (close < lines.length && !closesFence(lineText(lines[close]).trimStart(), fence)) close++
-      const block = lines.slice(index, Math.min(close, lines.length - 1) + 1).map((part) => stripIndent(part, width))
+      const block = lines.slice(index, code.last + 1).map((part) => stripIndent(part, width))
       const joined = block.flatMap((part, i): Segment[] => (i === 0 ? part : [{ type: 'text', text: '\n' }, ...part]))
       const node: ClipNode = { content: normalizeContent(joined), style: {}, collapsed: false, children: [] }
       while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop()
       if (stack.length > 0) stack[stack.length - 1].node.children.push(node)
       else roots.push(node)
       stack.push({ indent, node })
-      index = close
+      index = code.last
       continue
     }
     const trimmed = normalizeContent(

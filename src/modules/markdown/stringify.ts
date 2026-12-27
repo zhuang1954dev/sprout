@@ -3,15 +3,15 @@ import { closesFence, escapeLine, mapOutsideCode } from './syntax'
 import { tableLines } from './table'
 import type { Block, CodeBlock, MarkdownOptions, StringifyMarkdown } from './types'
 
-const trimmedLines = (source: string, { formula }: MarkdownOptions) =>
-  (formula ? escapeDollars(source) : source).split('\n').map((line) => line.trim())
+const trimmedLines = (source: string, options: MarkdownOptions) =>
+  (options.formula ? escapeDollars(source, options) : source).split('\n').map((line) => line.trim())
 
 const nonBlankLines = (source: string, options: MarkdownOptions) => trimmedLines(source, options).filter((line) => line !== '')
 
 function codeLines({ fence, language, text }: CodeBlock): string[] {
   const lines = text === '' ? [] : text.replace(/\n$/, '').split('\n')
   let marker = fence
-  while (lines.some((line) => closesFence(line, marker))) marker += marker[0]
+  while (lines.some((line) => closesFence(line.trimStart(), marker))) marker += marker[0]
   // 語言名稱以記號開頭時隔一個空白，避免和開頭記號連在一起
   const space = language.startsWith(marker[0]) ? ' ' : ''
   return [marker + space + language, ...lines, marker]
@@ -25,7 +25,7 @@ function linesOf(block: Exclude<Block, { type: 'list' }>, options: MarkdownOptio
     case 'paragraph':
       return nonBlankLines(block.content.source, options).map(escapeLine)
     case 'quote':
-      return (options.formula ? mapOutsideCode(block.source, escapeDollars) : block.source)
+      return (options.formula ? mapOutsideCode(block.source, (text) => escapeDollars(text, options)) : block.source)
         .split('\n')
         .map((line) => (line ? `> ${line}` : '>'))
     case 'code':

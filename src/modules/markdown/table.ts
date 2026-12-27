@@ -3,9 +3,9 @@ import { parseInlineContent } from './inline'
 import type { Inline, InlineContent, MarkdownOptions, Table, TableAlign } from './types'
 
 /** 依 `|` 切成去掉前後空白的儲存格（`\|` 與公式中的 `|` 不切）；行首、行尾的 `|` 只是外框。沒有 `|` 時為 null */
-function splitCells(line: string, { formula }: MarkdownOptions): string[] | null {
+function splitCells(line: string, options: MarkdownOptions): string[] | null {
   if (!line.includes('|')) return null
-  const text = formula ? maskFormulas(line, findFormulas(line)) : line
+  const text = options.formula ? maskFormulas(line, findFormulas(line, options)) : line
   const cells: string[] = []
   let start = 0
   for (let i = 0; i < text.length; i++) {
@@ -80,9 +80,9 @@ export function tableLines({ aligns, header, rows }: Table, options: MarkdownOpt
 }
 
 /** 儲存格中會被當成分隔的 `|` 改寫為 `\|` */
-function escapeBars(source: string, { formula }: MarkdownOptions): string {
+function escapeBars(source: string, options: MarkdownOptions): string {
   if (!source.includes('|')) return source
-  const text = formula ? maskFormulas(source, findFormulas(source)) : source
+  const text = options.formula ? maskFormulas(source, findFormulas(source, options)) : source
   let result = ''
   for (let i = 0; i < source.length; i++) {
     if (text[i] === '\\' && text[i + 1] === '|') result += source[i++]

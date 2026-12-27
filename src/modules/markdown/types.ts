@@ -12,7 +12,7 @@ export type Inline = SourceRange &
     | { type: 'bold'; children: Inline[] }
     | { type: 'italic'; children: Inline[] }
     | { type: 'code'; text: string }
-    /** url 為網址原文，是否安全由呼叫端判斷 */
+    /** url 為網址原文，是否安全由呼叫端判斷（見 MarkdownOptions.isLink） */
     | { type: 'link'; url: string; children: Inline[] }
     | { type: 'image'; path: string; alt: string }
     /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$；latex 為記號之間的內容 */
@@ -90,11 +90,17 @@ export interface MarkdownDocument {
 /** splitCodeBlocks 切出的一段：code 為 true 時是程式碼區塊（含記號行） */
 export interface CodePart {
   code: boolean
+  /** 程式碼區塊有結尾記號行；其他文字為 false */
+  closed: boolean
   text: string
 }
 
-/** CommonMark 以外的擴充功能，沒有指定的項目一律關閉 */
+/** 解析選項；CommonMark 以外的擴充功能沒有指定時一律關閉 */
 export interface MarkdownOptions {
+  /** 圖片 ![替代文字](路徑)；設為 false 時 `![` 是一般文字，例如 `![甲](a)` 為文字 `!` 與連結「甲」；預設 true */
+  image?: boolean
+  /** 判斷 [文字](網址) 是否為連結，target 為 ( ) 之間的原文；回傳 false 時整段是一般文字；沒有指定時都是連結 */
+  isLink?: (target: string) => boolean
   /** 公式 $...$、\(...\)、$$...$$、\[...\]，輸出時文字中的 $ 寫成 \$；預設 false */
   formula?: boolean
   /** 解析前先把程式碼區塊以外的 \$ 換成 $（source 也是換過的內容），只在 formula 啟用時有作用；預設 false */

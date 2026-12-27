@@ -91,3 +91,27 @@ it('標題、段落、清單項目的行內內容都帶原文與解析結果', (
   ])
   expect(parseMarkdown('~~a~~', { strikethrough: true }).blocks).toMatchObject([{ content: { inline: [{ type: 'strikethrough' }] } }])
 })
+
+describe('parseInline 選項', () => {
+  it('image 為 false 時 ![ 是一般文字', () => {
+    expect(parseInline('![甲](a)', { image: false }).inline).toEqual([
+      { type: 'text', text: '!', start: 0, end: 1 },
+      { type: 'link', url: 'a', start: 1, end: 7, children: [{ type: 'text', text: '甲', start: 2, end: 3 }] },
+    ])
+  })
+
+  it('image 為 false 時公式可以包含 ![', () => {
+    const [formula] = parseInline('$a![x](b)c$', { image: false, formula: true }).inline
+    expect(formula).toMatchObject({ type: 'formula', latex: 'a![x](b)c' })
+  })
+
+  it('isLink 回傳 false 時整段是一般文字，其中的記號照常解析', () => {
+    const targets: string[] = []
+    const isLink = (target: string) => {
+      targets.push(target)
+      return false
+    }
+    expect(parseInline('[甲](<b c>) [乙](x*y) z*', { isLink }).inline.map((node) => node.type)).toEqual(['text', 'italic'])
+    expect(targets).toEqual(['<b c>', 'x*y'])
+  })
+})
