@@ -1,4 +1,4 @@
-import { splitCodeBlocks } from '../modules/markdown'
+import { splitCodeBlocks } from '@zhuang1954dev/markdown'
 
 /** 各行中的程式碼區塊：開頭記號行 → 最後一行與是否有結尾記號（沒有時延續到最後） */
 export function codeLineSpans(lines: string[]): Map<number, { last: number; closed: boolean }> {

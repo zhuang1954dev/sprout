@@ -44,21 +44,24 @@ Sprout 中可給其他工具重用的功能以「模組」開發，目標是模�
 ## 6. 邊界檢查
 
 - §3 與 §4 的 import 限制以自動檢查驗證，納入 `npm test`；違反時檢查失敗，不可跳過或關閉檢查。
+- 只有 `src/modules/` 內有模組時需要；目前沒有模組，檢查已移除。建立下一個模組時，從 #476 的 commit 取回 `src/modules/boundary.test.ts`，並把其中的 `markdown` 換成新模組。
 - 例：`src/components/MarkdownPanel.tsx` 引用 `src/modules/markdown/parse.ts` 時，檢查失敗並列出違規的檔案與 import。
 
 ## 7. 獨立成 repo 的流程
 
 1. 搬出條件：模組在 Sprout 內通過 §6 的邊界檢查，且 Sprout 只透過入口與轉接層使用該模組。
-2. 新 repo：以模組名稱命名，建立時使用 private。
-3. 發佈方式：待確認（例如 private npm package、GitHub Packages、git submodule）。
-4. 版本號：待確認。
-5. Sprout 引用方式：改為依賴發佈後的套件，刪除 Sprout 內的模組目錄，轉接層的 import 改指向套件。
-6. 搬出後，該模組的開發在新 repo 進行；§8 的狀態改為「已獨立」並附 repo 名稱。
+2. 新 repo：以模組名稱命名，建立時使用 private；套件名稱為 `@zhuang1954dev/<模組名稱>`。
+3. git 歷史：保留模組目錄的 commit、作者與日期，標題中的 issue 編號改寫成完整名稱，例如 `(#482)` 改成 `(zhuang1954dev/sprout#482)`（#497）。
+4. 發佈方式：在新 repo 執行 `npm pack` 打包成 `.tgz`，放進 Sprout 的 `vendor/`（[ADR 0017](../../docs/adr/0017-vendored-module-package.md)）。Sprout 是 public repo，放進來的版本會公開。
+5. 版本號：語意化版本，從 `0.1.0` 開始；只修正錯誤加第三碼，新增或變更 API 加第二碼，升到 `1.0.0` 的時間由使用者決定（#495）。
+6. Sprout 引用方式：`package.json` 以 `file:` 依賴打包檔，刪除 Sprout 內的模組目錄，import 改指向套件，例如 `import { parseMarkdown } from '@zhuang1954dev/markdown'`。
+7. 更新版本：把新的打包檔放進 `vendor/`、刪除舊檔，執行 `npm install ./vendor/<打包檔>`，和呼叫端的修改放在同一個 commit。
+8. 搬出後，該模組的開發在新 repo 進行；§8 的狀態改為「已獨立」並附 repo 名稱。
 
 ## 8. 模組清單
 
 | 模組 | 用途 | 狀態 |
 |---|---|---|
-| `markdown` | Markdown 與標準文件結構（標題、段落、清單、引用、程式碼區塊、圖片）互轉；行內語法（粗體、斜體、行內程式碼、連結）同時提供原文與解析結果；擴充功能：公式、表格、刪除線 | 開發中 |
+| `markdown` | Markdown 與標準文件結構（標題、段落、清單、引用、程式碼區塊、圖片）互轉；行內語法（粗體、斜體、行內程式碼、連結）同時提供原文與解析結果；擴充功能：公式、表格、刪除線 | 已獨立（[zhuang1954dev/markdown](https://github.com/zhuang1954dev/markdown)） |
 
 狀態：`規劃中`（尚未搬入模組目錄）、`開發中`（在 Sprout 內，通過邊界檢查）、`已獨立`（已搬到獨立 repo）。

@@ -1,5 +1,5 @@
-import { findTables, parseTableCell, splitCodeBlocks } from '../modules/markdown'
-import type { CellRange } from '../modules/markdown'
+import { findTables, parseTableCell, splitCodeBlocks } from '@zhuang1954dev/markdown'
+import type { CellRange } from '@zhuang1954dev/markdown'
 import { INLINE_OPTIONS, toLeaves } from './inlineMarks'
 import type { InlineLeaf } from './inlineMarks'
 import type { Segment, TextAlign } from './model'

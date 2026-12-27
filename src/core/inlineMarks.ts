@@ -1,5 +1,5 @@
-import { parseInline as parseMarkdownInline } from '../modules/markdown'
-import type { Inline, InlineContent, MarkdownOptions } from '../modules/markdown'
+import { parseInline as parseMarkdownInline } from '@zhuang1954dev/markdown'
+import type { Inline, InlineContent, MarkdownOptions } from '@zhuang1954dev/markdown'
 
 export type Mark = 'bold' | 'italic' | 'strike' | 'code'
 

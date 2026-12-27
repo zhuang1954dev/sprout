@@ -5,8 +5,8 @@ import { normalizeNote } from '../core/note'
 import type { Canvas, ImageSegment, Segment, Tag } from '../core/model'
 import { formulaToText } from '../core/plainTextFormula'
 import { normalizeTagName } from '../core/tags'
-import { parseInline, parseMarkdown, splitCodeBlocks, stringifyMarkdown } from '../modules/markdown'
-import type { Block, CodeBlock, Heading, Inline, ListItem } from '../modules/markdown'
+import { parseInline, parseMarkdown, splitCodeBlocks, stringifyMarkdown } from '@zhuang1954dev/markdown'
+import type { Block, CodeBlock, Heading, Inline, ListItem } from '@zhuang1954dev/markdown'
 
 /** 標題最多 6 級：根節點為 #，第 5 層為 ######，更深改為清單 */
 const MAX_HEADING_DEPTH = 5

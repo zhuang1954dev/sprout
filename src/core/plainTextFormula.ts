@@ -1,5 +1,5 @@
-import { findFormulas } from '../modules/markdown'
-import type { FormulaRange } from '../modules/markdown'
+import { findFormulas } from '@zhuang1954dev/markdown'
+import type { FormulaRange } from '@zhuang1954dev/markdown'
 import { codeBlockRanges, textParts } from './codeBlock'
 import { contentEquals, normalizeContent } from './content'
 import type { Segment } from './model'
