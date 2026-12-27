@@ -15,7 +15,7 @@ export type Inline = SourceRange &
     /** url 為網址原文，是否安全由呼叫端判斷 */
     | { type: 'link'; url: string; children: Inline[] }
     | { type: 'image'; path: string; alt: string }
-    /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$ */
+    /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$；latex 為記號之間的內容 */
     | { type: 'formula'; latex: string; display: boolean }
     | { type: 'strikethrough'; children: Inline[] }
   )
@@ -68,12 +68,13 @@ export interface CodeBlock {
 
 export type TableAlign = 'left' | 'center' | 'right'
 
-/** 需啟用 table 擴充功能 */
+/** 需啟用 table 擴充功能；儲存格的 source 保留 `\|`，inline 中為 `|` */
 export interface Table {
   type: 'table'
   /** 各欄對齊，數量等於 header */
   aligns: TableAlign[]
   header: InlineContent[]
+  /** 各列的儲存格，比 header 少時補空白；比 header 多的保留在後面，不屬於任何一欄 */
   rows: InlineContent[][]
 }
 
@@ -85,9 +86,9 @@ export interface MarkdownDocument {
 
 /** CommonMark 以外的擴充功能，沒有指定的項目一律關閉 */
 export interface MarkdownOptions {
-  /** 公式 $...$、$$...$$；預設 false */
+  /** 公式 $...$、\(...\)、$$...$$、\[...\]，輸出時文字中的 $ 寫成 \$；預設 false */
   formula?: boolean
-  /** 把 \$ 當成公式記號，只在 formula 啟用時有作用；預設 false */
+  /** 解析前先把程式碼區塊以外的 \$ 換成 $（source 也是換過的內容），只在 formula 啟用時有作用；預設 false */
   escapedDollarAsFormula?: boolean
   /** GFM 表格；預設 false */
   table?: boolean

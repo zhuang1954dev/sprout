@@ -22,3 +22,46 @@ export function unescapeLine(line: string): string {
   if (/^\\(#|>|[-*+](\s|$)|```|~~~)/.test(line)) return line.slice(1)
   return line.replace(/^(\d+)\\([.)])(?=\s|$)/, '$1$2')
 }
+
+/** 去掉行首最多 max 層的 `>`，回傳去掉幾層與剩下的文字 */
+function stripQuotes(line: string, max: number): { depth: number; rest: string } {
+  let rest = line.trimStart()
+  let depth = 0
+  while (depth < max && rest.startsWith('>')) {
+    rest = rest.slice(1).trimStart()
+    depth++
+  }
+  return { depth, rest }
+}
+
+/** 轉換程式碼區塊（含引用中的）以外的文字；記號行與區塊內容不變 */
+export function mapOutsideCode(source: string, convert: (text: string) => string): string {
+  const parts: string[] = []
+  let outside: string[] = []
+  let open: { fence: string; depth: number } | null = null
+  const flush = () => {
+    if (outside.length > 0) parts.push(convert(outside.join('\n')))
+    outside = []
+  }
+  for (const line of source.split('\n')) {
+    if (open) {
+      const { depth, rest } = stripQuotes(line, open.depth)
+      if (depth === open.depth) {
+        if (closesFence(rest, open.fence)) open = null
+        parts.push(line)
+        continue
+      }
+      // 離開引用時，引用中的程式碼區塊結束
+      open = null
+    }
+    const { depth, rest } = stripQuotes(line, Infinity)
+    const fence = openFence(rest)?.fence
+    if (fence) {
+      flush()
+      open = { fence, depth }
+      parts.push(line)
+    } else outside.push(line)
+  }
+  flush()
+  return parts.join('\n')
+}
