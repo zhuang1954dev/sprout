@@ -1,15 +1,24 @@
+/** 片段在所屬 InlineContent.source 中的範圍 [start, end)，含記號 */
+export interface SourceRange {
+  start: number
+  end: number
+}
+
 /** 行內片段：前六種為 CommonMark，formula、strikethrough 需啟用擴充功能 */
-export type Inline =
-  | { type: 'text'; text: string }
-  | { type: 'bold'; children: Inline[] }
-  | { type: 'italic'; children: Inline[] }
-  | { type: 'code'; text: string }
-  /** url 為網址原文，是否安全由呼叫端判斷 */
-  | { type: 'link'; url: string; children: Inline[] }
-  | { type: 'image'; path: string; alt: string }
-  /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$ */
-  | { type: 'formula'; latex: string; display: boolean }
-  | { type: 'strikethrough'; children: Inline[] }
+export type Inline = SourceRange &
+  (
+    /** text 等於原文的 [start, end)；跳脫用的 \ 不屬於任何片段，前後分成兩段 */
+    | { type: 'text'; text: string }
+    | { type: 'bold'; children: Inline[] }
+    | { type: 'italic'; children: Inline[] }
+    | { type: 'code'; text: string }
+    /** url 為網址原文，是否安全由呼叫端判斷 */
+    | { type: 'link'; url: string; children: Inline[] }
+    | { type: 'image'; path: string; alt: string }
+    /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$ */
+    | { type: 'formula'; latex: string; display: boolean }
+    | { type: 'strikethrough'; children: Inline[] }
+  )
 
 /** 行內內容，輸出時以 source 為準：例如原文 `**重要** 事項`，解析結果為粗體「重要」與文字「 事項」 */
 export interface InlineContent {
