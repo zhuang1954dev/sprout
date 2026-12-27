@@ -1,0 +1,90 @@
+/** 行內片段：前六種為 CommonMark，formula、strikethrough 需啟用擴充功能 */
+export type Inline =
+  | { type: 'text'; text: string }
+  | { type: 'bold'; children: Inline[] }
+  | { type: 'italic'; children: Inline[] }
+  | { type: 'code'; text: string }
+  /** url 為網址原文，是否安全由呼叫端判斷 */
+  | { type: 'link'; url: string; children: Inline[] }
+  | { type: 'image'; path: string; alt: string }
+  /** display 為 true 時是區塊公式 $$...$$，否則為行內公式 $...$ */
+  | { type: 'formula'; latex: string; display: boolean }
+  | { type: 'strikethrough'; children: Inline[] }
+
+/** 行內內容：例如原文 `**重要** 事項`，解析結果為粗體「重要」與文字「 事項」 */
+export interface InlineContent {
+  source: string
+  inline: Inline[]
+}
+
+export interface Heading {
+  type: 'heading'
+  level: 1 | 2 | 3 | 4 | 5 | 6
+  content: InlineContent
+}
+
+export interface Paragraph {
+  type: 'paragraph'
+  content: InlineContent
+}
+
+export interface ListItem {
+  children: Block[]
+}
+
+export interface List {
+  type: 'list'
+  ordered: boolean
+  items: ListItem[]
+}
+
+export interface Quote {
+  type: 'quote'
+  children: Block[]
+}
+
+export interface CodeBlock {
+  type: 'code'
+  /** 開頭記號後面的語言名稱，沒有時為空字串 */
+  language: string
+  /** 記號行之間的原文 */
+  text: string
+}
+
+export type TableAlign = 'left' | 'center' | 'right'
+
+/** 需啟用 table 擴充功能 */
+export interface Table {
+  type: 'table'
+  /** 各欄對齊，數量等於 header */
+  aligns: TableAlign[]
+  header: InlineContent[]
+  rows: InlineContent[][]
+}
+
+export type Block = Heading | Paragraph | List | Quote | CodeBlock | Table
+
+export interface MarkdownDocument {
+  blocks: Block[]
+}
+
+/** CommonMark 以外的擴充功能，沒有指定的項目一律關閉 */
+export interface MarkdownOptions {
+  /** 公式 $...$、$$...$$；預設 false */
+  formula?: boolean
+  /** 把 \$ 當成公式記號，只在 formula 啟用時有作用；預設 false */
+  escapedDollarAsFormula?: boolean
+  /** GFM 表格；預設 false */
+  table?: boolean
+  /** GFM 刪除線 ~~文字~~；預設 false */
+  strikethrough?: boolean
+}
+
+/** 解析整份 Markdown */
+export type ParseMarkdown = (text: string, options?: MarkdownOptions) => MarkdownDocument
+
+/** 只解析一段行內內容 */
+export type ParseInline = (source: string, options?: MarkdownOptions) => InlineContent
+
+/** 文件結構輸出為 Markdown */
+export type StringifyMarkdown = (document: MarkdownDocument, options?: MarkdownOptions) => string
