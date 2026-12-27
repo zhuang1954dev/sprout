@@ -1,0 +1,61 @@
+# 模組化開發
+
+Sprout 中可給其他工具重用的功能以「模組」開發，目標是模組目錄能整包搬到獨立 repo，不需改寫模組內的程式。本檔為 Sprout 專屬，不同步到 `claude-config`。
+
+## 1. 目的與適用範圍
+
+- 適用：會被其他工具重用的功能，清單見 §8。例：Markdown 與樹狀資料的互轉。
+- 不適用：只服務 Sprout 的程式（畫面、store、IndexedDB 存取、同步），維持 `CLAUDE.md`「目錄結構」的分層。
+- 新功能要不要做成模組，在 `/req` 規劃時提出，確認後才列入 §8。
+
+## 2. 模組位置
+
+- 模組目錄：待確認（例如 `src/modules/<模組名稱>/`）。
+- 一個模組一個目錄，目錄名稱即模組名稱，使用英文 kebab-case。
+
+## 3. 對外介面
+
+- 每個模組只有一個入口檔（`index.ts`），只匯出對外公開的函式與型別。
+- 模組外的程式只能從入口 import，不可直接引用模組內的其他檔案。
+  - 可以：`import { parseMarkdown } from '../modules/markdown'`
+  - 不可以：`import { parseMarkdown } from '../modules/markdown/parse'`
+- 入口匯出的函式與型別即模組的 API；變更 API 時，同一個 commit 更新所有呼叫端。
+
+## 4. 依賴方向
+
+- 模組只可依賴：同模組內的檔案、其他模組的入口、模組自己的第三方套件。
+- 模組不可 import Sprout 的 `src/core/`、`src/store/`、`src/components/`、`src/storage/`、`src/export/`、`src/sync/`。
+  - 例：Markdown 模組不可使用 `src/core/model.ts` 的 `Canvas`，改用模組自己定義的樹狀型別。
+- Sprout 專屬的轉換放在 Sprout 端的轉接層，由轉接層呼叫模組。
+  - 例：`Canvas` 轉成模組的樹狀型別、畫布連結 `[[畫布名稱]]` 的解析與還原、標籤顏色。
+  - 轉接層位置：待確認。
+
+## 5. 模組內容要求
+
+- 純邏輯，不依賴 React、DOM、IndexedDB 或瀏覽器 API。
+- 模組能否包含 UI 元件：待確認。
+- 型別由模組自己定義，不引用 Sprout 的型別。
+- 每個對外函式都要有單元測試，測試檔放在模組目錄內，只透過入口測試對外行為。
+- 介面文字（錯誤訊息等）由呼叫端提供或轉換，模組不寫死顯示給使用者的文字。
+
+## 6. 邊界檢查
+
+- §3 與 §4 的 import 限制以自動檢查驗證，納入 `npm test`；違反時檢查失敗，不可跳過或關閉檢查。
+- 例：`src/components/MarkdownPanel.tsx` 引用 `src/modules/markdown/parse.ts` 時，檢查失敗並列出違規的檔案與 import。
+
+## 7. 獨立成 repo 的流程
+
+1. 搬出條件：模組在 Sprout 內通過 §6 的邊界檢查，且 Sprout 只透過入口與轉接層使用該模組。
+2. 新 repo：以模組名稱命名，建立時使用 private。
+3. 發佈方式：待確認（例如 private npm package、GitHub Packages、git submodule）。
+4. 版本號：待確認。
+5. Sprout 引用方式：改為依賴發佈後的套件，刪除 Sprout 內的模組目錄，轉接層的 import 改指向套件。
+6. 搬出後，該模組的開發在新 repo 進行；§8 的狀態改為「已獨立」並附 repo 名稱。
+
+## 8. 模組清單
+
+| 模組 | 用途 | 狀態 |
+|---|---|---|
+| `markdown` | Markdown 與樹狀資料互轉 | 規劃中 |
+
+狀態：`規劃中`（尚未搬入模組目錄）、`開發中`（在 Sprout 內，通過邊界檢查）、`已獨立`（已搬到獨立 repo）。
