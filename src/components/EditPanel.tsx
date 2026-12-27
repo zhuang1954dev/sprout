@@ -336,6 +336,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       case 'convertTable':
         actions.convertTable()
         break
+      case 'codeBlock':
+        actions.insertCodeBlock()
+        break
       case 'toggleEditFocus':
         toggleEditFocus('panel')
         break

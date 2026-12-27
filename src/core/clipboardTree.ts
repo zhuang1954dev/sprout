@@ -1,3 +1,4 @@
+import { closesFence, openFence } from './codeBlock'
 import { isNoteField, isSegment, normalizeContent } from './content'
 import { createId } from './id'
 import type { Canvas, MindNode, NodeStyle, Segment, Tag } from './model'
@@ -220,13 +221,45 @@ function indentOf(text: string): number {
   return width
 }
 
-/** 內容依行轉成分支：每行一個節點，縮排較深的行成為上一行的子節點，空行略過 */
+const lineText = (line: Segment[]) => line.map((segment) => (segment.type === 'text' ? segment.text : '\uFFFC')).join('')
+
+/** 去掉行首最多 count 個空白或 tab */
+function stripIndent(line: Segment[], count: number): Segment[] {
+  const [first, ...rest] = line
+  if (first?.type !== 'text') return line
+  let at = 0
+  while (at < count && at < first.text.length && (first.text[at] === ' ' || first.text[at] === '\t')) at++
+  return [{ type: 'text', text: first.text.slice(at) }, ...rest]
+}
+
+/**
+ * 內容依行轉成分支：每行一個節點，縮排較深的行成為上一行的子節點，空行略過；
+ * 程式碼區塊（``` 或 ~~~ 到結尾記號，沒有結尾時到最後）整段成為一個節點，各行去掉開頭記號行的縮排
+ */
 export function outlineTrees(content: Segment[]): ClipNode[] {
   const roots: ClipNode[] = []
   const stack: { indent: number; node: ClipNode }[] = []
-  for (const line of splitLines(content)) {
+  const lines = splitLines(content)
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
     const first = line[0]
     const indent = first?.type === 'text' ? indentOf(first.text) : 0
+    const fence = openFence(lineText(line).trimStart())
+    if (fence) {
+      const raw = lineText(line)
+      const width = raw.length - raw.trimStart().length
+      let close = index + 1
+      while (close < lines.length && !closesFence(lineText(lines[close]).trimStart(), fence)) close++
+      const block = lines.slice(index, Math.min(close, lines.length - 1) + 1).map((part) => stripIndent(part, width))
+      const joined = block.flatMap((part, i): Segment[] => (i === 0 ? part : [{ type: 'text', text: '\n' }, ...part]))
+      const node: ClipNode = { content: normalizeContent(joined), style: {}, collapsed: false, children: [] }
+      while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop()
+      if (stack.length > 0) stack[stack.length - 1].node.children.push(node)
+      else roots.push(node)
+      stack.push({ indent, node })
+      index = close
+      continue
+    }
     const trimmed = normalizeContent(
       line.map((segment, i) => {
         if (segment.type !== 'text') return segment

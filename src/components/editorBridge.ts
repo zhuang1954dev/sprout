@@ -16,6 +16,7 @@ export interface InputEditor {
   insertContent?(content: Segment[]): void
   convertNote?(mode: NoteConvertMode): void
   convertTable?(): void
+  insertCodeBlock?(): void
   focus?(): void
   /** 結束輸入法選字，把選字的結果算成一次輸入 */
   settle?(): void
