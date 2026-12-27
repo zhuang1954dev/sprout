@@ -1,8 +1,9 @@
-import { closesFence, escapeLine } from './syntax'
-import type { Block, CodeBlock, StringifyMarkdown } from './types'
+import { escapeDollars } from './formula'
+import { closesFence, escapeLine, mapOutsideCode } from './syntax'
+import type { Block, CodeBlock, MarkdownOptions, StringifyMarkdown } from './types'
 
-const nonBlankLines = (source: string) =>
-  source
+const nonBlankLines = (source: string, { formula }: MarkdownOptions) =>
+  (formula ? escapeDollars(source) : source)
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '')
@@ -17,14 +18,16 @@ function codeLines({ fence, language, text }: CodeBlock): string[] {
 }
 
 /** 清單以外的區塊寫成的各行 */
-function linesOf(block: Exclude<Block, { type: 'list' }>): string[] {
+function linesOf(block: Exclude<Block, { type: 'list' }>, options: MarkdownOptions): string[] {
   switch (block.type) {
     case 'heading':
-      return [`${'#'.repeat(block.level)} ${nonBlankLines(block.content.source).join(' ')}`.trimEnd()]
+      return [`${'#'.repeat(block.level)} ${nonBlankLines(block.content.source, options).join(' ')}`.trimEnd()]
     case 'paragraph':
-      return nonBlankLines(block.content.source).map(escapeLine)
+      return nonBlankLines(block.content.source, options).map(escapeLine)
     case 'quote':
-      return block.source.split('\n').map((line) => (line ? `> ${line}` : '>'))
+      return (options.formula ? mapOutsideCode(block.source, escapeDollars) : block.source)
+        .split('\n')
+        .map((line) => (line ? `> ${line}` : '>'))
     case 'code':
       return codeLines(block)
     case 'table':
@@ -43,7 +46,7 @@ function needsBlank(previous: Block, next: Block, inItem: boolean): boolean {
 type Task = { block: Block; indent: string; previous?: Block; inItem: boolean } | { marker: string; indent: string; children: Block[] }
 
 /** 文件結構輸出為 Markdown；標題、段落與程式碼區塊之間不空行，清單項目之間不空行 */
-export const stringifyMarkdown: StringifyMarkdown = ({ blocks }) => {
+export const stringifyMarkdown: StringifyMarkdown = ({ blocks }, options = {}) => {
   const output: string[] = []
   // 以堆疊取代遞迴，層級很深的清單也能輸出
   const tasks: Task[] = []
@@ -65,7 +68,7 @@ export const stringifyMarkdown: StringifyMarkdown = ({ blocks }) => {
       const [first] = children
       if (first?.type === 'paragraph') {
         // 項目的第一行一律是文字，不需要跳脫
-        const [title = '', ...rest] = nonBlankLines(first.content.source)
+        const [title = '', ...rest] = nonBlankLines(first.content.source, options)
         write([`${marker} ${title}`.trimEnd()], indent)
         write(rest.map(escapeLine), inner)
         push(children, inner, true, 1)
@@ -79,7 +82,7 @@ export const stringifyMarkdown: StringifyMarkdown = ({ blocks }) => {
     if (previous && needsBlank(previous, block, inItem)) output.push('')
     if (block.type === 'list') {
       for (let i = block.items.length - 1; i >= 0; i--) tasks.push({ ...block.items[i], indent })
-    } else write(linesOf(block), indent)
+    } else write(linesOf(block, options), indent)
   }
   return output.length > 0 ? `${output.join('\n')}\n` : ''
 }

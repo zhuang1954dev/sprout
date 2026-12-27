@@ -1,6 +1,6 @@
-import { parseInline } from './inline'
+import { parseInlineContent, prepareSource } from './inline'
 import { closesFence, openFence, unescapeLine } from './syntax'
-import type { Block, CodeBlock, Heading, List, MarkdownOptions, Paragraph, ParseMarkdown, Quote } from './types'
+import type { Block, CodeBlock, Heading, InlineContent, List, MarkdownOptions, Paragraph, ParseMarkdown, Quote } from './types'
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*))?$/
 const LIST_ITEM = /^([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/
@@ -18,7 +18,8 @@ interface OpenItem {
 }
 
 /** 解析一層區塊；引用的內容不在這裡解析，由呼叫端依 source 處理 */
-function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, options?: MarkdownOptions): Quote[] {
+function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, options: MarkdownOptions): Quote[] {
+  const inlineOf = (text: string): InlineContent => ({ source: text, inline: parseInlineContent(text, options) })
   const quotes: Quote[] = []
   const paragraphs: { block: Paragraph; lines: string[] }[] = []
   const items: OpenItem[] = []
@@ -85,7 +86,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
       const parent = items.findLast((item) => item.indent < indent)
       if (indent - (parent?.content ?? 0) <= 3) {
         const level = heading[1].length as Heading['level']
-        containerAt(indent).push({ type: 'heading', level, content: parseInline((heading[2] ?? '').trim(), options) })
+        containerAt(indent).push({ type: 'heading', level, content: inlineOf((heading[2] ?? '').trim()) })
         paragraph = null
         continue
       }
@@ -113,7 +114,7 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
   }
   if (code) closeCode()
 
-  for (const { block, lines } of paragraphs) block.content = parseInline(lines.join('\n'), options)
+  for (const { block, lines } of paragraphs) block.content = inlineOf(lines.join('\n'))
   quotes.forEach((block, i) => (block.source = quoteLines[i].join('\n')))
   return quotes
 }
@@ -126,9 +127,9 @@ function parseBlocks(source: string, blocks: Block[], quotesAllowed: boolean, op
  * - 引用只包含 `>` 開頭的行
  * - 標題結尾的 `#` 保留為文字
  */
-export const parseMarkdown: ParseMarkdown = (text, options) => {
+export const parseMarkdown: ParseMarkdown = (text, options = {}) => {
   const blocks: Block[] = []
-  let level = parseBlocks(text.replace(/\r\n?/g, '\n'), blocks, true, options)
+  let level = parseBlocks(prepareSource(text.replace(/\r\n?/g, '\n'), options), blocks, true, options)
   for (let depth = 1; level.length > 0; depth++) {
     level = level.flatMap((quote) => parseBlocks(quote.source, quote.children, depth < MAX_QUOTE_DEPTH, options))
   }
