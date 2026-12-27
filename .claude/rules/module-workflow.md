@@ -30,7 +30,7 @@ Sprout 中可給其他工具重用的功能以「模組」開發，目標是模�
   - 例：Markdown 模組只處理 CommonMark 語法；公式 `$...$` 是擴充功能；行尾 `#標籤` 是 Sprout 的用法，放在轉接層。
 - Sprout 專屬的轉換放在 Sprout 端的轉接層，由轉接層呼叫模組。
   - 例：文件結構與心智圖節點樹的互轉、引用 `> ` 轉成備註、行尾 `#標籤`、錨點 `<a id>`、畫布連結的解析與還原。
-  - 轉接層位置：待確認。
+  - 轉接層位置：放在 Sprout 原本負責該功能的分層。例：Markdown 的轉接層為 `src/export/markdownDoc.ts`、`src/export/markdownCanvases.ts`。
 
 ## 5. 模組內容要求
 
