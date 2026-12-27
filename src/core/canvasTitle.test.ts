@@ -21,6 +21,29 @@ describe('rootTitle', () => {
     expect(rootTitle([])).toBe('')
     expect(rootTitle([image, { type: 'text', text: '\n說明' }])).toBe('')
   })
+
+  it('去掉開頭的 # 與 - 記號；不是記號的保留', () => {
+    expect(rootTitle(textContent('# 專案'))).toBe('專案')
+    expect(rootTitle(textContent('###### **專案**規劃'))).toBe('專案規劃')
+    expect(rootTitle(textContent('- 項目\n- 其他'))).toBe('項目')
+    expect(rootTitle([{ type: 'text', text: '- ' }, { type: 'formula', latex: 'x^2' }])).toBe('$x^2$')
+    expect(['#專案', '-5 度', '1. 甲', '\\# 專案'].map((text) => rootTitle(textContent(text)))).toEqual(['#專案', '-5 度', '1. 甲', '\\# 專案'])
+  })
+
+  it('表格取標題列各格的文字，以空白連接', () => {
+    expect(rootTitle(textContent('| **項目** | 數量 |\n|---|---|\n| 蘋果 | 3 |'))).toBe('項目 數量')
+    expect(rootTitle(textContent('| a\\|b | | c |\n|---|---|---|'))).toBe('a|b c')
+    expect(rootTitle(textContent('甲 | 乙'))).toBe('甲 | 乙')
+  })
+
+  it('程式碼區塊取內容第一行，不解析格式記號', () => {
+    expect(rootTitle(textContent('```js\nlet a = 1\nlet b\n```'))).toBe('let a = 1')
+    expect(rootTitle(textContent('~~~\n  # **註解**\n~~~'))).toBe('# **註解**')
+  })
+
+  it('只有記號沒有內容時為空字串', () => {
+    expect(['#', '- ', '```\n```', '|  |  |\n|---|---|'].map((text) => rootTitle(textContent(text)))).toEqual(['', '', '', ''])
+  })
 })
 
 describe('followRootTitle', () => {
