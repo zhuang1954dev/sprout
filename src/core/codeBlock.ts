@@ -69,3 +69,13 @@ export function codeBlockRanges(text: string): CodeRange[] {
     return [{ start: first.start, end: last.end, fences: (closed ? [first, last] : [first]).map(({ start, end }): [number, number] => [start, end]) }]
   })
 }
+
+/** 以新文字取代 [start, end) 時，新文字是否在程式碼區塊裡 */
+export function insertsIntoCode(text: string, start: number, end: number): boolean {
+  return insideCode(`${text.slice(0, start)}x${text.slice(end)}`, start, start + 1)
+}
+
+/** [start, end) 是否都在同一個程式碼區塊裡 */
+export function insideCode(text: string, start: number, end: number): boolean {
+  return codeBlockRanges(text).some((code) => start >= code.start && end <= code.end)
+}

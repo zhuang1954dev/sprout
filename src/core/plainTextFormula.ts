@@ -71,6 +71,11 @@ export function textToFormula(content: Segment[]): Segment[] {
   )
 }
 
+/** 公式轉為 $latex$（區塊公式為 $$latex$$）文字，其他文字原樣保留；用於程式碼區塊 */
+export function formulaSource(content: Segment[]): Segment[] {
+  return convertToText(content, false)
+}
+
 /**
  * 公式轉為 $latex$（區塊公式為 $$latex$$）文字，供編輯器以文字修改；
  * 原有文字會被誤判為公式時（或 escapeAll），文字中的 $ 改寫為 \$，轉回後仍是錢號

@@ -8,7 +8,8 @@ import { convertToTable } from '../core/tableConvert'
 import { insertCodeBlock } from '../core/codeBlockConvert'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
-import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
+import { insertsIntoCode, insideCode } from '../core/codeBlock'
+import { editableOffset, formulaSource, formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { EditorStore } from '../store/editorStore'
 import { currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
@@ -180,13 +181,17 @@ export function createActions(
     return range
   }
 
+  /** 以新內容取代 range 時，新內容是否在程式碼區塊裡 */
+  const intoCode = (range: Range) => insertsIntoCode(unitText(root()), ...units(range))
+
   /** 插入內容（公式轉為 $...$ 文字），游標移到插入內容之後 */
   /** 插入位置在備註行時，多行區塊公式的每一行補上 `> `，仍留在備註中 */
   const sourceFor = (content: Segment[], range: Range): Segment[] => {
     const text = unitText(root())
     const at = unitsAt(root(), range.startContainer, range.startOffset)
-    if (!text.startsWith('>', text.lastIndexOf('\n', at - 1) + 1)) return formulaToText(content, true)
-    const [first, ...rest] = formulaToText([{ type: 'text', text: '> ' }, ...content], true)
+    const toSource = intoCode(range) ? formulaSource : (value: Segment[]) => formulaToText(value, true)
+    if (!text.startsWith('>', text.lastIndexOf('\n', at - 1) + 1)) return toSource(content)
+    const [first, ...rest] = toSource([{ type: 'text', text: '> ' }, ...content])
     const head = first.type === 'text' ? first.text.slice(2) : ''
     return head ? [{ type: 'text', text: head }, ...rest] : rest
   }
@@ -494,7 +499,8 @@ export function createActions(
       if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return
       const range = selection.getRangeAt(0)
       if (!root().contains(range.commonAncestorContainer)) return
-      const content = textToFormula(contentFromDom(range.cloneContents()))
+      const selected = contentFromDom(range.cloneContents())
+      const content = insideCode(unitText(root()), ...units(range)) ? selected : textToFormula(selected)
       const text = plainText(content)
       const fileId = currentFile(store.getState()).id
       data.setData('text/plain', text)
@@ -525,7 +531,9 @@ export function createActions(
         later(storeImage(save, file).then((image) => [image]))
         return
       }
-      tracker.operate('other', () => insert(textSegments(data.getData('text/html'), data.getData('text/plain')), range))
+      const text = data.getData('text/plain')
+      const segments: Segment[] = intoCode(range) ? [{ type: 'text', text }] : textSegments(data.getData('text/html'), text)
+      tracker.operate('other', () => insert(segments, range))
     },
   }
 }
