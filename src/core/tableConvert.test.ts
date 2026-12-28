@@ -39,13 +39,13 @@ describe('convertToTable', () => {
   })
 
   it('都是備註行時保留 >；混合時不轉換', () => {
-    expect(convert('> a b\n>\n>1 2')).toBe('> | a | b |\n> |---|---|\n> | 1 | 2 |')
+    expect(convert('> a b\n> \n> 1 2')).toBe('> | a | b |\n> |---|---|\n> | 1 | 2 |')
     expect(convert('a b\n> 1 2')).toBeNull()
   })
 
   it('沒有文字或已經是表格時不轉換', () => {
     expect(convert(' \n')).toBeNull()
-    expect(convert('>')).toBeNull()
+    expect(convert('> ')).toBeNull()
     expect(convert('| a | b |\n|---|---|\n| 1 | 2 |')).toBeNull()
     expect(convert('> | a |\n> |---|')).toBeNull()
   })

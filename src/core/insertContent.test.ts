@@ -27,8 +27,10 @@ describe('insertContent', () => {
     expect(insert('> a|b\n> c|d\ne', '1\n2')).toBe('> a1\n> 2|d\ne')
   })
 
-  it('備註行：本來就以 > 開頭的行不重複加；游標在記號之前時不加', () => {
+  it('備註行：本來就以「> 」開頭的行不重複加，沒有空格的 > 是文字；游標在記號之前時不加', () => {
     expect(insert('> |\n> z', '甲\n> 乙')).toBe('> 甲\n> 乙|\n> z')
+    expect(insert('> |', '甲\n>乙')).toBe('> 甲\n> >乙|')
+    expect(insert('x|', '\n>乙')).toBe('x\n>乙|')
     expect(insert('|> z', '1\n2')).toBe('1\n2|> z')
   })
 

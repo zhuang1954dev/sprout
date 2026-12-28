@@ -16,9 +16,9 @@ function sliceUnits(content: Segment[], from: number, to: number): Segment[] {
   })
 }
 
-/** 第二行起補上「> 」；已經以 > 開頭的行不重複加 */
+/** 第二行起補上「> 」；已經以「> 」開頭的行不重複加 */
 const continueNote = (content: Segment[]): Segment[] =>
-  content.map((segment) => (segment.type === 'text' ? { type: 'text', text: segment.text.replace(/\n(?!>)/g, '\n> ') } : segment))
+  content.map((segment) => (segment.type === 'text' ? { type: 'text', text: segment.text.replace(/\n(?!> )/g, '\n> ') } : segment))
 
 /**
  * 編輯器內容（公式已是 $...$）中，以 inserted 取代 [start, end)（編輯器單位），caret 為插入內容之後的位置。

@@ -1,6 +1,7 @@
 import type { Segment } from './model'
 import { isNoteLine, joinLines, splitLines, unitLength } from './noteLines'
 import type { Line } from './noteLines'
+import { NOTE_MARKER } from './noteMarker'
 
 const text = (value: string): Segment => ({ type: 'text', text: value })
 
@@ -32,10 +33,10 @@ const lineStarts = (lines: Line[]) => {
   return starts
 }
 
-/** 只有備註記號（`>` 或 `> `）或沒有字 */
+/** 只有備註記號或沒有字 */
 const onlyMarker = (line: Line, note: boolean) => {
   const value = line.map((segment) => (segment.type === 'text' ? segment.text : '\uFFFC')).join('')
-  return note ? value === '>' || value === '> ' : value === ''
+  return value === (note ? NOTE_MARKER : '')
 }
 
 /**

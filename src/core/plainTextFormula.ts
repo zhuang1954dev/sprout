@@ -1,3 +1,4 @@
+import { isNoteText } from './noteMarker'
 import { findFormulas } from '@zhuang1954dev/markdown'
 import type { FormulaRange } from '@zhuang1954dev/markdown'
 import { codeBlockRanges, textParts } from './codeBlock'
@@ -100,7 +101,7 @@ function escapeDollars(content: Segment[], texts: (string | null)[]): (string | 
 
 /**
  * 每個片段在編輯器中的文字（圖片為 null）。
- * 備註行（行首為 >）中的多行區塊公式，換行後補上 `> `，讓每一行仍是備註行
+ * 備註行中的多行區塊公式，換行後補上 `> `，讓每一行仍是備註行
  */
 function sources(content: Segment[], escape: boolean): (string | null)[] {
   let lineStart = true
@@ -110,7 +111,7 @@ function sources(content: Segment[], escape: boolean): (string | null)[] {
       segment.text.split('\n').forEach((part, i) => {
         if (i > 0) lineStart = true
         if (lineStart && part) {
-          noteLine = part.startsWith('>')
+          noteLine = isNoteText(part)
           lineStart = false
         }
       })

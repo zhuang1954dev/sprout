@@ -1,3 +1,4 @@
+import { NOTE_MARKER, isNoteText } from './noteMarker'
 import { splitCodeBlocks } from '@zhuang1954dev/markdown'
 
 /** 各行中的程式碼區塊：開頭記號行 → 最後一行與是否有結尾記號（沒有時延續到最後） */
@@ -35,15 +36,15 @@ interface TextPart {
 }
 
 /**
- * 把文字切成程式碼區塊與其他文字。行首的 `>` 與其後一個空白是備註記號，判斷記號時不算在內；
+ * 把文字切成程式碼區塊與其他文字。行首的 `> ` 是備註記號，判斷記號時不算在內；
  * 備註行與一般行分開處理，程式碼區塊與公式都不會跨到另一種行
  */
 export function textParts(text: string): TextPart[] {
   const runs: { note: boolean; lines: TextLine[] }[] = []
   let start = 0
   for (const line of text.split('\n')) {
-    const note = line.startsWith('>')
-    const marker = note ? (line.startsWith('> ') ? 2 : 1) : 0
+    const note = isNoteText(line)
+    const marker = note ? NOTE_MARKER.length : 0
     const end = start + line.length
     if (runs.at(-1)?.note !== note) runs.push({ note, lines: [] })
     runs[runs.length - 1].lines.push({ start, end, bodyStart: start + marker, body: line.slice(marker) })

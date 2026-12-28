@@ -2,6 +2,7 @@ import { normalizeContent } from './content'
 import type { Canvas, MindNode, Relation, Segment } from './model'
 import { setNote, setNoteType } from './note'
 import type { NoteTarget } from './note'
+import { NOTE_MARKER, isNoteText } from './noteMarker'
 import { updateContent } from './operations'
 import { formulaToText } from './plainTextFormula'
 import { relationsOf, updateRelation } from './relations'
@@ -37,7 +38,7 @@ export function joinLines(lines: Line[]): Segment[] {
 
 const firstText = (line: Line) => (line[0]?.type === 'text' ? line[0].text : '')
 
-export const isNoteLine = (line: Line) => firstText(line).startsWith('>')
+export const isNoteLine = (line: Line) => isNoteText(firstText(line))
 
 export const isBlankLine = (line: Line) => line.every((segment) => segment.type === 'text' && segment.text.trim() === '')
 
@@ -49,14 +50,14 @@ function replaceStart(line: Line, n: number, replacement: string): Line {
   return text ? [{ type: 'text', text }, ...rest] : rest
 }
 
-/** 內容中是否有以 `>` 開頭的行 */
+/** 內容中是否有備註行 */
 export function hasNoteLines(content: Segment[]): boolean {
   return splitLines(content).some(isNoteLine)
 }
 
 /**
- * 結束編輯時拆出備註：以 `>` 開頭的行去掉第一個 `>` 與其後一個空白存成備註，不相連的幾組之間以空行隔開；
- * 其餘的行是節點文字，緊鄰 `>` 行的空行不保留；行首 `\>` 留在節點文字（顯示為 `>`）。
+ * 結束編輯時拆出備註：以 `> ` 開頭的行去掉記號存成備註，不相連的幾組之間以空行隔開；
+ * 其餘的行是節點文字，緊鄰 `>` 行的空行不保留；`>` 後面沒有空格、行首 `\>` 的行留在節點文字。
  * 例：「需求分析」、空行、`> 訪談`、空行、`> 預算` → 節點文字「需求分析」，備註「訪談」、空行、「預算」
  */
 export function splitNoteLines(content: Segment[]): { content: Segment[]; note: Segment[] } {
@@ -78,7 +79,7 @@ export function splitNoteLines(content: Segment[]): { content: Segment[]; note: 
     if (kinds[i] === 'note') {
       if (!inGroup && note.length > 0) note.push([])
       inGroup = true
-      note.push(replaceStart(line, firstText(line).startsWith('> ') ? 2 : 1, ''))
+      note.push(replaceStart(line, NOTE_MARKER.length, ''))
       return
     }
     inGroup = false
@@ -87,10 +88,10 @@ export function splitNoteLines(content: Segment[]): { content: Segment[]; note: 
   return { content: joinLines(body), note: joinLines(note) }
 }
 
-/** 進入編輯時把備註接在節點文字之後：中間空一行，每行開頭加 `> `，空行寫成 `>` */
+/** 進入編輯時把備註接在節點文字之後：中間空一行，每行（含空行）開頭加 `> ` */
 export function mergeNoteLines(content: Segment[], note: Segment[] | undefined): Segment[] {
   if (!note || note.length === 0) return content
-  const noteLines = splitLines(note).map((line) => (isBlankLine(line) ? [{ type: 'text' as const, text: '>' }] : replaceStart(line, 0, '> ')))
+  const noteLines = splitLines(note).map((line) => (isBlankLine(line) ? [{ type: 'text' as const, text: NOTE_MARKER }] : replaceStart(line, 0, NOTE_MARKER)))
   const body = content.length > 0 ? [...splitLines(content), []] : []
   return joinLines([...body, ...noteLines])
 }
@@ -114,7 +115,7 @@ export function imageOrder(content: Segment[]): number[] {
       segment.text.split('\n').forEach((part, i) => {
         if (i > 0) lineStart = true
         if (lineStart && part) {
-          noteLine = part.startsWith('>')
+          noteLine = isNoteText(part)
           lineStart = false
         }
       })

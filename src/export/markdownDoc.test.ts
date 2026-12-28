@@ -299,6 +299,14 @@ describe('Markdown 標籤', () => {
     expect(tree.children[0].content).toEqual([text('登入\n說明')])
   })
 
+  it('節點文字中沒有空格的 > 往返不變；Markdown 中的 >乙 仍是備註（#512）', () => {
+    for (const body of ['甲\n>乙', '甲\n>', '甲\n>> 乙', '甲\n\\> 乙']) {
+      const doc = toMarkdownDoc(build([[text(body)], []]))
+      expect(parseMarkdownDoc(doc.text, doc.images)).toMatchObject({ content: [text(body)] })
+    }
+    expect(parseMarkdownDoc('# 甲\n\n>乙', [])).toMatchObject({ content: [text('甲')], note: [text('乙')] })
+  })
+
   it('第一行最後本來就以 # 開頭時加上跳脫，往返不變成標籤', () => {
     const canvas = build([[text('根 #1')], [[[text('#甲')], []], [[text('a \\#b')], []]]])
     const doc = toMarkdownDoc(canvas)
