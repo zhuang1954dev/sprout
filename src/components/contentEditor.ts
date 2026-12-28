@@ -1,7 +1,7 @@
 import type { IndentDirection } from '../core/lineIndent'
 import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
-import { noteBackspace, noteNewLine } from '../core/noteLineEdit'
+import { caretAfterMarker, caretBeforeNote, noteBackspace, noteDelete, noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
 import { convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
@@ -391,6 +391,25 @@ export function createActions(
       tracker.operate('delete', () => apply(result))
       return true
     },
+    /** 在行尾按 Delete、下一行是備註行：連同記號移除，回傳是否已處理 */
+    deleteForward(): boolean {
+      if (done) return false
+      const result = noteDelete(unitText(root()), ...units(currentRange()))
+      if (!result) return false
+      tracker.operate('delete', () => apply(result))
+      return true
+    },
+    /** 以 move（規則見 core/noteLineEdit）算出游標的新位置並移過去，回傳是否已處理；有選取文字時不處理 */
+    moveCaret(move: (text: string, pos: number) => number | null): boolean {
+      const selection = window.getSelection()
+      if (done || !selection?.isCollapsed || !root().contains(selection.anchorNode)) return false
+      const next = move(unitText(root()), units(currentRange())[0])
+      if (next === null) return false
+      const caret = rangeAtUnits(root(), next)
+      placeCaretAt(caret)
+      revealRange(root(), caret)
+      return true
+    },
     indent(direction: IndentDirection) {
       if (done) return
       tracker.operate('other', () => {
@@ -502,9 +521,37 @@ export function createActions(
 
 export type ContentEditorActions = ReturnType<typeof createActions>
 
-/** 刪除前一個字（含手機鍵盤的刪除鍵）時，先交給備註記號的 Backspace 規則 */
-export function noteBackspaceListener(actions: ContentEditorActions) {
-  return (e: InputEvent) => {
-    if (e.inputType === 'deleteContentBackward' && !e.isComposing && actions.backspace()) e.preventDefault()
+/** 編輯區中隱藏的備註記號：游標不停在記號之前，刪除時移除記號（含手機鍵盤的刪除鍵）；回傳停止函式 */
+export function listenNoteMarker(el: HTMLElement, actions: ContentEditorActions): () => void {
+  /** 按住滑鼠或手指時可能正要拖曳選取，放開後才移動游標 */
+  let pressing = false
+  let composing = false
+  const keepAfter = () => {
+    if (!pressing && !composing && document.activeElement === el) actions.moveCaret(caretAfterMarker)
+  }
+  const listeners: [EventTarget, string, (e: Event) => void][] = [
+    [document, 'selectionchange', keepAfter],
+    [el, 'pointerdown', () => { pressing = true }],
+    ...['pointerup', 'pointercancel'].map((type): [EventTarget, string, () => void] => [window, type, () => {
+      pressing = false
+      keepAfter()
+    }]),
+    [el, 'compositionstart', () => { composing = true }],
+    [el, 'compositionend', () => { composing = false }],
+    [el, 'keydown', (event) => {
+      const e = event as KeyboardEvent
+      if (e.key !== 'ArrowLeft' || e.shiftKey || e.metaKey || e.isComposing) return
+      if (actions.moveCaret(caretBeforeNote)) e.preventDefault()
+    }],
+    [el, 'beforeinput', (event) => {
+      const e = event as InputEvent
+      if (e.isComposing) return
+      if (e.inputType === 'deleteContentBackward' && actions.backspace()) e.preventDefault()
+      if (e.inputType === 'deleteContentForward' && actions.deleteForward()) e.preventDefault()
+    }],
+  ]
+  for (const [target, type, listener] of listeners) target.addEventListener(type, listener)
+  return () => {
+    for (const [target, type, listener] of listeners) target.removeEventListener(type, listener)
   }
 }

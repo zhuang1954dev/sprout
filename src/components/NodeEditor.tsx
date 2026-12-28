@@ -13,7 +13,7 @@ import { currentCanvas, currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
 import { contentToHtml } from './contentDom'
 import type { LinkTarget, SaveImage } from './contentEditor'
-import { createActions, hydrateImages, noteBackspaceListener, padImages, placeCaret, skipPadding } from './contentEditor'
+import { createActions, hydrateImages, listenNoteMarker, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
 import { formatMarker } from './inlineFormats'
 import { runShortcutCommand } from './shortcutCommands'
@@ -106,8 +106,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     placeCaret(el, content, pos)
     actions.saveSelection()
     document.addEventListener('selectionchange', actions.saveSelection)
-    const onBeforeInput = noteBackspaceListener(actions)
-    el.addEventListener('beforeinput', onBeforeInput)
+    const stopNoteMarker = listenNoteMarker(el, actions)
     const target: NoteTarget = { kind: 'node', id: nodeId }
     const unregister = registerEditor({
       ...actions,
@@ -122,7 +121,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     return () => {
       detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
-      el.removeEventListener('beforeinput', onBeforeInput)
+      stopNoteMarker()
       unregisterFocus()
       unregister()
       clearFormulaHighlight(el)
