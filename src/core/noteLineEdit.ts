@@ -1,4 +1,5 @@
 import type { AutoNumberResult } from './autoNumber'
+import { NOTE_MARKER, isNoteText } from './noteMarker'
 
 function lineStartOf(text: string, pos: number): number {
   return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1
@@ -9,11 +10,8 @@ function lineEndOf(text: string, pos: number): number {
   return end === -1 ? text.length : end
 }
 
-/** 行首備註記號的長度：「> 」為 2、「>」為 1，不是備註行為 0 */
-function markerLength(line: string): number {
-  if (!line.startsWith('>')) return 0
-  return line.startsWith('> ') ? 2 : 1
-}
+/** 行首備註記號的長度，不是備註行為 0 */
+const markerLength = (line: string) => (isNoteText(line) ? NOTE_MARKER.length : 0)
 
 export interface NoteLineRange {
   /** 整行（不含換行） */
@@ -22,7 +20,7 @@ export interface NoteLineRange {
   marker: [number, number]
 }
 
-/** 編輯器文字中每個備註行（以 > 開頭）的範圍 */
+/** 編輯器文字中每個備註行的範圍 */
 export function noteLineRanges(text: string): NoteLineRange[] {
   const result: NoteLineRange[] = []
   let start = 0

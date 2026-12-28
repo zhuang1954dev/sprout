@@ -2,6 +2,7 @@ import { markPairs } from './inlineMarks'
 import { linksIn } from './linkSyntax'
 import type { Segment } from './model'
 import { isBlankLine, isNoteLine, joinLines, splitLines, unitLength } from './noteLines'
+import { NOTE_MARKER } from './noteMarker'
 import type { Line } from './noteLines'
 import { formulaRanges, textToFormula } from './plainTextFormula'
 import { contentBlocks } from './table'
@@ -57,15 +58,15 @@ function cellsOf(line: Line): Cell[] {
 
 const text = (value: string): Segment => ({ type: 'text', text: value })
 
-/** 去掉備註行開頭的 `>` */
+/** 去掉備註行開頭的 `> ` */
 function withoutMarker(line: Line): Line {
   const [first, ...rest] = line
-  return first?.type === 'text' ? [text(first.text.slice(1)), ...rest] : line
+  return first?.type === 'text' ? [text(first.text.slice(NOTE_MARKER.length)), ...rest] : line
 }
 
 /**
  * 編輯器內容中把第 first 到 last 行轉為 Markdown 表格：每行一列、依空白切成儲存格，第一列為標題，空行略過；
- * 標題的欄數比其他列少時補空白欄。都是備註行時保留 `>`。
+ * 標題的欄數比其他列少時補空白欄。都是備註行時保留 `> `。
  * 同時有一般行與備註行、沒有文字、或已經是表格時回傳 null。caret 為表格最後一列行尾的位置（編輯器單位）
  */
 export function convertToTable(content: Segment[], first: number, last: number): { content: Segment[]; caret: number } | null {

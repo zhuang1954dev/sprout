@@ -20,8 +20,8 @@ describe('splitNoteLines', () => {
     expect(splitNoteLines(text('> 開頭\n甲\n> 中間\n乙'))).toEqual({ content: text('甲\n乙'), note: text('開頭\n\n中間') })
   })
 
-  it('只去掉第一個 > 與其後一個空白', () => {
-    expect(splitNoteLines(text('甲\n>> 上限\n>沒有空白')).note).toEqual(text('> 上限\n沒有空白'))
+  it('只去掉第一個「> 」；> 後面沒有空格的行是節點文字', () => {
+    expect(splitNoteLines(text('甲\n>乙\n>\n>> 丙\n> > 上限'))).toEqual({ content: text('甲\n>乙\n>\n>> 丙'), note: text('> 上限') })
   })
 
   it('行首 \\> 留在節點文字，不成為備註', () => {
@@ -39,8 +39,8 @@ describe('splitNoteLines', () => {
 })
 
 describe('mergeNoteLines', () => {
-  it('備註接在節點文字之後，中間空一行，空行寫成 >', () => {
-    expect(mergeNoteLines(text('需求分析'), text('訪談\n\n預算'))).toEqual(text('需求分析\n\n> 訪談\n>\n> 預算'))
+  it('備註接在節點文字之後，中間空一行，空行寫成「> 」', () => {
+    expect(mergeNoteLines(text('需求分析'), text('訪談\n\n預算'))).toEqual(text('需求分析\n\n> 訪談\n> \n> 預算'))
   })
 
   it('沒有備註時原樣回傳；節點文字是空的時只有備註行', () => {
@@ -62,7 +62,7 @@ describe('mergeNoteLines', () => {
 describe('hasNoteLines', () => {
   it('有以 > 開頭的行時為 true', () => {
     expect(hasNoteLines(text('甲\n> 乙'))).toBe(true)
-    expect(hasNoteLines(text('甲 > 乙\n\\> 丙'))).toBe(false)
+    expect(hasNoteLines(text('甲 > 乙\n\\> 丙\n>丁'))).toBe(false)
   })
 })
 

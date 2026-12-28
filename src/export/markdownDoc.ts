@@ -241,8 +241,8 @@ function trimBlankEnd(line: string): string {
 
 const trimLines = (text: string) => text.split('\n').map(trimBlankEnd).join('\n')
 
-/** 段落中以 > 開頭的行原本寫成 \>；節點文字保留跳脫（顯示為 >），避免變成備註行 */
-const keepQuoteEscape = (source: string) => source.replace(/^>/gm, '\\>')
+/** 段落中以 > 開頭的行原本寫成 \>；後面有空格時節點文字保留跳脫（顯示為 >），避免變成備註行，沒有空格時還原成 > */
+const keepQuoteEscape = (source: string) => source.replace(/^> /gm, '\\> ')
 
 /** 各部分以換行接起來 */
 const joinParts = (parts: Segment[][]): Segment[] =>
