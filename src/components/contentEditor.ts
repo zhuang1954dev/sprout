@@ -6,10 +6,11 @@ import type { NoteConvertMode } from '../core/noteLines'
 import { convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
 import { insertCodeBlock } from '../core/codeBlockConvert'
+import { insertContent } from '../core/insertContent'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { insertsIntoCode, insideCode } from '../core/codeBlock'
-import { editableOffset, formulaSource, formulaToText, textToFormula } from '../core/plainTextFormula'
+import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { EditorStore } from '../store/editorStore'
 import { currentFile } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
@@ -74,12 +75,6 @@ export function placeCaret(el: HTMLElement, content: Segment[], pos: ContentPos 
 
 export function hydrateImages(el: HTMLElement, load: LoadImage) {
   el.querySelectorAll<HTMLElement>('[data-asset-id]').forEach((span) => hydrateImage(span, load))
-}
-
-function atomOf(segment: Segment): Node {
-  const template = document.createElement('template')
-  template.innerHTML = contentToHtml([segment])
-  return template.content.firstChild!
 }
 
 /** 位置所在的行號（從 0 起算） */
@@ -153,14 +148,6 @@ export function createActions(
   )
   const update = () => tracker.input()
 
-  const nodesFor = (segments: Segment[]): Node[] =>
-    segments.map((segment) => {
-      if (segment.type === 'text') return document.createTextNode(segment.text)
-      const atom = atomOf(segment)
-      if (atom instanceof HTMLElement && segment.type === 'image') hydrateImage(atom, load)
-      return atom
-    })
-
   const placeCaretAt = (range: Range) => {
     saved = range
     if (document.activeElement !== root()) return
@@ -184,41 +171,16 @@ export function createActions(
   /** 以新內容取代 range 時，新內容是否在程式碼區塊裡 */
   const intoCode = (range: Range) => insertsIntoCode(unitText(root()), ...units(range))
 
-  /** 插入內容（公式轉為 $...$ 文字），游標移到插入內容之後 */
-  /** 插入位置在備註行時，多行區塊公式的每一行補上 `> `，仍留在備註中 */
-  const sourceFor = (content: Segment[], range: Range): Segment[] => {
-    const text = unitText(root())
-    const at = unitsAt(root(), range.startContainer, range.startOffset)
-    const toSource = intoCode(range) ? formulaSource : (value: Segment[]) => formulaToText(value, true)
-    if (!text.startsWith('>', text.lastIndexOf('\n', at - 1) + 1)) return toSource(content)
-    const [first, ...rest] = toSource([{ type: 'text', text: '> ' }, ...content])
-    const head = first.type === 'text' ? first.text.slice(2) : ''
-    return head ? [{ type: 'text', text: head }, ...rest] : rest
-  }
-
+  /** 以 content 取代 range（規則見 core/insertContent），游標移到插入內容之後 */
   const insert = (content: Segment[], range: Range) => {
-    const segments = sourceFor(content, range)
-    if (segments.every((segment) => segment.type === 'text')) {
-      placeCaretAt(range)
-      document.execCommand('insertText', false, plainText(segments))
-      update()
-      return
-    }
-    range.deleteContents()
-    const nodes = nodesFor(segments)
-    const fragment = document.createDocumentFragment()
-    fragment.append(...nodes)
-    range.insertNode(fragment)
-    const last = nodes[nodes.length - 1]
-    padImages(root())
-    // 游標放在文字節點內，高度才會是一行
-    const after = document.createRange()
-    const next = last.nextSibling
-    if (last instanceof Text) after.setStart(last, last.data.length)
-    else if (next instanceof Text) after.setStart(next, next.data.startsWith(ZERO_WIDTH_SPACE) ? 1 : 0)
-    else after.setStartAfter(last)
-    placeCaretAt(after)
+    const text = (segment: Segment): Segment =>
+      segment.type === 'text' ? { ...segment, text: segment.text.replace(/\r\n?/g, '\n').replaceAll(ZERO_WIDTH_SPACE, '') } : segment
+    const result = insertContent(read(), ...units(range), content.map(text))
+    replaceSource(result.content)
+    const caret = rangeAtUnits(root(), result.caret)
+    placeCaretAt(caret)
     update()
+    revealRange(root(), caret)
   }
 
   const units = (range: Range): [number, number] => [
