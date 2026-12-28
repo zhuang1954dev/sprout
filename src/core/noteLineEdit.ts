@@ -1,7 +1,7 @@
 import type { AutoNumberResult } from './autoNumber'
 
 function lineStartOf(text: string, pos: number): number {
-  return text.lastIndexOf('\n', pos - 1) + 1
+  return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1
 }
 
 function lineEndOf(text: string, pos: number): number {
@@ -55,4 +55,27 @@ export function noteBackspace(text: string, start: number, end: number): AutoNum
   const marker = markerLength(text.slice(lineStart, lineEndOf(text, start)))
   if (marker === 0 || start === lineStart || start > lineStart + marker) return null
   return { edits: [{ at: lineStart, remove: marker, insert: '' }], caret: lineStart }
+}
+
+/** 在有文字的一行行尾按 Delete、下一行是備註行：移除換行與記號；不適用時回傳 null */
+export function noteDelete(text: string, start: number, end: number): AutoNumberResult | null {
+  if (start !== end || text[start] !== '\n' || start === lineStartOf(text, start)) return null
+  const marker = markerLength(text.slice(start + 1, lineEndOf(text, start + 1)))
+  if (marker === 0) return null
+  return { edits: [{ at: start, remove: 1 + marker, insert: '' }], caret: start }
+}
+
+/** 游標在備註記號之前或之中時，應移到的位置（記號之後）；不需要移動時回傳 null */
+export function caretAfterMarker(text: string, pos: number): number | null {
+  const lineStart = lineStartOf(text, pos)
+  const textStart = lineStart + markerLength(text.slice(lineStart, lineEndOf(text, pos)))
+  return pos < textStart ? textStart : null
+}
+
+/** 游標在備註記號之後往左移時的位置：上一行行尾，沒有上一行時不動；不在記號之後時回傳 null */
+export function caretBeforeNote(text: string, pos: number): number | null {
+  const lineStart = lineStartOf(text, pos)
+  const marker = markerLength(text.slice(lineStart, lineEndOf(text, pos)))
+  if (marker === 0 || pos !== lineStart + marker) return null
+  return lineStart === 0 ? pos : lineStart - 1
 }

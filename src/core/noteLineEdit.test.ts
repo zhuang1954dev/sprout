@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyTextEdits } from './autoNumber'
-import { noteBackspace, noteLineRanges, noteNewLine } from './noteLineEdit'
+import { caretAfterMarker, caretBeforeNote, noteBackspace, noteLineRanges, noteNewLine, noteDelete } from './noteLineEdit'
 
 describe('noteLineRanges', () => {
   it('找出以 > 開頭的行與記號範圍', () => {
@@ -59,5 +59,36 @@ describe('noteBackspace', () => {
     expect(run('需求\n> 訪談', 3)).toBeNull()
     expect(run('> 訪談', 2, 3)).toBeNull()
     expect(run('需求', 1)).toBeNull()
+  })
+})
+
+describe('備註記號與游標（#509）', () => {
+  it('游標在記號之前或之中時移到記號之後，其他位置不動', () => {
+    expect([0, 1, 2, 3, 4, 5].map((pos) => caretAfterMarker('x\n> ab', pos))).toEqual([null, null, 4, 4, null, null])
+    expect([0, 1, 2].map((pos) => caretAfterMarker('>ab', pos))).toEqual([1, null, null])
+    expect(caretAfterMarker('\\> ab', 0)).toBeNull()
+    // 第一行是空行時，游標可以停在空行
+    expect(caretAfterMarker('\n> ab', 0)).toBeNull()
+  })
+
+  it('行尾按 Delete 時，接上來的備註行不含記號', () => {
+    expect(noteDelete('x\n> ab', 1, 1)).toEqual({ edits: [{ at: 1, remove: 3, insert: '' }], caret: 1 })
+    expect(noteDelete('> a\n>b', 3, 3)).toEqual({ edits: [{ at: 3, remove: 2, insert: '' }], caret: 3 })
+  })
+
+  it('空行、有選取、下一行不是備註行、不在行尾時不處理 Delete', () => {
+    expect(noteDelete('\n> ab', 0, 0)).toBeNull()
+    expect(noteDelete('x\n> ab', 0, 1)).toBeNull()
+    expect(noteDelete('x\nab', 1, 1)).toBeNull()
+    expect(noteDelete('xy\n> ab', 1, 1)).toBeNull()
+    expect(noteDelete('x', 1, 1)).toBeNull()
+  })
+
+  it('在記號之後往左移到上一行行尾；備註是第一行時不動', () => {
+    expect(caretBeforeNote('x\n> ab', 4)).toBe(1)
+    expect(caretBeforeNote('> a\n> b', 6)).toBe(3)
+    expect(caretBeforeNote('> ab', 2)).toBe(2)
+    expect(caretBeforeNote('x\n> ab', 5)).toBeNull()
+    expect(caretBeforeNote('x\nab', 2)).toBeNull()
   })
 })
