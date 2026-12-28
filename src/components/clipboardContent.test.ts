@@ -61,6 +61,15 @@ describe('貼上外部多行文字', () => {
     ])
   })
 
+  it('未配對的 \\$ 不配成公式，公式內 \\<、\\\\% 還原：編輯中貼上（#518）', () => {
+    expect(textSegments('', String.raw`跳脫成 \$（例如 \$Y\<C\$、\$\$ 20\\% \$\$`)).toEqual([
+      { type: 'text', text: '跳脫成 $（例如 ' },
+      { type: 'formula', latex: 'Y<C' },
+      { type: 'text', text: '、' },
+      { type: 'formula', latex: ' 20\\% ', display: true },
+    ])
+  })
+
   it('從 Sprout 複製的 Markdown 文字貼回，節點與備註還原', () => {
     const tree: ClipNode = {
       ...leaf('甲', [{ ...leaf('乙\n說明'), note: [{ type: 'text', text: '備註一\n  縮排' }] }, leaf('丙')]),
