@@ -34,6 +34,39 @@ describe('parseFormulaText', () => {
     expect(parseFormulaText('```\n\\$a\\$\n```\n\\$b\\$', true)).toEqual([t('```\n\\$a\\$\n```\n'), f('b')])
   })
 
+  it('unescapeDollar：AI 對話複製的內容，未配對的 \\$ 不配成公式，公式內 \\<、\\\\% 還原（#518）', () => {
+    const source = String.raw`錢號被跳脫成 \$（例如 \$S=Y-C\$、\$\$ \boxed{APS=20\\%} \$\$、\$Y\<C\$）。`
+    expect(parseFormulaText(source, true)).toEqual([
+      t('錢號被跳脫成 $（例如 '),
+      f('S=Y-C'),
+      t('、'),
+      d(' \\boxed{APS=20\\%} '),
+      t('、'),
+      f('Y<C'),
+      t('）。'),
+    ])
+  })
+
+  it('unescapeDollar：公式內 \\ 後接標點拿掉一個 \\，後接字母不變（#520）', () => {
+    expect(parseFormulaText(String.raw`\$a\\,b\$`, true)).toEqual([f('a\\,b')])
+    expect(parseFormulaText(String.raw`\$\\{x\\}\$`, true)).toEqual([f('\\{x\\}')])
+    expect(parseFormulaText(String.raw`\$x\_1\$`, true)).toEqual([f('x_1')])
+    expect(parseFormulaText(String.raw`\$\frac{1}{2}\$`, true)).toEqual([f('\\frac{1}{2}')])
+  })
+
+  it('unescapeDollar：沒有配對的 \\$ 是錢號（#518）', () => {
+    expect(parseFormulaText(String.raw`價格 \$5 和 \$6`, true)).toEqual([t('價格 $5 和 $6')])
+    expect(parseFormulaText(String.raw`只有一個 \$`, true)).toEqual([t('只有一個 $')])
+    expect(parseFormulaText(String.raw`\$a`+'\n'+String.raw`b\$`, true)).toEqual([t('$a\nb$')])
+    expect(parseFormulaText(String.raw`\$\$`+'\n\n'+String.raw`x\$\$`, true)).toEqual([t('$$\n\nx$$')])
+  })
+
+  it('unescapeDollar：很長的一行也能在短時間內完成', () => {
+    const started = performance.now()
+    parseFormulaText(String.raw`\$x `.repeat(20000) + String.raw`\$\$ `.repeat(20000), true)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
   it('公式內的 \\$ 不結束公式；單一 $ 不跨行', () => {
     expect(parseFormulaText('$a\\$b$')).toEqual([f('a\\$b')])
     expect(parseFormulaText('$a\nb$')).toEqual([t('$a\nb$')])

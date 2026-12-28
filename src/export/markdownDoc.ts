@@ -3,7 +3,7 @@ import { extractTree } from '../core/clipboardTree'
 import { normalizeContent } from '../core/content'
 import { normalizeNote } from '../core/note'
 import type { Canvas, ImageSegment, Segment, Tag } from '../core/model'
-import { formulaToText } from '../core/plainTextFormula'
+import { formulaToText, resolveEscapedDollars } from '../core/plainTextFormula'
 import { normalizeTagName } from '../core/tags'
 import { parseInline, parseMarkdown, splitCodeBlocks, stringifyMarkdown } from '@zhuang1954dev/markdown'
 import type { Block, CodeBlock, Heading, Inline, ListItem } from '@zhuang1954dev/markdown'
@@ -313,7 +313,7 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   }
 
   // 以堆疊依文件順序處理，層級很深的清單也能轉換
-  const { blocks } = parseMarkdown(text, { formula: true, escapedDollarAsFormula: true })
+  const { blocks } = parseMarkdown(resolveEscapedDollars(text), { formula: true })
   const pending: (Block | { item: ListItem; ordered: boolean })[] = blocks.reverse()
   const pushAll = (items: typeof pending) => {
     for (let i = items.length - 1; i >= 0; i--) pending.push(items[i])

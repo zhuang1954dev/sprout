@@ -143,6 +143,21 @@ describe('parseMarkdownDoc', () => {
     expect(tree?.children[0].content).toEqual([text('價格 $5 到 $10')])
   })
 
+  it('外部 Markdown：未配對的 \\$ 不配成公式，公式內 \\<、\\\\% 還原（#518）', () => {
+    const tree = parseMarkdownDoc(String.raw`# 跳脫成 \$（例如 \$Y\<C\$、\$\$ 20\\% \$\$`, [])
+    expect(tree?.content).toEqual([
+      text('跳脫成 $（例如 '),
+      { type: 'formula', latex: 'Y<C' },
+      text('、'),
+      { type: 'formula', latex: ' 20\\% ', display: true },
+    ])
+  })
+
+  it('匯出再套用：文字中的錢號不變（#518）', () => {
+    const tree = parseMarkdownDoc(String.raw`# 價格 \$5 和 \$6`, [])
+    expect(tree?.content).toEqual([text('價格 $5 和 $6')])
+  })
+
   it('外部 Markdown：跳級標題、清單縮排、第一行不是標題', () => {
     const tree = parseMarkdownDoc(
       ['前言', '說明', '', '### 跳級', '* 項目', '    * 子項', '  接續', '- 項目二', '## 同層'].join('\n'),
