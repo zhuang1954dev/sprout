@@ -1,7 +1,7 @@
 import type { IndentDirection } from '../core/lineIndent'
 import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
-import { caretAfterMarker, caretBeforeNote, noteBackspace, noteDelete, noteNewLine } from '../core/noteLineEdit'
+import { caretAfterMarker, caretBeforeNote, noteBackspace, noteDelete, noteLineRanges, noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
 import { convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
@@ -410,6 +410,15 @@ export function createActions(
       revealRange(root(), caret)
       return true
     },
+    /** 在備註行按 Home：移到畫面上這一行的開頭（可能在記號之前，由呼叫端移到記號之後）；回傳是否已處理 */
+    moveToLineStart(): boolean {
+      const selection = window.getSelection()
+      if (done || !selection?.isCollapsed || !root().contains(selection.anchorNode)) return false
+      const [pos] = units(currentRange())
+      if (!noteLineRanges(unitText(root())).some(({ line }) => pos >= line[0] && pos <= line[1])) return false
+      selection.modify('move', 'backward', 'lineboundary')
+      return true
+    },
     indent(direction: IndentDirection) {
       if (done) return
       tracker.operate('other', () => {
@@ -540,12 +549,20 @@ export function listenNoteMarker(el: HTMLElement, actions: ContentEditorActions)
     [el, 'compositionend', () => { composing = false }],
     [el, 'keydown', (event) => {
       const e = event as KeyboardEvent
-      if (e.key !== 'ArrowLeft' || e.shiftKey || e.metaKey || e.isComposing) return
-      if (actions.moveCaret(caretBeforeNote)) e.preventDefault()
+      if (e.isComposing) return
+      // selectionchange 較晚才觸發，按鍵生效前先確認游標位置
+      keepAfter()
+      if (e.shiftKey) return
+      if (e.key === 'Home' && !e.ctrlKey && !e.metaKey && !e.altKey && actions.moveToLineStart()) {
+        e.preventDefault()
+        keepAfter()
+      }
+      if (e.key === 'ArrowLeft' && !e.metaKey && actions.moveCaret(caretBeforeNote)) e.preventDefault()
     }],
     [el, 'beforeinput', (event) => {
       const e = event as InputEvent
       if (e.isComposing) return
+      keepAfter()
       if (e.inputType === 'deleteContentBackward' && actions.backspace()) e.preventDefault()
       if (e.inputType === 'deleteContentForward' && actions.deleteForward()) e.preventDefault()
     }],
