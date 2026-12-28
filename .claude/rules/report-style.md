@@ -8,6 +8,7 @@
 - 焦點以使用者最近一則訊息的主題為準；指代不明時先確認
 - 提出可能的問題時，同一則附上處理方式（本次修正／另開 issue／接受並寫明原因），不只列出問題
 - 不重述使用者已知或上一則已說的內容
+- 回覆中提到 issue 和 PR 時一律附連結，不只寫編號：issue 寫成 `[#506](https://github.com/<owner>/<repo>/issues/506)`，PR 寫成 `[#508](https://github.com/<owner>/<repo>/pull/508)`
 - 除了【未推送 commit】區塊與回報錯誤或更正，不提 commit hash
 - 涉及畫面或格式的說明，一律附「現在／改成」的範例；專案有 `docs/prototype/` 時，畫面變更直接改原型並附截圖
 
@@ -19,7 +20,7 @@
 範例：
 
 ```markdown
-PR #293 已合併。
+PR [#293](https://github.com/<owner>/<repo>/pull/293) 已合併。
 下一步：輸入 `/req …`。
 ```
 
