@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editableOffset, formulaRanges, formulaToText, parseFormulaText, textToFormula } from './plainTextFormula'
+import { editableOffset, formulaRanges, formulaSource, formulaToText, parseFormulaText, textToFormula } from './plainTextFormula'
 
 const f = (latex: string) => ({ type: 'formula', latex })
 const t = (text: string) => ({ type: 'text', text })
@@ -123,6 +123,12 @@ describe('formulaToText／textToFormula', () => {
     expect(formulaToText(content as never)).toEqual(content)
     expect(formulaToText([...content, f('x')] as never, true)).toEqual([t('\\$5 到 \\$6$x$')])
     expect(textToFormula([t('\\$5 到 \\$6 值 $x$')] as never)).toEqual([t('$5 到 $6 值 '), f('x')])
+  })
+})
+
+describe('formulaSource', () => {
+  it('公式轉為 $latex$，文字中的 $ 與 \\$ 原樣保留（#504）', () => {
+    expect(formulaSource([t('$a$ \\$HOME '), f('x')] as never)).toEqual([t('$a$ \\$HOME $x$')])
   })
 })
 
