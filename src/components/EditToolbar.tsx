@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { TextAlign } from '../core/model'
 import type { NoteConvertMode } from '../core/noteLines'
 import type { ShortcutAction } from '../core/shortcuts'
-import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { SaveImage } from './contentEditor'
 import type { InputEditor } from './editorBridge'
 import { subscribeFormulaRequest } from './editorBridge'
@@ -10,6 +9,8 @@ import { renderFormula } from './formula'
 import type { IconName } from './Icon'
 import { Icon } from './Icon'
 import { storeImage } from './imageFile'
+import type { LatexInputHandle } from './LatexInput'
+import { LatexInput } from './LatexInput'
 import { INLINE_FORMATS } from './inlineFormats'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { showToast } from './toast'
@@ -56,7 +57,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
   const [latex, setLatex] = useState('')
   /** 公式小視窗插入區塊公式（$$...$$）；每次開啟預設為行內 */
   const [display, setDisplay] = useState(false)
-  const textarea = useRef<HTMLTextAreaElement>(null)
+  const latexInput = useRef<LatexInputHandle>(null)
 
   useEffect(() => {
     if (!formulaRequests) return
@@ -64,7 +65,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
       setFormulaOpen(true)
       setDisplay(false)
       // 等節點或面板的編輯器取得焦點後，再把焦點移到 LaTeX 輸入框
-      window.setTimeout(() => textarea.current?.focus())
+      window.setTimeout(() => latexInput.current?.focus())
     })
   }, [formulaRequests])
 
@@ -182,39 +183,21 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   setDisplay(option.value)
-                  textarea.current?.focus()
+                  latexInput.current?.focus()
                 }}
               >
                 {option.label}
               </button>
             ))}
           </div>
-          <textarea
-            ref={textarea}
-            aria-label="LaTeX"
-            autoFocus
-            className="box-border min-h-14 w-full resize-y rounded-sm border border-line px-2 py-1.5 font-mono text-14"
+          <LatexInput
+            ref={latexInput}
             value={latex}
-            placeholder="輸入 LaTeX，例如 \frac{a}{b}"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            onChange={(e) => setLatex(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                e.stopPropagation()
-                closeFormula()
-                return
-              }
-              const action = matchAction(keys, 'formula', comboFromEvent(e.nativeEvent))
-              if (action === 'addFormula') {
-                e.preventDefault()
-                insertFormula()
-              } else if (action === 'toggleFormulaDisplay') {
-                e.preventDefault()
-                setDisplay((value) => !value)
-              }
+            onChange={setLatex}
+            onEscape={closeFormula}
+            onAction={(action) => {
+              if (action === 'addFormula') insertFormula()
+              else if (action === 'toggleFormulaDisplay') setDisplay((value) => !value)
             }}
           />
           <div
