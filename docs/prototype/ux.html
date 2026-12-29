@@ -205,4 +205,8 @@ B.insertAdjacentHTML('beforeend',cell('58. Markdown 與心智圖並排','按右�
 const hl=(h,a,c)=>h.replace(a,`<span style="background:var(--soft);border-radius:4px;box-shadow:0 0 0 4px var(--soft)">${c||a}</span>`);
 const EPM='right:16px;top:74px;bottom:16px;width:440px',warn=`<div style="padding:9px 16px;background:#fff5f5;color:#c92a2a;border-bottom:1px solid var(--line);font-size:13px">每張畫布最多 1500 個節點，心智圖維持上一次的結果</div>`;
 B.insertAdjacentHTML('beforeend',cell('61. 整張的 Markdown：點一下節點','面板維持整張，捲到該節點那一行並標示；點兩下或按「編輯」才換成該節點',base({md:1,nocmd:1})+map(360,350,.95,'配色')+abar(500,512)+panel(EPM,'專案規劃（整張）',hl(D2,'<i>###</i> 配色'),hl(DR2,'配色')),'')+cell('62. 整張的 Markdown：無法更新','內容是空的或超過 1500 個節點時，心智圖不變，工具列下方顯示原因',base({md:1,nocmd:1})+map(360,350,.95)+panel(EPM,'專案規劃（整張）',D2,DR2).replace('<div class="two">',warn+'<div class="two">'),''));
+/** 整張 Markdown 的複製與匯出（#548） */
+const tlr=(h,x)=>h.replace(b('note')+'</div>',b('note')+`<span style="margin-left:auto;display:flex">${x}</span></div>`);
+const wmd=x=>base({md:1,nocmd:1})+map(360,350,.95)+tlr(panel(EPM,'專案規劃（整張）',D2,DR2),x);
+B.insertAdjacentHTML('beforeend',cell('63. 複製整張心智圖的 Markdown','「複製」在工具列最右邊；編輯單一節點時沒有這個按鈕',wmd(b('copy','複製')),'')+cell('64. 所有檔案：匯出檔案','勾選檔案後按「匯出」，再選擇格式；不會切換到該檔案',all(sel('旅行',FA)+`<div class="pan" style="left:640px;bottom:80px;width:200px;padding:8px">${row('img','JSON','','on')}${row('md','Markdown zip')}</div>`,'旅行'),'')+`<div class="mob">${cell('65. 手機：複製整張心智圖的 Markdown','底部工具列最右邊',tlr(medit().replace('<b>訪談</b>','<b>專案規劃（整張）</b>').replace(nodeA,D2),b('copy','複製')),'m')}</div>`);
 </script></html>
