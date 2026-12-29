@@ -45,6 +45,7 @@ const C=Array(4).fill('#dedcd6');
 function map(ox,oy,z,sel,mob){const N=[],E=[];const add=(t,x,y,c,cl,pt)=>{x=ox+x*z;y=oy+y*z;N.push(`<div class="n ${cl} ${t===sel?'sel':''}" style="left:${x}px;top:${y}px;${c?`border-color:${c};`:''}${cl==='a'?``:''}">${t}</div>`);if(pt){const m=(pt[0]+x)/2;E.push(`<path d="M${pt[0]} ${pt[1]}C${m} ${pt[1]} ${m} ${y} ${x} ${y}" stroke="#a8a59c" stroke-width="2.200" fill="none"/>`)}return[x,y]};
 const r=add('專案規劃',0,0,'','r');const T=mob?[['需求',1,-90,['訪談']],['設計',1,90,['原型']]]:[['需求',1,-95,['訪談','規格']],['設計',1,95,['原型','配色']],['開發',-1,-95,['前端','同步']],['上線',-1,95,['測試']]];
 T.forEach(([t,d,y,l],i)=>{const q=add(t,d*(mob?105:165),y,C[i],'a',r);l.forEach((u,j)=>add(u,d*(mob?200:300),y+(l.length>1?(j-.5)*76:0),C[i],'',q))});return`<svg class="w">${E.join('')}</svg>${N.join('')}`}
+const abar=(x,y,...on)=>`<div class="p" style="left:${x}px;top:${y}px;transform:translateX(-50%)">${[['pen','編輯'],['pal','樣式'],['tag','標籤'],['rel','關聯線'],['fold','收合']].map(([i,n])=>b(i,n,on.includes(n)?'on':'')).join('')}${b('more')}</div>`;
 const base=(o={})=>`<div class="p" style="left:16px;top:16px">${b('gear','',o.g?'on':'')}${s}${b('file','工作筆記　/　專案規劃'+k('down'),o.f?'on':'')}${s}${b('lm','',o.v?'on':'')}</div>
 <div class="p" style="right:16px;top:16px">${b('undo')}${b('redo')}${s}${b('md','Markdown',o.md?'on':'')}</div>
 ${o.nocmd?'':`<div class="p" style="left:50%;bottom:16px;transform:translateX(-50%);width:380px">${b('search','<span class="mu">搜尋節點、檔案，或輸入動作</span>')}</div>`}
@@ -63,7 +64,7 @@ const H={'前端':'收合動畫','規格':'收合規則','測試':'測試收合'
 const fl=`<div class="gh">最近的檔案（待確認：3 個）</div>${row('file','工作筆記','','on')}${row('file','讀書筆記')}${row('file','旅行')}`,cvs=`<div class="gh">工作筆記的畫布<span title="新增畫布" style="display:flex">${k('plus')}</span></div>${row('map','專案規劃',k('more'),'on')}${row('map','會議紀錄',k('more'))}`,lay=`${row('lm','心智圖','使用中','on')}${row('lg','邏輯圖')}`;
 const F=[['1. 打開就是畫布','沒有側欄，也沒有整排工具列；固定顯示的只有四組：齒輪、檔案與版面，復原與 Markdown，縮放，輸入框',base()+map(600,350,1)],
 ['2. 選取節點，動作出現在節點旁邊','節點邊緣的＋直接新增子節點與同層節點，動作列浮在上方並避開子節點',base()+map(600,350,1,'需求')+`<div class="p" style="left:765px;top:140px;transform:translateX(-50%)">${b('pen','編輯','pri')}${b('pal','樣式')}${b('tag','標籤')}${b('rel','關聯線')}${b('fold','收合')}${b('more')}</div><div class="h" style="left:813px;top:255px">${k('plus')}</div><div class="h" style="left:765px;top:290px">${k('plus')}</div>`],
-['3. 編輯節點','面板可固定在右、左、下或浮動；點其他節點，面板直接換成該節點',base({nocmd:1})+map(360,350,.95,'訪談')+panel('right:16px;top:74px;bottom:16px;width:440px','訪談',nodeA,nodeB)],
+['3. 編輯節點','面板可固定在右、左、下或浮動；編輯中動作列仍在節點旁邊，點其他節點時面板直接換成該節點',base({nocmd:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+panel('right:16px;top:74px;bottom:16px;width:440px','訪談',nodeA,nodeB)],
 ['4. 整張心智圖的 Markdown','按右上角「Markdown」，同一個面板改為顯示整張心智圖（圖中為浮動）',base({md:1,nocmd:1})+map(360,350,.95)+panel('right:40px;top:92px;height:540px;width:470px','專案規劃（整張）',D,DR)],
 ['5. 一個輸入框找到所有東西','清單從輸入框往上展開；查到的節點變亮，其他變淡，按 ↑／↓ 時畫布移到該節點',base({nocmd:1})+find(map(840,226,.8),H)+flist('left:340px;bottom:72px;width:520px',[['收合動畫','專案規劃 / 開發'],['收合規則','專案規劃 / 需求'],['測試收合','專案規劃 / 上線']])+sbar('left:340px;bottom:16px;width:520px',1)],
 ['6. 檔案與畫布收在左上角','按檔名展開，用來切換檔案與畫布',base({f:1})+map(690,350,.9)+`<div class="pan" style="left:16px;top:72px;width:500px"><div class="two"><div style="padding:8px;border-right:1px solid var(--line)">${fl}</div><div style="padding:8px">${cvs}</div></div></div>`]];
@@ -122,7 +123,7 @@ const chip=(t,c)=>`<span class="cp" style="background:${c}">${t}</span>`,mst=(on
 const tgl=(t,c,on)=>`<span class="cp ${on?'':'of'}" style="--c:${c};background:${c}">${on?k('ok'):''}${t}</span>`;
 const typ=q=>`<span class="ti"><span class="ca"></span>${q||'輸入或點選'}</span>`;
 const cloud=`<div class="gp">狀態</div><div class="tc">${tgl('待辦',DC[1],1)}${tgl('進行中',DC[3])}${tgl('完成',DC[4])}</div><div class="gp">一般</div><div class="tc">${tgl('重要',DC[2],1)}${tgl('訪談',DC[5])}${tgl('會議',DC[6])}</div>`;
-const tb=on=>`<div class="p" style="left:465px;top:140px;transform:translateX(-50%)">${[['pen','編輯'],['pal','樣式'],['tag','標籤'],['rel','關聯線'],['fold','收合']].map(([i,t])=>b(i,t,t===on?'on':'')).join('')}${b('more')}</div>`;
+const tb=on=>abar(465,140,on);
 const look=(h,t)=>(t&&t!==1?h.replace(/left:465px(;top:\d+px;[^>]*>需求<)/,'left:436px$1'):h).replace('">需求</div>',t?`;text-align:center;z-index:4">需求<br><span style="display:inline-flex;gap:5px;align-items:center;margin-top:5px">${chip('待辦',DC[1])}${chip('重要',DC[2])}${t===1?'':t}</span></div>`:';background:#bee3f8;border-color:#3182ce">需求</div>');
 const U=[['26. 樣式：節點旁邊','依部位分成文字、背景、框線、形狀，一次只顯示一組；每個選項直接畫出套用後的樣子',base()+look(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;width:424px;padding-bottom:6px">${vt('框線',b('dock')+b('x'))}${SG.框線}</div>`],
 ['27. 標籤：直接在節點上貼','沒有面板；節點上出現輸入位置，下方列出用過的標籤，點一下貼上，再點一下拿掉',base()+look(map(300,350,1,'需求'),typ())+tb('標籤')+`<div class="pan" style="left:330px;top:308px;width:290px;padding-top:4px">${cloud}<div style="border-top:1px solid var(--line);padding:4px">${row('set','整理標籤',k('nx'))}</div></div>`]];
@@ -146,15 +147,15 @@ const T1=[['36. 標籤：輸入名稱','邊輸入邊篩選；沒有相同名稱�
 const T2=[['39. 手機：整理標籤','類型上下排列；按住標籤拖到另一個類型，點標籤可以改名、換顏色、刪除',ptop('整理標籤',b('plus','類型'),1)+`<div style="display:grid;gap:12px;padding:12px">${[['狀態',c1],['一般',[...c2,['訪談',DC[5]]]],['人員',[['小安',DC[5]]]]].map(([n,l])=>clm(n,l,{w:'width:auto'}).replace('class="l"','class="l" style="display:flex;flex-wrap:wrap"')).join('')}</div></div>`],
 ['40. 手機：類型的外觀','範例節點固定在上方，選項在下方',ptop('狀態的外觀',b('more'),1)+`<div style="padding:12px">${stage(0,250)}</div><div style="background:#fff;border-top:1px solid var(--line);flex:1;padding-top:8px">${opt}</div></div>`]];
 B.insertAdjacentHTML('beforeend',T1.map(x=>cell(...x,'')).join('')+`<div class="mob">${T2.map(x=>cell(...x,'m')).join('')}</div>`);
-/** 樣式的其餘畫面：編輯面板裡、位置選單、兩個面板同時顯示、關聯線 */
-const EP='right:16px;top:74px;bottom:16px;width:440px',etab=(y,on)=>`<div class="hd"><span style="flex:1">${seg(['內容','樣式'],y)}</span>${b('dock','',on)}${y?'':b('code')+b('eye')+b('split','','on')}${b('x')}</div>`;
-const esty=`<div class="pan cmp" style="${EP}">${etab(1)}<div style="padding:12px 14px 0">${seg(['節點','備註'],0)}</div>${['文字','背景','框線','形狀'].map(n=>`<div class="vh">${n}</div>${SG[n]}`).join('')}</div>`;
-const econ=(on='',tab=1)=>`<div class="pan" style="${EP}">${tab?etab(0,on):`<div class="hd"><b>訪談</b>${b('dock')}${b('code')}${b('eye')}${b('split','','on')}${b('x')}</div>`}<div class="tl">${b('','<b>B</b>')}${b('','<i>I</i>')}${b('code')}${b('link')}${b('sig')}${b('img')}${b('note')}${tab?'':b('pal','','on')}</div><div class="two"><div class="src">${nodeA}</div><div>${nodeB}</div></div></div>`;
-const pos=`<div class="pan" style="right:62px;top:120px;width:210px;padding:6px;z-index:6"><div class="gp">編輯面板</div>${row('dock','右','','on')}${row('dock','左')}${row('dock','下')}${row('dock','浮動')}<div class="gp" style="border-top:1px solid var(--line);margin-top:6px">樣式</div>${row('map','節點旁邊')}${row('dock','編輯面板裡','','on')}</div>`;
+/** 樣式的其餘畫面：固定在右側、位置選單、和編輯面板同時顯示、關聯線 */
+const EP='right:16px;top:74px;bottom:16px;width:440px',SW='width:424px;padding-bottom:6px';
+const esty=`<div class="pan cmp" style="${EP}"><div class="hd"><b>樣式</b>${b('dock','','on')}${b('x')}</div>${['文字','背景','框線','形狀'].map(n=>`<div class="vh">${n}</div>${SG[n]}`).join('')}</div>`;
+const pos=`<div class="pan" style="left:944px;top:184px;width:190px;padding:6px;z-index:6">${row('map','節點旁邊','','on')}${row('dock','固定在右側')}</div>`;
 const rline=(x1,y1,x2,y2,c)=>`<svg class="w" style="z-index:2"><path d="M${x1} ${y1}C${x1+c} ${y1} ${x2+c} ${y2} ${x2} ${y2}" stroke="#3182ce" stroke-width="3.5" stroke-dasharray="8 6" fill="none"/><path d="M${x2+13} ${y2-8}L${x2+1} ${y2}L${x2+13} ${y2+8}" stroke="#3182ce" stroke-width="3.5" fill="none"/></svg>`;
-const V1=[['32. 樣式：編輯面板裡','和內容用頁籤切換；空間足夠，四組一次列出。點其他節點時面板不動，只換成該節點',base({nocmd:1})+map(360,350,.95,'訪談')+esty],
-['33. 選擇位置','按位置按鈕，上半是編輯面板的位置，下半是樣式的位置；選過的位置會記住',base({nocmd:1})+map(360,350,.95,'訪談')+econ('on')+pos],
-['34. 編輯中，樣式在節點旁邊','兩個面板同時顯示；按編輯面板工具列的「樣式」開啟',base({nocmd:1})+map(250,430,.95,'訪談')+econ('',0)+`<div class="pan" style="left:300px;top:74px;width:424px;padding-bottom:6px">${vt('文字',b('dock')+b('x'))}${SG.文字}</div>`],
-['35. 關聯線的樣式','開在線的旁邊；同樣可以改放在編輯面板裡',base()+map(300,350,1)+rline(626,217,626,407,95)+`<div class="pan" style="left:730px;top:210px;width:424px;padding-bottom:6px">${rhd(b('dock')+b('x'))}${RL}</div>`]];
+const V1=[['32. 樣式：固定在右側','四組一次列出；點其他節點時面板不動，只換成該節點，適合連續設定很多節點',base({nocmd:1})+look(map(300,350,1,'需求'))+tb('樣式')+esty],
+['33. 選擇樣式的位置','按樣式面板上的位置按鈕，在「節點旁邊」與「固定在右側」之間選擇；選過的位置會記住',base()+look(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;${SW}">${vt('框線',b('dock','','on')+b('x'))}${SG.框線}</div>`+pos],
+['34. 編輯中按「樣式」：節點旁邊','從節點的動作列開啟，兩個面板同時顯示；關掉樣式不會結束編輯',base({nocmd:1})+map(250,545,.95,'訪談')+abar(490,328,'編輯','樣式')+panel(EP,'訪談',nodeA,nodeB)+`<div class="pan" style="left:290px;top:74px;${SW}">${vt('文字',b('dock')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div>${SG.文字}</div>`],
+['42. 編輯中按「樣式」：固定在右側','編輯面板也在右側時，上下排列',base({nocmd:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯','樣式')+panel('right:16px;top:74px;height:356px;width:440px','訪談',nodeA,nodeB)+`<div class="pan" style="right:16px;bottom:16px;height:248px;width:440px">${vt('文字',b('dock','','on')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div><div style="padding-top:4px">${SG.文字}</div></div>`],
+['35. 關聯線的樣式','開在線的旁邊；同樣可以固定在右側',base()+map(300,350,1)+rline(626,217,626,407,95)+`<div class="pan" style="left:730px;top:210px;width:424px;padding-bottom:6px">${rhd(b('dock')+b('x'))}${RL}</div>`]];
 B.insertAdjacentHTML('beforeend',V1.map(x=>cell(...x,'')).join('')+`<div class="mob">${cell('41. 手機：關聯線的樣式','和節點的樣式相同，從底部顯示',mtop()+map(75,300,1,'',1)+rline(301,210,301,390,50)+`<div class="pan sheet nh">${rhd(b('','完成','pri'))}<div style="padding-top:4px">${RL}</div></div>`,'m')}</div>`);
 </script></html>
