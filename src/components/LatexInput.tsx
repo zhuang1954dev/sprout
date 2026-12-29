@@ -1,5 +1,6 @@
-import { useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, Ref } from 'react'
+import { deleteBracketPair, typeBracket } from '../core/latexBrackets'
 import type { LatexCommand } from '../core/latexCommands'
 import { filterLatexCommands } from '../core/latexCommands'
 import type { LatexQuery, TemplateFrame, TextEdit } from '../core/latexInput'
@@ -36,7 +37,7 @@ function applyEdit(el: HTMLTextAreaElement, { from, to, insert, caret }: TextEdi
   el.setSelectionRange(caret, caret)
 }
 
-/** LaTeX 輸入框：自動完成清單、插入範本與跳格 */
+/** LaTeX 輸入框：自動完成清單、插入範本與跳格、括號自動補上 */
 export function LatexInput({ ref, value, onChange, onAction, onEscape }: Props) {
   const keys = useShortcutKeys()
   const textarea = useRef<HTMLTextAreaElement>(null)
@@ -86,6 +87,31 @@ export function LatexInput({ ref, value, onChange, onAction, onEscape }: Props) 
   }
 
   useImperativeHandle(ref, () => ({ focus: () => textarea.current?.focus() }))
+
+  /** 括號補上、跳過與一起刪除；手機虛擬鍵盤的 keydown 沒有字元，所以在 beforeinput 處理 */
+  const onBeforeInput = (e: InputEvent) => {
+    const el = textarea.current
+    if (!el || applying.current || e.isComposing || !e.cancelable) return
+    const { selectionStart: from, selectionEnd: to } = el
+    let edit: TextEdit | null = null
+    if (e.inputType === 'insertText' && e.data?.length === 1) edit = typeBracket(el.value, from, to, e.data)
+    else if (e.inputType === 'deleteContentBackward' && from === to) edit = deleteBracketPair(el.value, from)
+    if (!edit) return
+    e.preventDefault()
+    setCompletion(null)
+    apply(edit)
+  }
+  const beforeInput = useRef(onBeforeInput)
+  useLayoutEffect(() => {
+    beforeInput.current = onBeforeInput
+  })
+  useEffect(() => {
+    const el = textarea.current
+    if (!el) return
+    const listener = (e: InputEvent) => beforeInput.current(e)
+    el.addEventListener('beforeinput', listener)
+    return () => el.removeEventListener('beforeinput', listener)
+  }, [])
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     virtualKey.current = e.key === 'Unidentified'
