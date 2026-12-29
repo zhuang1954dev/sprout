@@ -11,6 +11,7 @@ import { Icon } from './Icon'
 import { storeImage } from './imageFile'
 import type { LatexInputHandle } from './LatexInput'
 import { LatexInput } from './LatexInput'
+import { LatexPalette } from './LatexPalette'
 import { INLINE_FORMATS } from './inlineFormats'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 import { showToast } from './toast'
@@ -190,6 +191,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
               </button>
             ))}
           </div>
+          <LatexPalette onInsert={(command) => latexInput.current?.insert(command)} />
           <LatexInput
             ref={latexInput}
             value={latex}

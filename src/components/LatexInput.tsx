@@ -12,6 +12,8 @@ import { useShortcutKeys } from './shortcutKeys'
 
 export interface LatexInputHandle {
   focus: () => void
+  /** 在游標位置插入指令的範本；有選取時取代選取的文字 */
+  insert: (command: LatexCommand) => void
 }
 
 interface Props {
@@ -86,7 +88,13 @@ export function LatexInput({ ref, value, onChange, onAction, onEscape }: Props) 
     })
   }
 
-  useImperativeHandle(ref, () => ({ focus: () => textarea.current?.focus() }))
+  useImperativeHandle(ref, () => ({
+    focus: () => textarea.current?.focus(),
+    insert: (command) => {
+      const el = textarea.current
+      if (el) choose(command, el.selectionStart, el.selectionEnd)
+    },
+  }))
 
   /** 括號補上、跳過與一起刪除；手機虛擬鍵盤的 keydown 沒有字元，所以在 beforeinput 處理 */
   const onBeforeInput = (e: InputEvent) => {
