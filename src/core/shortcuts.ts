@@ -1,5 +1,5 @@
-/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、選擇目標（搬到…、統一寬度之後） */
-export type ShortcutContext = 'node' | 'editing' | 'formula' | 'target'
+/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、LaTeX 自動完成清單出現時、游標在插入的公式範本內、選擇目標（搬到…、統一寬度之後） */
+export type ShortcutContext = 'node' | 'editing' | 'formula' | 'completion' | 'template' | 'target'
 
 export type ShortcutAction =
   | 'startEditing'
@@ -45,6 +45,10 @@ export type ShortcutAction =
   | 'toggleEditFocus'
   | 'addFormula'
   | 'toggleFormulaDisplay'
+  | 'acceptCompletion'
+  | 'previousCompletion'
+  | 'nextCompletion'
+  | 'nextSlot'
   | 'toggleStylePanel'
   | 'toggleTagPanel'
   | 'insertFormula'
@@ -185,6 +189,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
   { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
   { action: 'toggleFormulaDisplay', context: 'formula', category: 'text', label: '切換行內／區塊', defaults: [] },
+  { action: 'acceptCompletion', context: 'completion', category: 'text', label: '選取指令', defaults: ['Enter', 'Tab'] },
+  { action: 'previousCompletion', context: 'completion', category: 'text', label: '上一個', defaults: ['ArrowUp'] },
+  { action: 'nextCompletion', context: 'completion', category: 'text', label: '下一個', defaults: ['ArrowDown'] },
+  { action: 'nextSlot', context: 'template', category: 'text', label: '跳到下一格', defaults: ['Tab'] },
   { action: 'confirmTarget', context: 'target', category: 'node', label: '確認目標', defaults: ['Enter'] },
 ]
 
@@ -192,6 +200,8 @@ export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
   formula: '公式小視窗',
+  completion: '自動完成清單',
+  template: '公式範本',
   target: '選擇目標（搬到…、統一寬度之後）',
 }
 
@@ -241,7 +251,10 @@ const MODIFIER_CODES = new Set([
 
 const RESERVED = new Set(['Mod+C', 'Mod+X', 'Mod+V'])
 
-/** 不會輸入字元的按鍵：編輯中與公式小視窗可以不加修飾鍵 */
+/** 打字時作用的情境：不接受會輸入字元的按鍵 */
+const TYPING_CONTEXTS: ReadonlySet<ShortcutContext> = new Set(['editing', 'formula', 'completion', 'template'])
+
+/** 不會輸入字元的按鍵：打字時作用的情境可以不加修飾鍵 */
 const NON_CHARACTER = /^(Enter|Tab|Backspace|Delete|Escape|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Insert|F\d{1,2})$/
 
 function keyName(code: string): string {
@@ -293,7 +306,7 @@ export function checkBinding(settings: ShortcutSettings, action: ShortcutAction,
   const key = combo.split('+').pop()!
   if (RESERVED.has(combo) || key === 'Escape') return { ok: false, reason: 'reserved' }
   const hasModifier = combo.startsWith('Mod+') || combo.includes('Alt+')
-  if ((context === 'editing' || context === 'formula') && !hasModifier && !NON_CHARACTER.test(key)) return { ok: false, reason: 'typing' }
+  if (TYPING_CONTEXTS.has(context) && !hasModifier && !NON_CHARACTER.test(key)) return { ok: false, reason: 'typing' }
   const other = matchAction(settings, context, combo)
   if (other) return { ok: false, reason: 'conflict', action: other }
   return { ok: true }
