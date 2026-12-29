@@ -1,5 +1,5 @@
 import { isNoteText } from './noteMarker'
-import { findFormulas } from '@zhuang1954dev/markdown'
+import { findFormulas, resolveEscapedDollars } from '@zhuang1954dev/markdown'
 import type { FormulaRange } from '@zhuang1954dev/markdown'
 import { codeBlockRanges, textParts } from './codeBlock'
 import { contentEquals, normalizeContent } from './content'
@@ -28,83 +28,6 @@ function scanText(text: string): Token[] {
       end: toRaw(formula.end),
     }))
   })
-}
-
-const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
-const isDigit = (c: string | undefined) => c !== undefined && /[0-9]/.test(c)
-
-/** 公式中 \ 後接標點拿掉一個 \（AI 對話複製時在標點前加了 \，例：\\% → \%、\< → <） */
-const unescapeLatex = (latex: string) => latex.replace(/\\([!-/:-@[-`{-~])/g, '$1')
-
-/** \$\$...\$\$ 的結尾位置；之間有空行或內容是空的時不是公式 */
-function findEscapedDisplayEnd(text: string, from: number): number {
-  const end = text.indexOf('\\$\\$', from)
-  if (end < 0) return -1
-  const raw = text.slice(from, end)
-  if (raw.trim() === '' || raw.split('\n').slice(1, -1).some((line) => line.trim() === '')) return -2
-  return end
-}
-
-/**
- * \$...\$ 的結尾位置：下一個 \$ 前一字不是空白、後一字不是數字時是結尾；
- * 不是結尾的 \$ 或換行先出現時，開頭的 \$ 沒有配對（是錢號）
- */
-function findEscapedInlineEnd(text: string, from: number): number {
-  for (let j = from; j < text.length; j++) {
-    if (text[j] === '\n') return -1
-    if (text.startsWith('\\$', j)) return !isSpace(text[j - 1]) && !isDigit(text[j + 2]) ? j : -1
-    if (text[j] === '\\') j++
-  }
-  return -1
-}
-
-/** 沒有程式碼區塊的一段文字：成為公式記號的 \$ 換成 $，公式內容去掉多加的 \；其餘 \$ 保留 */
-function resolvePart(text: string): string {
-  let result = ''
-  let last = 0
-  let noDisplayEnd = false
-  let i = 0
-  while (i < text.length) {
-    if (text[i] !== '\\') {
-      i++
-      continue
-    }
-    if (text[i + 1] !== '$') {
-      i += 2
-      continue
-    }
-    let open = 2
-    let end = -1
-    if (!noDisplayEnd && text.startsWith('\\$\\$', i)) {
-      end = findEscapedDisplayEnd(text, i + 4)
-      if (end === -1) noDisplayEnd = true
-      if (end >= 0) open = 4
-    }
-    if (end < 0 && !isSpace(text[i + 2])) end = findEscapedInlineEnd(text, i + 2)
-    if (end === i + 2) end = -1
-    if (end < 0) {
-      i += 2
-      continue
-    }
-    const mark = open === 4 ? '$$' : '$'
-    result += text.slice(last, i) + mark + unescapeLatex(text.slice(i + open, end)) + mark
-    i = last = end + open
-  }
-  return result + text.slice(last)
-}
-
-/**
- * AI 對話複製的內容常把公式的 $ 寫成 \$：程式碼區塊以外，成為公式記號的 \$ 換成 $，
- * 公式內 \ 後接標點拿掉一個 \；沒有配對的 \$ 保留（之後顯示為錢號）。一次掃描完成
- */
-export function resolveEscapedDollars(text: string): string {
-  let result = ''
-  let last = 0
-  for (const code of codeBlockRanges(text)) {
-    result += resolvePart(text.slice(last, code.start)) + text.slice(code.start, code.end)
-    last = code.end
-  }
-  return result + resolvePart(text.slice(last))
 }
 
 /**

@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@zhuang1954dev/markdown": "file:vendor/zhuang1954dev-markdown-0.1.0.tgz",
+    "@zhuang1954dev/markdown": "file:vendor/zhuang1954dev-markdown-0.2.0.tgz",
     "firebase": "^13.4.0",
     "katex": "^0.19.1",
     "react": "^19.3.1",
