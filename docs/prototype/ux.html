@@ -201,4 +201,8 @@ B.insertAdjacentHTML('beforeend',cell('49. 設定','整頁，所有項目由上�
 const D2=D+'\n\n<i>##</i> 開發\n\n<i>###</i> 前端\n\n<i>###</i> 同步\n\n<i>##</i> 上線\n\n<i>###</i> 測試',DR2=DR+'<h4>上線</h4><p>測試</p>';
 const mdp=(st,full)=>panel(st,'專案規劃（整張）',D2,DR2,full);
 B.insertAdjacentHTML('beforeend',cell('58. Markdown 與心智圖並排','按右上角「Markdown」開啟面板，再按一次關閉，只留下心智圖',base({md:1,nocmd:1})+map(360,350,.95)+mdp('right:16px;top:74px;bottom:16px;width:440px'),'')+cell('59. 只看 Markdown','按「放大」後面板佔滿畫布，上方兩組按鈕保留；再按一次縮回原本的位置',base({md:1,nocmd:1})+mdp('left:16px;right:16px;top:74px;bottom:16px',1),'')+`<div class="mob">${cell('60. 手機：整張心智圖的 Markdown','按右上角的 Markdown 後佔滿畫面，按「完成」回到心智圖',medit().replace('<b>訪談</b>','<b>專案規劃（整張）</b>').replace(nodeA,D2),'m')}</div>`);
+/** 在整張的 Markdown 修改（#547）：hl 為選取節點對應的那一行，warn 為無法更新時的原因 */
+const hl=(h,a,c)=>h.replace(a,`<span style="background:var(--soft);border-radius:4px;box-shadow:0 0 0 4px var(--soft)">${c||a}</span>`);
+const EPM='right:16px;top:74px;bottom:16px;width:440px',warn=`<div style="padding:9px 16px;background:#fff5f5;color:#c92a2a;border-bottom:1px solid var(--line);font-size:13px">每張畫布最多 1500 個節點，心智圖維持上一次的結果</div>`;
+B.insertAdjacentHTML('beforeend',cell('61. 整張的 Markdown：點一下節點','面板維持整張，捲到該節點那一行並標示；點兩下或按「編輯」才換成該節點',base({md:1,nocmd:1})+map(360,350,.95,'配色')+abar(500,512)+panel(EPM,'專案規劃（整張）',hl(D2,'<i>###</i> 配色'),hl(DR2,'配色')),'')+cell('62. 整張的 Markdown：無法更新','內容是空的或超過 1500 個節點時，心智圖不變，工具列下方顯示原因',base({md:1,nocmd:1})+map(360,350,.95)+panel(EPM,'專案規劃（整張）',D2,DR2).replace('<div class="two">',warn+'<div class="two">'),''));
 </script></html>
