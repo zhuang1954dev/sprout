@@ -67,7 +67,7 @@ const H={'前端':'收合動畫','規格':'收合規則','測試':'測試收合'
 /** 展開的清單：只有畫布可以改名與刪除，最近的檔案只用來切換；r 為改名中的畫布 */
 const ic=(...n)=>`<span style="display:flex;gap:14px">${n.map(k).join('')}</span>`,rn=n=>`<div class="row" style="padding-right:4px">${k('map')}<span class="inp" style="height:32px;padding:0 8px;color:var(--ink);border:1.5px solid var(--g)">${n}<span class="ca" style="height:16px"></span></span>${b('ok')}</div>`;
 const cvr=r=>`<div class="gh">工作筆記的畫布<span title="新增畫布" style="display:flex">${k('plus')}</span></div>${['專案規劃','會議紀錄'].map((n,i)=>n===r?rn(n):row('map',n,ic('pen','trash'),i?'':'on')).join('')}`;
-const fl=`<div class="gh">最近的檔案（待確認：5 個）</div>${['工作筆記','讀書筆記','旅行','會議記錄','採購清單'].map((n,i)=>row('file',n,'',i?'':'on')).join('')}`,cvs=cvr(),lay=`${row('lm','心智圖','使用中','on')}${row('lg','邏輯圖')}`;
+const fl=`<div class="gh">最近的檔案</div>${['工作筆記','讀書筆記','旅行','會議記錄','採購清單'].map((n,i)=>row('file',n,'',i?'':'on')).join('')}`,cvs=cvr(),lay=`${row('lm','心智圖','使用中','on')}${row('lg','邏輯圖')}`;
 const F=[['1. 打開就是畫布','沒有側欄，也沒有整排工具列；固定顯示的只有四組：齒輪、檔案與版面，復原與 Markdown，縮放，輸入框',base()+map(600,350,1)],
 ['2. 選取節點，動作出現在節點旁邊','節點邊緣的＋直接新增子節點與同層節點，動作列浮在上方並避開子節點',base()+map(600,350,1,'需求')+`<div class="p" style="left:765px;top:140px;transform:translateX(-50%)">${b('pen','編輯','pri')}${b('pal','樣式')}${b('tag','標籤')}${b('rel','關聯線')}${b('fold','收合')}${b('more')}</div><div class="h" style="left:813px;top:255px">${k('plus')}</div><div class="h" style="left:765px;top:290px">${k('plus')}</div>`],
 ['3. 編輯節點','面板可固定在右、左、下或浮動；編輯中動作列仍在節點旁邊，點其他節點時面板直接換成該節點',base({nocmd:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+panel('right:16px;top:74px;bottom:16px;width:440px','訪談',nodeA,nodeB)],
