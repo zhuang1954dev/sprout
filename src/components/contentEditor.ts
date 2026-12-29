@@ -25,7 +25,8 @@ import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
 import type { Mark } from '../core/inlineMarks'
 import { removeFormatAt } from '../core/inlineFormatToggle'
 import { showToast } from './toast'
-import type { EditState } from '../core/editStep'
+import type { EditKind, EditState } from '../core/editStep'
+import type { TextEdit } from '../core/latexInput'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
 
@@ -313,6 +314,23 @@ export function createActions(
     focus() {
       root().focus({ preventScroll: true })
       placeCaretAt(currentRange())
+    },
+    /** 編輯器的文字（公式為 $latex$，圖片算一個字），位置同編輯器單位 */
+    text: () => unitText(root()),
+    /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */
+    applyEdit({ from, to, insert, caret }: TextEdit, kind: EditKind) {
+      if (done) return
+      root().focus({ preventScroll: true })
+      if (from === to && insert === '') placeCaretAt(rangeAtUnits(root(), caret))
+      else tracker.operate(kind, () => apply({ edits: [{ at: from, remove: to - from, insert }], caret }))
+      revealRange(root(), currentRange())
+    },
+    /** 文字 [start, end) 在畫面上的位置 */
+    rectOf(start: number, end: number): DOMRect {
+      const range = rangeAtUnits(root(), start)
+      const until = rangeAtUnits(root(), end)
+      range.setEnd(until.startContainer, until.startOffset)
+      return [...range.getClientRects()].at(-1) ?? range.getBoundingClientRect()
     },
     /** 目前（或上次）的選取範圍，以編輯器單位表示 */
     selection(): [number, number] {

@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { LatexCommand } from '../core/latexCommands'
 import { renderFormula } from './formula'
@@ -14,35 +14,49 @@ interface Props {
   onChoose: (command: LatexCommand) => void
 }
 
-/** 位置跟著 anchor，不超出可見範圍（手機扣掉虛擬鍵盤） */
-function place(rect: DOMRect): CSSProperties {
+/** 清單的最小寬度；畫面較窄時為畫面寬度 */
+const MIN_WIDTH = 320
+
+/** 位置跟著 anchor：下方放得下時在下方，否則在空間較大的一邊；不超出可見範圍（手機扣掉虛擬鍵盤） */
+function place(list: HTMLElement, rect: DOMRect) {
   const top = window.visualViewport?.offsetTop ?? 0
   const bottom = top + (window.visualViewport?.height ?? window.innerHeight)
   const below = bottom - rect.bottom - GAP * 2
   const above = rect.top - top - GAP * 2
-  const side = { left: rect.left, width: rect.width }
-  return below >= above
-    ? { ...side, top: rect.bottom + GAP, maxHeight: below }
-    : { ...side, bottom: window.innerHeight - rect.top + GAP, maxHeight: above }
+  const width = Math.min(Math.max(rect.width, MIN_WIDTH), window.innerWidth - GAP * 2)
+  const left = Math.max(GAP, Math.min(rect.left, window.innerWidth - GAP - width))
+  list.style.maxHeight = 'none'
+  const down = list.offsetHeight <= below || below >= above
+  Object.assign(list.style, {
+    left: `${left}px`,
+    width: `${width}px`,
+    top: down ? `${rect.bottom + GAP}px` : 'auto',
+    bottom: down ? 'auto' : `${window.innerHeight - rect.top + GAP}px`,
+    maxHeight: `${down ? below : above}px`,
+  })
 }
+
+const stop = (e: SyntheticEvent) => e.stopPropagation()
 
 /** LaTeX 自動完成清單：每列為指令與預覽，旁邊顯示選到指令的渲染結果與說明；焦點留在輸入的地方 */
 export function CompletionList({ commands, selected, anchor, onChoose }: Props) {
-  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+  const box = useRef<HTMLDivElement>(null)
   const getAnchor = useRef(anchor)
   const row = useRef<HTMLButtonElement>(null)
   const current = commands[selected]
 
+  // 節點隨輸入變寬時位置也會改變，每次更新都重新對齊
   useLayoutEffect(() => {
     getAnchor.current = anchor
+    const rect = anchor()
+    if (box.current && rect) place(box.current, rect)
   })
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const update = () => {
       const rect = getAnchor.current()
-      if (rect) setStyle(place(rect))
+      if (box.current && rect) place(box.current, rect)
     }
-    update()
     const visual = window.visualViewport
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
@@ -62,9 +76,18 @@ export function CompletionList({ commands, selected, anchor, onChoose }: Props) 
 
   return createPortal(
     <div
+      ref={box}
       className="fixed z-30 box-border flex overflow-hidden rounded-md border border-line bg-white text-ink shadow-panel"
-      style={style}
-      onMouseDown={(e) => e.preventDefault()}
+      // 清單在畫面最外層，但事件仍會傳到編輯器所在的畫布，在這裡擋下，避免拖動畫布或取消選取
+      onPointerDown={stop}
+      onPointerMove={stop}
+      onPointerUp={stop}
+      onMouseDown={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+      onClick={stop}
+      onDoubleClick={stop}
     >
       {/* 最多 12 列，超過時捲動 */}
       <div

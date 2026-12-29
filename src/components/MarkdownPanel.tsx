@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { latexRegion } from '../core/latexContext'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import type { FileSession } from '../store/fileSession'
@@ -10,7 +11,9 @@ import type { CanvasDoc } from '../export/markdownCanvases'
 import { restoreCanvasLinks, toMarkdownExport, imageExtension } from '../export/markdownCanvases'
 import { parseMarkdownDoc } from '../export/markdownDoc'
 import { createZip } from '../export/zip'
+import { textareaTarget } from './latexTarget'
 import { panelBackdrop, panelButton, panelHeader, panelHeading } from './ui'
+import { useLatexAssist } from './useLatexAssist'
 
 interface Props {
   store: EditorStore
@@ -25,6 +28,12 @@ export function MarkdownPanel({ store, session, onClose }: Props) {
   const [images, setImages] = useState<DocImage[]>([])
   const [docs, setDocs] = useState<CanvasDoc[]>([])
   const [status, setStatus] = useState<string | null>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const latex = useLatexAssist(() => textarea.current && textareaTarget(textarea.current, true), latexRegion)
+  const dismissList = useRef(latex.dismiss)
+  useLayoutEffect(() => {
+    dismissList.current = latex.dismiss
+  })
 
   useEffect(() => {
     let active = true
@@ -49,7 +58,9 @@ export function MarkdownPanel({ store, session, onClose }: Props) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopImmediatePropagation()
-      onClose()
+      // 自動完成清單出現時只關閉清單
+      if (dismissList.current()) e.preventDefault()
+      else onClose()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
@@ -112,6 +123,8 @@ export function MarkdownPanel({ store, session, onClose }: Props) {
           </button>
         </div>
         <textarea
+          ref={textarea}
+          aria-label="Markdown 內容"
           className="m-0 flex-1 resize-none overflow-auto border-none px-3 py-2.5 font-mono text-14 leading-[1.6] whitespace-pre-wrap outline-none wrap-anywhere mobile:text-16"
           value={text ?? '載入中…'}
           disabled={text === null}
@@ -119,8 +132,13 @@ export function MarkdownPanel({ store, session, onClose }: Props) {
           onChange={(e) => {
             setText(e.target.value)
             setStatus(null)
+            latex.onInput(e.nativeEvent as InputEvent)
           }}
+          onSelect={latex.onSelect}
+          onKeyDown={latex.onKeyDown}
+          onBlur={latex.close}
         />
+        {latex.list}
         <div className="flex items-center justify-end gap-1.5 border-t border-t-line-soft px-2.5 py-2 mobile:px-3 mobile:py-2.5">
           {status && <span className="flex-1 text-13 text-muted">{status}</span>}
           <button type="button" className={panelButton} disabled={text === null} onClick={() => void copy()}>

@@ -5,6 +5,7 @@ import type { MindNode, Segment } from '../core/model'
 import type { NoteTarget } from '../core/note'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
+import { latexRegion } from '../core/latexContext'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { contentEquals, normalizeContent } from '../core/content'
 import { mergeNoteLines } from '../core/noteLines'
@@ -18,6 +19,7 @@ import { isMobile } from './mobile'
 import { formatMarker } from './inlineFormats'
 import { runShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
+import { useLatexAssist } from './useLatexAssist'
 import {
   NOTE_CONVERT_ACTIONS,
   focusEditor,
@@ -34,6 +36,7 @@ import {
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import type { LoadImage } from './imageUrl'
+import { contentTarget } from './latexTarget'
 import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
 import { formatLink } from '../core/linkSyntax'
@@ -147,6 +150,8 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     [actions, self],
   )
 
+  const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
+
   /** 快捷鍵設定「編輯中」情境的動作；編輯面板中按下時也由這裡執行 */
   const run = (action: ShortcutAction | undefined) => {
     const marker = formatMarker(action)
@@ -223,7 +228,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.nativeEvent.isComposing || link) return
+    if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -277,7 +282,11 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         lineHeight: `${lineHeightOf(fontSize)}px`,
         textAlign: node.style.align ?? 'center',
       }}
-      onInput={actions.update}
+      onInput={(e) => {
+        actions.update()
+        latex.onInput(e.nativeEvent as InputEvent)
+      }}
+      onSelect={latex.onSelect}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
       onCopy={(e) => onCopy(e, false)}
@@ -286,10 +295,12 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       onDrop={(e) => e.preventDefault()}
       onFocus={() => focusEditor(actions)}
       onBlur={(e) => {
+        latex.close()
         // 焦點移到編輯面板、切換到其他視窗（例如選擇圖片檔案）不算結束編輯
         if (!isInEditPanel(e.relatedTarget) && document.hasFocus()) actions.commit()
       }}
     />
+    {latex.list}
     {link && (
       <LinkDialog
         label={link.label}

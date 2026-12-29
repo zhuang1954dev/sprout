@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
 import { formatLink } from '../core/linkSyntax'
 import type { Segment, TextAlign } from '../core/model'
+import { latexRegion } from '../core/latexContext'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditPanelMode } from '../storage/editPanelMode'
@@ -37,6 +38,7 @@ import { formatMarker } from './inlineFormats'
 import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
 import { clickedImage } from './clickedImage'
+import { contentTarget } from './latexTarget'
 import { LinkDialog } from './LinkDialog'
 import { isMobile } from './mobile'
 import { DockMenu } from './DockMenu'
@@ -54,6 +56,7 @@ import { relationsOf } from '../core/relations'
 import { useShortcutStore } from './shortcutKeys'
 import { runShortcutCommand, useShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
+import { useLatexAssist } from './useLatexAssist'
 import { SidePanel } from './SidePanel'
 import { NodeStyleFields, styleOptionClass } from './StylePanel'
 import { STYLE_ITEMS, TEXT_STYLE_ITEMS } from './styleItems'
@@ -302,8 +305,10 @@ function SourceEditor({ store, session, initial }: SourceProps) {
 
   useEffect(() => subscribeRestore(actions.restore), [actions])
 
+  const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.nativeEvent.isComposing || link) return
+    if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       // 只結束編輯，不讓其他面板也收到 Esc
@@ -365,7 +370,11 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         contentEditable
         suppressContentEditableWarning
         spellCheck={false}
-        onInput={actions.update}
+        onInput={(e) => {
+          actions.update()
+          latex.onInput(e.nativeEvent as InputEvent)
+        }}
+        onSelect={latex.onSelect}
         onKeyDown={onKeyDown}
         onPaste={(e) => {
           e.preventDefault()
@@ -381,6 +390,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         }}
         onDrop={(e) => e.preventDefault()}
         onBlur={(e) => {
+          latex.close()
           // 焦點移到節點或面板內不算結束編輯；連結視窗開著、切換到其他視窗（例如選擇圖片檔案）時也不算
           // 手機的面板是全螢幕，只有按「完成」結束編輯
           if (link || isInEditPanel(e.relatedTarget) || !document.hasFocus() || isMobile()) return
@@ -388,6 +398,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
           actions.commit()
         }}
       />
+      {latex.list}
       {link && (
         <LinkDialog
           label={link.label}
