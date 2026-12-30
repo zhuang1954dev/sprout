@@ -43,8 +43,8 @@ watching: #<編號>、#<編號>
 
 接續位置：
 
-1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。
-2. 討論 issue 都已關閉，還沒有 task issue → 進入第四步。
+1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。檢查與 code review 建立的討論 issue（§8）只列出，不影響接續位置。
+2. 沒有需要先討論的 issue，還沒有 task issue → 進入第四步。
 3. 已有 task issue → 進入第七步。
 
 ## 第二步：解析需求
@@ -227,9 +227,9 @@ paths:
 
 ## 第七步：逐項執行
 
-一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，建立、提問、檢查與批次順序依 `issue-workflow.md` §8「子對話開發」。
+一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，分工、提問、檢查、code review、修正與批次順序依 `issue-workflow.md` §8「子對話開發」。
 
-開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論，不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task。
+開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論，不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task；檢查與 code review 建立的討論 issue 也除外，不暫停執行（`issue-workflow.md` §8）。
 
 使用者說「開始」或「繼續」，或回覆上一批核對沒問題後，**自動依序完成目前批次的所有 task，task 之間不停下、不回報**：每次取第一個開啟中、沒有 `question` label、尚未 commit（批次 branch 上沒有 subject 含 `(#<編號>)` 的 commit）、且「依賴」的 issue 都已完成（已關閉，或為同批次中已 commit 的 task）的 task。
 
@@ -261,7 +261,7 @@ paths:
    - 比對批次 diff 與 `adr.md` 的觸發條件；命中卻沒有新增 ADR 時，在回報中獨立列出「ADR 觸發未記錄」。
 2. 開批次 PR：內文每個 task 一行 `Closes #<編號>`，並列出需要核對的 task 與重點。回報各 task 改了什麼、驗證結果、README 改了哪裡、合併部署後需要核對的重點。🛑 等使用者合併並在部署環境核對。
 3. 依核對結果處理：
-   - 合併前要求修改 → 在批次 branch 修改並 push。🛑 繼續等待。
+   - 合併前要求修改 → 在批次 branch 修改並 push；子對話開發的批次由修正子對話修改（`issue-workflow.md` §8）。🛑 繼續等待。
    - 合併後核對發現問題 → 重新開啟該 issue，併入下一批修正。
    - 使用者回覆核對沒問題（例如「確認」「沒問題」） → 移除該批所有 `needs-confirmation`，在各 issue 驗收條件打勾，關閉 milestone。
 4. 結案後說明「<批次名稱> 已完成」；還有下一批時，不停下、不等使用者輸入「繼續」，直接開始執行下一批。例：使用者核對第一批後回覆「沒問題」，結案第一批後直接執行第二批，到第二批的 PR 開好才停下。
