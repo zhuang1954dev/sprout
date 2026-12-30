@@ -300,4 +300,11 @@ const D8=[['117. 電腦：沒有選取節點','左下角固定有「畫面置中
 ['118. 電腦：按「節點置中」後','選取的「訪談」移到畫面中央',base()+map(300,493,1,'訪談')+abar(600,286)],
 ['119. 電腦：按「畫面置中」後','中心主題移到畫面中央，「訪談」仍為選取',base()+map(600,360,1,'訪談')+abar(900,155)]];
 B.insertAdjacentHTML('beforeend',D8.map(x=>cell(...x,'')).join('')+`<div class="mob">${M8.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 標籤類型改名（#555）：點類型名稱在原位修改；v 為輸入中的名稱，e 為不能儲存的原因 */
+const tyi=(v,e)=>`<span class="inp" style="flex:1;min-width:0;height:32px;padding:0 8px;color:var(--ink);font-weight:700;border:1.5px solid ${e?'#c92a2a':'var(--g)'}">${v}<span class="ca" style="height:16px"></span></span>`;
+const tyr=(v,e,o)=>clm('狀態',c1,o).replace('狀態',tyi(v,e)).replace('class="h2"','class="h2" style="gap:6px;padding-left:8px"').replace('<div class="l"',(e?`<div style="color:#c92a2a;font-size:13px;padding:0 14px 6px">${e}</div>`:'')+'<div class="l"');
+const tyl=(v,e,o)=>[tyr(v,e,o),clm('一般',[...c2,['訪談',DC[5]]],o),clm('人員',[['小安',DC[5]]],o)];
+const tyd=(v,e)=>ptop('整理標籤',b('plus','新增類型'))+`<div class="cls">${tyl(v,e).join('')}</div></div>`;
+const tym=(v,e)=>ptop('整理標籤',b('plus','類型'),1)+`<div style="display:grid;gap:12px;padding:12px">${tyl(v,e,{w:'width:auto'}).map(h=>h.replace('class="l"','class="l" style="display:flex;flex-wrap:wrap"')).join('')}</div></div>`+kb;
+B.insertAdjacentHTML('beforeend',cell('120. 整理標籤：類型改名','點類型名稱後在原位修改；按 Enter 或點其他地方完成，按 Esc 取消',tyd('狀態'),'')+cell('121. 整理標籤：類型名稱重複','不儲存，下方顯示原因，標籤往下移；這時點其他地方會恢復原本的名稱',tyd('人員','類型名稱已存在'),'')+`<div class="mob">${cell('122. 手機：類型改名','鍵盤跳出；按「換行」完成',tym('狀態'),'m')}${cell('123. 手機：類型名稱重複','和電腦相同',tym('人員','類型名稱已存在'),'m')}</div>`);
 </script></html>
