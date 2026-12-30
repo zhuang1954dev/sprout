@@ -143,3 +143,14 @@ task issue 內文：
 - 中止：未完成的 sub-issue 與需求 issue 以 not planned 關閉，在需求 issue 留言中止原因。
 - 不修正：bug issue 加上 `wontfix`，以 not planned 關閉，留言原因。
 - 清理：issue 因 PR 合併而關閉後，不需確認，直接刪除對應的本機 worktree 與本機 branch；遠端 branch 不刪。
+
+## 8. 子對話開發
+
+- 使用者要求用子對話開發時，一個批次（milestone）一個子對話；由原本的對話（主對話）建立。
+- 主對話負責建立子對話、追蹤進度，以及處理已開 PR 的修正；子對話負責該批的實作、驗證、批次 PR 與回報。
+- 一個批次的規模太大時，該批的子對話可以再建立子對話分擔 task。同一個 branch 一次只由一個對話修改，前一個 task push 後才交給下一個。
+- 批次依序開發：前一批的 PR 開好後，才從前一批的 branch 建立下一批的 branch 與子對話。例：第二批的 PR 開好後，從 `claude/milestone-89-style-and-tags` 建立第三批的 branch。
+- 使用者指定全部批次完成後才合併時，各批的 PR 保持開啟，base 為前一批的 branch；全部完成後依批次順序合併，每合併一批，就把下一批的 base 改成 `main`。
+- 建立子對話時，指示要寫明：授權範圍、起點 branch、要先讀的 issue 與規則、可沿用的共用元件、完成條件。
+- 子對話完成，或需要使用者決定而停下時，通知主對話。
+- 任何對話都不自行合併 PR。
