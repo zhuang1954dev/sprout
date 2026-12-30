@@ -433,6 +433,10 @@ B.insertAdjacentHTML('beforeend',cell('172. 所有檔案：新增資料夾','按
 const efb=(i,t,c='')=>b(i,t,c).replace('class="b','style="height:44px;padding:0 18px;border:1px solid var(--line);background:'+(c?'var(--g);border-color:var(--g)':'#fff')+'" class="b');
 const efp=m=>`<div class="pg ${m?'mm':''}"><div class="top">${b('gear')}<b>所有檔案</b>${b('dirp','新增資料夾')}</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding-bottom:60px"><span style="font-size:18px;font-weight:600">還沒有檔案</span><div style="display:flex;gap:12px">${efb('plus','新增檔案','pri')}${efb('img','匯入檔案')}</div></div></div>`;
 B.insertAdjacentHTML('beforeend',cell('174. 所有檔案：沒有任何檔案','按「新增檔案」直接進入空白的心智圖；左上角沒有返回箭頭，改為齒輪，可以開啟設定與帳號',efp(),'')+`<div class="mob">${cell('175. 手機：沒有任何檔案','和電腦相同',efp(1),'m')}</div>`);
+/** 從畫布匯入資料夾 zip 後（#593）：開啟「所有檔案」，剛匯入的「課程」已展開；排在釘選的「工作」之後 */
+{const cr=(g,n)=>`<div class="row ${g==='i'?'in':''} "><span class="ck "></span>${k(g==='i'?'file':'dir')}${n}<span class="e">今天${g==='i'?'':k('down')}</span></div>`;
+const imp=h=>{if(!h.includes(nfo))throw Error('找不到舊資料');return h.replace(nfo,cr('d','課程')+cr('i','第一週')+cr('i','第二週')+nfo)};
+B.insertAdjacentHTML('beforeend',cell('180. 從畫布匯入資料夾 zip 後','自動開啟「所有檔案」並展開剛匯入的「課程」；點「第一週」就能開啟，按返回箭頭回到原本的畫布',imp(all('')),'')+`<div class="mob">${cell('181. 手機：從畫布匯入資料夾 zip 後','和電腦相同',imp(allm('')),'m')}</div>`);}
 /** 檔案太大、無法同步（#588）：左上角面板下方靠左的警告圖示，說明是自訂的提示 */
 const wrn=(l,t)=>`<div style="position:absolute;z-index:6;left:${l}px;top:${t}px;width:46px;height:46px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc9a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.6h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0zM12 9.5v4.5M12 17.2v.01"/></svg></div><div style="position:absolute;z-index:7;left:${l}px;top:${t+54}px;background:#2b2a27;color:#fff;font-size:13px;line-height:1.5;border-radius:8px;padding:8px 12px;box-shadow:0 4px 12px #0003">「工作筆記」檔案太大，無法同步，資料保留在本機。<i style="position:absolute;left:18px;top:-5px;width:10px;height:10px;background:#2b2a27;transform:rotate(45deg)"></i></div>`;
 const wrc=(n,t,d,m)=>{const e=[...B.querySelectorAll('.cap')].find(p=>parseInt(p.textContent)===n).parentElement.cloneNode(true);e.querySelector('.cap').textContent=t;e.querySelector('.sub').textContent=d;e.querySelector('.f').insertAdjacentHTML('beforeend',m?wrn(12,72):wrn(16,70)+`<svg style="position:absolute;z-index:8;left:44px;top:96px" width="18" height="22" viewBox="0 0 18 22"><path d="M1 1v16l4-4 3 7 3-1-3-7h6z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg>`);return e};
@@ -445,7 +449,7 @@ const GROUPS=[
 ['置中、縮放與點選節點',[79,80,81,161],[115,116,82,84]],
 ['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
-['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166],[20,173,21,105,106,107,108,111,175,169]],
+['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
 ['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
