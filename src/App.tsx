@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { MindMapCanvas } from './components/MindMapCanvas'
+import type { BesidePanel } from './components/MindMapCanvas'
 import type { SearchState } from './components/searchState'
 import { CLOSED_SEARCH } from './components/searchState'
 import { useNodeClipboard } from './components/nodeClipboard'
@@ -40,6 +41,9 @@ import { useEditingRelation } from './components/relationEditing'
 import { StylePanel } from './components/style/StylePanel'
 import { useStylePanel } from './components/style/useStylePanel'
 import { TagPanel } from './components/TagPanel'
+import { NodeTagInput } from './components/tags/NodeTagInput'
+import { TagPickerPanel } from './components/tags/TagPickerPanel'
+import { useTagPicker } from './components/tags/useTagPicker'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
 import { useShortcutCommand } from './components/shortcutCommands'
 import { ToastHost } from './components/ToastHost'
@@ -261,7 +265,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const styleOpen = panel === 'style'
   /** 電腦固定在右側，手機從底部展開 */
   const styleVariant = isMobile() ? 'sheet' : styleView.position === 'right' ? 'docked' : 'beside'
-  const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || panel === 'tag'
+  /** 貼標籤的節點；選取其他節點時跟著換，沒有選取節點或開始編輯時結束 */
+  const taggedNode = panel === 'tag' && editorState.session === null && editorState.selectedId ? nodes[editorState.selectedId] : undefined
+  if (panel === 'tag' && !taggedNode) setPanelState(null)
+  const tagPicker = useTagPicker(store, taggedNode, () => newTagColors(palette.getState()))
+  const tagOnNode = taggedNode !== undefined && !isMobile()
+  const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || (taggedNode !== undefined && !tagOnNode) || panel === 'manageTags'
   const editing = editingNode !== undefined || editingRelation !== undefined
   const view = useViewSize()
   const {
@@ -290,6 +299,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
   const styleShowAll = styleVariant === 'docked' && !(editing && (editDock === 'right' || editDock === 'bottom'))
   const stylePanelProps = { store, view: styleView, onClose: closePanel, onCoverChange: setCover }
+  const tagPanelProps = { store, picker: tagPicker, onManage: () => setPanel('manageTags'), onClose: closePanel, onCoverChange: setCover }
   const placeStylePanel = (position: StylePanelPosition) => () => {
     if (isMobile()) return false
     styleView.setPosition(position)
@@ -297,6 +307,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   useShortcutCommand('styleBeside', placeStylePanel('beside'))
   useShortcutCommand('styleRight', placeStylePanel('right'))
+  const beside: BesidePanel | undefined = tagOnNode
+    ? { kind: 'tags', render: (style) => <TagPickerPanel {...tagPanelProps} variant="beside" style={style} /> }
+    : styleOpen && styleVariant === 'beside'
+      ? { kind: 'style', render: (style) => <StylePanel {...stylePanelProps} variant="beside" style={style} /> }
+      : undefined
   const viewKey = `${fileId}:${canvasId}:${layout}`
   // 切換畫布或開啟其他檔案時清除搜尋條件
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
@@ -504,7 +519,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 initialView={restored?.view}
                 search={search}
                 onSearchChange={setSearch}
-                renderBeside={styleOpen && styleVariant === 'beside' ? (style) => <StylePanel {...stylePanelProps} variant="beside" style={style} /> : undefined}
+                beside={beside}
+                tagInput={tagOnNode ? <NodeTagInput picker={tagPicker} /> : undefined}
               />
             </main>
             {editing && (
@@ -552,7 +568,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                   />
                 )}
                 {styleOpen && styleVariant !== 'beside' && <StylePanel {...stylePanelProps} variant={styleVariant} showAll={styleShowAll} />}
-                {panel === 'tag' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
+                {taggedNode && !tagOnNode && <TagPickerPanel {...tagPanelProps} variant="sheet" />}
+                {panel === 'manageTags' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
               </div>
             )}
             {drag?.edge && (

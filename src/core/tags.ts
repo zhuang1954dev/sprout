@@ -26,7 +26,7 @@ export function newTagColors(palette: Palette): string[] {
   return palette.dark.slice(1, 7)
 }
 
-export function tagsOf(file: MindFile): Record<string, Tag> {
+export function tagsOf(file: Pick<MindFile, 'tags'>): Record<string, Tag> {
   return file.tags ?? {}
 }
 
@@ -125,7 +125,7 @@ export function sanitizeTags(file: MindFile): MindFile {
 }
 
 /** 依名稱排序的標籤清單 */
-export function sortedTags(file: MindFile): Tag[] {
+export function sortedTags(file: Pick<MindFile, 'tags'>): Tag[] {
   return Object.values(tagsOf(file)).sort((a, b) => a.name.localeCompare(b.name))
 }
 

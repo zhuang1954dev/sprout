@@ -33,6 +33,11 @@ describe('placeBeside', () => {
     expect(placeBeside({ ...base, others })).toEqual({ x: 400, y: 250 })
   })
 
+  it('優先放在下方時，放不下才改放上方', () => {
+    expect(placeBeside({ ...base, prefer: 'below' })).toEqual({ x: 400, y: 250 })
+    expect(placeBeside({ ...base, prefer: 'below', anchor: { ...anchor, y: 500 } })).toEqual({ x: 400, y: 190 })
+  })
+
   it('下緣超出範圍時往上移', () => {
     expect(placeBeside({ ...base, anchor: { ...anchor, y: 600 } })).toEqual({ x: 490, y: 400 })
   })

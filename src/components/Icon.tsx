@@ -72,6 +72,8 @@ const PATHS = {
   search: 'M17 11a6 6 0 1 1-12 0a6 6 0 1 1 12 0 M15.5 15.5L20 20',
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
+  chevronRight: 'M9 6l6 6-6 6',
+  sliders: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   filter: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
   folderScope: 'M3 6h6l2 2h10v11H3z M13 13.5a1 1 0 1 1-2 0a1 1 0 1 1 2 0',

@@ -12,8 +12,8 @@ interface PlaceInput {
   /** 面板可以放的範圍 */
   area: Rect
   gap: number
-  /** 優先放在哪一側 */
-  prefer: 'left' | 'right'
+  /** 優先放在哪一側或下方 */
+  prefer: 'left' | 'right' | 'below'
 }
 
 /** 蓋住的面積加權：項目本身最不能蓋住，其次是要避開的範圍 */
@@ -38,15 +38,17 @@ function overlap(a: Rect, b: Rect): number {
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 
-/** 面板放在項目旁邊的位置（左上角）：依序試旁邊、下方、上方，選不超出範圍又蓋住最少的 */
+/** 面板放在項目旁邊的位置（左上角）：依序試旁邊、下方、上方（prefer 為 below 時先試下方、上方），選不超出範圍又蓋住最少的 */
 export function placeBeside({ anchor, avoid, others = [], size, area, gap, prefer }: PlaceInput): Point {
   const all = boundsOf([anchor, ...avoid])
   const right = (r: Rect): Point => ({ x: r.x + r.width + gap, y: anchor.y })
   const left = (r: Rect): Point => ({ x: r.x - gap - size.width, y: anchor.y })
   const below = (r: Rect): Point => ({ x: anchor.x, y: r.y + r.height + gap })
   const above = (r: Rect): Point => ({ x: anchor.x, y: r.y - gap - size.height })
-  const sides = prefer === 'right' ? [right, left] : [left, right]
-  const candidates = [...sides.map((side) => side(all)), ...sides.map((side) => side(anchor)), below(all), above(all), below(anchor), above(anchor)]
+  const sides = prefer === 'left' ? [left, right] : [right, left]
+  const beside = [...sides.map((side) => side(all)), ...sides.map((side) => side(anchor))]
+  const stacked = [below(all), above(all), below(anchor), above(anchor)]
+  const candidates = prefer === 'below' ? [...stacked, ...beside] : [...beside, ...stacked]
 
   let best: { at: Point; cost: number } | undefined
   for (const point of candidates) {

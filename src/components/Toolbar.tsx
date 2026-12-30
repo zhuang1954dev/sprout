@@ -22,7 +22,7 @@ const LAYOUT_NAMES: Record<Layout, string> = { mindmap: '心智圖', logic: '邏
 const LAYOUTS: Layout[] = ['mindmap', 'logic']
 
 /** 樣式、標籤在側欄，更多在手機底部 */
-export type Panel = 'style' | 'tag' | 'more'
+export type Panel = 'style' | 'tag' | 'manageTags' | 'more'
 
 interface ActionSpec {
   icon: IconName
@@ -151,7 +151,11 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     if (!hasTarget && panel !== 'style') return false
     togglePanel('style')
   })
-  useShortcutCommand('toggleTagPanel', () => togglePanel('tag'))
+  const hasNode = state.selectedId !== null
+  useShortcutCommand('tagNode', () => {
+    if (!hasNode) return false
+    togglePanel('tag')
+  })
   useShortcutCommand('insertFormula', () => {
     if (!canInsert) return false
     addFormula()
@@ -218,7 +222,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
           },
         ]
       : []),
-    { icon: 'tag', label: '標籤', title: withKey('標籤', keys, 'toggleTagPanel'), enabled: true, pressed: panel === 'tag', run: () => togglePanel('tag') },
+    { icon: 'tag', label: '標籤', title: withKey('標籤', keys, 'tagNode'), enabled: hasNode, pressed: panel === 'tag', run: () => togglePanel('tag') },
   ]
 
   const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'
@@ -334,7 +338,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
         { icon: 'image', label: '圖片', disabled: !canInsert, run: thenClose(() => imageInput?.click()) },
         { icon: 'relation', label: '關聯線', disabled: editing || !available.addRelation, run: thenClose(store.startConnecting) },
         ...(NOTE_PANEL ? [{ icon: 'note' as const, label: '備註', disabled: !hasTarget, run: thenClose(() => setNoteOpen(true)) }] : []),
-        { icon: 'tag', label: '標籤', run: () => setPanel('tag') },
+        { icon: 'tag', label: '標籤', disabled: !hasNode, run: () => setPanel('tag') },
       ],
     },
     {

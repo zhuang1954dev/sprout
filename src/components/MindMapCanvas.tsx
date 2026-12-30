@@ -19,11 +19,13 @@ import { Icon } from './Icon'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
+import { defaultTagTypeId, tagTypesOf } from '../core/tagTypes'
 import { isSearchActive, searchCanvas } from '../core/search'
 import { SearchBar } from './SearchBar'
 import type { SearchState } from './searchState'
 import { CLOSED_SEARCH } from './searchState'
 import { TagChips } from './TagChips'
+import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
 import { clearDraft, commitEditing, currentDraft, moveEditing, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
 import { setEditingRelation } from './relationEditing'
@@ -78,6 +80,11 @@ const BESIDE_SIZE = { width: 424, height: 240 }
 /** 關聯線多一列（彎度）、有備註時多出切換與說明的高度 */
 const BESIDE_EXTRA = { relation: 46, note: 80 }
 const BESIDE_GAP = 24
+/** 標籤清單的寬度與至少要有的高度；放得下時跟著內容變高 */
+const TAG_LIST_SIZE = { width: 290, height: 200 }
+const TAG_LIST_GAP = 12
+/** 節點上標籤輸入框的大約寬度 */
+const TAG_INPUT_WIDTH = 100
 /** 面板與畫布邊緣的間距；下方留給縮放按鈕 */
 const BESIDE_MARGIN = 12
 /** 拖曳時分支上下的容許範圍（螢幕座標） */
@@ -132,6 +139,12 @@ function edgePath(parent: NodeBox, child: NodeBox): string {
   return `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`
 }
 
+/** 節點旁邊的面板：style 為樣式面板，避開子節點；tags 為標籤清單，緊接在節點下方 */
+export interface BesidePanel {
+  kind: 'style' | 'tags'
+  render: (style: CSSProperties) => ReactNode
+}
+
 interface Props {
   store: EditorStore
   loadImage: LoadImage
@@ -144,15 +157,25 @@ interface Props {
   search: SearchState
   onSearchChange: Dispatch<SetStateAction<SearchState>>
   /** 顯示在選取的節點或關聯線旁邊的面板；沒有選取，或正在拖曳、點選目標時不顯示 */
-  renderBeside?: (style: CSSProperties) => ReactNode
+  beside?: BesidePanel
+  /** 貼標籤時顯示在選取的節點上的輸入框 */
+  tagInput?: ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange, renderBeside }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange, beside, tagInput }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
   const tagSource = useMemo(() => ({ tags: fileTags, tagTypes, defaultTagType }), [fileTags, tagTypes, defaultTagType])
-  const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
+  const tagInputId = tagInput ? state.selectedId : null
+  /** 節點的標籤；貼標籤的節點最後加上輸入框的位置，節點跟著變大 */
+  const tagsOfNode = useCallback(
+    (node: MindNode) => {
+      const tags = styledNodeTags(tagSource, node)
+      return node.id === tagInputId ? [...tags, inputTag(tagTypesOf(tagSource)[defaultTagTypeId(tagSource)].style)] : tags
+    },
+    [tagSource, tagInputId],
+  )
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
   /** 展開的備註與備註框的樣式、大小；沒有展開時為 undefined */
@@ -176,15 +199,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     node.id === state.editingId && editingContent
       ? nodeFrame(node, tagsOfNode(node), editingContent, false)
       : nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
-  const measure = useNodeMeasure(tagSource, noteTypes)
+  const measure = useNodeMeasure(tagsOfNode, noteTypes)
   const boxes = useMemo(() => {
     if (!editingNode || !editingContent) return computeLayout(canvas, measure)
     return computeLayout(canvas, (node) => {
       if (node.id !== editingNode.id) return measure(node)
-      const frame = nodeFrame(node, styledNodeTags(tagSource, node), editingContent, false)
+      const frame = nodeFrame(node, tagsOfNode(node), editingContent, false)
       return { ...frame.size, margin: frame.margin }
     })
-  }, [canvas, measure, editingNode, editingContent, tagSource])
+  }, [canvas, measure, editingNode, editingContent, tagsOfNode])
   const searching = isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
   const hits = useMemo(() => {
@@ -530,16 +553,26 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     } else run()
   }, [centerRequest, stopAnimation, animationStore])
 
-  // 手機面板開著時，選取的關聯線（兩端節點的範圍）移到面板上方
+  /** 節點上的標籤輸入框（在同一位置標籤的最後面） */
+  const tagInputBox = (): Rect | undefined => {
+    const box = tagInputId ? boxes[tagInputId] : undefined
+    if (!box) return undefined
+    const placement = tagTypesOf(tagSource)[defaultTagTypeId(tagSource)].style.placement
+    const { x, y, width, height } = frameOf(canvas.nodes[tagInputId!]).groups.find((group) => group.placement === placement)!.rect
+    const inputWidth = Math.min(width, TAG_INPUT_WIDTH)
+    return { x: box.x + x + width - inputWidth, y: box.y + y, width: inputWidth, height }
+  }
+
+  // 貼標籤時輸入框保持在畫面內；手機面板開著時，選取的關聯線（兩端節點的範圍）移到面板上方
   const revealRelation = !editingId && bottomInset > 0 && selectedRelationId ? relationsOf(canvas)[selectedRelationId] : undefined
   const revealEnds = revealRelation ? [boxes[revealRelation.sourceId], boxes[revealRelation.targetId]] : []
   const revealBox: Rect | undefined =
     revealRelation && revealEnds[0] && revealEnds[1]
       ? curveBounds(relationCurve(revealEnds[0], revealEnds[1], revealRelation), revealEnds)
-      : undefined
+      : tagInputBox()
   const revealKey =
     revealBox && size.width > 0
-      ? `${selectedRelationId}:${revealBox.y}:${revealBox.height}:${size.width}x${size.height}:${bottomInset}`
+      ? `${selectedRelationId ?? tagInputId}:${revealBox.x}:${revealBox.width}:${revealBox.y}:${revealBox.height}:${size.width}x${size.height}:${bottomInset}`
       : null
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   if (revealKey !== revealedKey) {
@@ -953,9 +986,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     </svg>
   )
   const selectedShape = shapes.find((shape) => shape.selected)
-  /** 節點旁邊的面板：避開子節點（關聯線避開兩端的節點），也盡量不蓋住其他節點 */
+  /** 節點旁邊的面板的位置：樣式面板避開子節點（關聯線避開兩端的節點），也盡量不蓋住其他節點 */
   const besideStyle = (): CSSProperties | null => {
-    if (!renderBeside || size.width === 0 || dragging || connecting || moving || widthPicks) return null
+    if (!beside || size.width === 0 || dragging || connecting || moving || widthPicks) return null
     const box = selectedId ? boxes[selectedId] : undefined
     const ends = selectedShape ? [boxes[selectedShape.relation.sourceId], boxes[selectedShape.relation.targetId]] : []
     const target = box ?? (selectedShape && curveBounds(selectedShape.curve))
@@ -969,6 +1002,22 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     })
     const bottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
     const area = { x: BESIDE_MARGIN, y: BESIDE_MARGIN, width: size.width - BESIDE_MARGIN * 2, height: bottom - BESIDE_MARGIN }
+    if (beside.kind === 'tags') {
+      if (!box) return null
+      const { margin } = frameOf(canvas.nodes[selectedId!])
+      const anchor = toScreen({
+        x: box.x - margin.left,
+        y: box.y - margin.top,
+        width: box.width + margin.left + margin.right,
+        height: box.height + margin.top + margin.bottom,
+      })
+      const list = { width: Math.min(TAG_LIST_SIZE.width, area.width), height: Math.min(TAG_LIST_SIZE.height, area.height) }
+      const at = placeBeside({ anchor, avoid: [], size: list, area, gap: TAG_LIST_GAP, prefer: 'below' })
+      const isAbove = at.y + list.height <= anchor.y
+      return isAbove
+        ? { left: at.x, bottom: size.height - at.y - list.height, width: list.width, maxHeight: at.y + list.height - area.y }
+        : { left: at.x, top: at.y, width: list.width, maxHeight: bottom - at.y }
+    }
     const live = currentLive(state)
     const item = box ? live.nodes[selectedId!] : relationsOf(live)[selectedShape!.relation.id]
     const height = BESIDE_SIZE.height + (box ? 0 : BESIDE_EXTRA.relation) + (item?.note ? BESIDE_EXTRA.note : 0)
@@ -984,7 +1033,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     })
     return { left: at.x, top: at.y, width: panel.width, maxHeight: bottom - at.y }
   }
-  const beside = besideStyle()
+  const besideAt = besideStyle()
   const relationOverlay = (
     <>
       {shapes.map(({ relation, curve }) => {
@@ -1117,7 +1166,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onPointerUp={(e) => onNodePointerUp(e, id)}
             >
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
-              <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
+              <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} input={id === tagInputId ? tagInput : undefined} />
             </div>,
             shown && noteRect && (
               <div
@@ -1293,7 +1342,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           </div>
         </div>
       )}
-      {beside && renderBeside?.(beside)}
+      {besideAt && beside?.render(besideAt)}
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}
     </div>
   )

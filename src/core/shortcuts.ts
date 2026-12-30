@@ -52,7 +52,7 @@ export type ShortcutAction =
   | 'toggleStylePanel'
   | 'styleBeside'
   | 'styleRight'
-  | 'toggleTagPanel'
+  | 'tagNode'
   | 'insertFormula'
   | 'insertImage'
   | 'toggleLayout'
@@ -134,7 +134,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleStylePanel', context: 'node', category: 'node', label: '開啟／關閉樣式面板', defaults: [] },
   { action: 'styleBeside', context: 'node', category: 'node', label: '樣式面板顯示在節點旁邊', defaults: [] },
   { action: 'styleRight', context: 'node', category: 'node', label: '樣式面板固定在右側', defaults: [] },
-  { action: 'toggleTagPanel', context: 'node', category: 'node', label: '開啟／關閉標籤面板', defaults: [] },
+  { action: 'tagNode', context: 'node', category: 'node', label: '貼標籤', defaults: [] },
   { action: 'insertFormula', context: 'node', category: 'node', label: '插入公式', defaults: [] },
   { action: 'insertImage', context: 'node', category: 'node', label: '插入圖片', defaults: [] },
   { action: 'toggleSubtreeExpanded', context: 'node', category: 'notes', label: '展開／收合子節點及其備註', defaults: [] },
