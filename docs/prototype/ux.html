@@ -238,4 +238,31 @@ const PK=[['79. 按「關聯線」後','輸入框換成提示與「取消」，�
 ['81. 按「統一寬度」後','點過的節點顯示虛線框，再點一次移出；右邊多「完成」',base({nocmd:1})+mark(mark(map(600,350,1,'訪談'),'規格'),'原型')+pick('點選要統一寬度的節點',1)]];
 const PM=[['82. 手機：關聯線','底部的動作換成提示與「取消」',mtop()+map(105,360,1,'訪談',1)+pick('點選要連到的節點',0,1)],['83. 手機：搬到…','位置與按鈕相同，只換文字',mtop()+map(105,360,1,'訪談',1)+pick('點選要搬到的節點',0,1)],['84. 手機：統一寬度','右邊多「完成」',mtop()+mark(map(105,360,1,'訪談',1),'原型')+pick('點選要統一寬度的節點',1,1)]];
 B.insertAdjacentHTML('beforeend',PK.map(x=>cell(...x,'')).join('')+`<div class="mob">${PM.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 輸入框的搜尋與標籤篩選（#565）：q5 為輸入框，l5 為往上展開的清單，rl 為符合的關聯線 */
+const q5=(t,o={})=>`<div class="p sb" style="${o.m?`left:12px;right:12px;bottom:${o.bot||18}px`:'left:340px;bottom:16px;width:520px'}">${b('search')}<span class="q">${t||`<span class="ca" style="margin:0 3px 0 0"></span><span class="mu">${o.m?'搜尋，或輸入動作':'搜尋節點、檔案，或輸入動作'}</span>`}</span>${o.c?`<span class="mu">${o.c}</span>${b('pr')}${b('nx')}`:''}${s}${b('tag',(o.m?'':'標籤')+(o.n?` ${o.n}`:''),o.on?'on':'')}${o.list?b('down'):o.cu?b('cu'):''}${b('x')}</div>`;
+const l5=(h,m,st)=>`<div class="pan fl" style="${st||(m?'left:12px;right:12px;bottom:78px':'left:340px;bottom:72px;width:520px')};padding:8px">${h}</div>`;
+const fade=(h,hit,cur)=>h.replace('class="w"','class="w fd"').replace(/class="n ([^"]*)"([^>]*)>([^<]*)</g,(_,c,r,t)=>`class="n ${c} ${hit.includes(t)?'hit'+(t===cur?' cur':''):'fd'}"${r}>${t}<`);
+const rl=(x,y1,y2,w)=>`<svg class="w"><path d="M${x} ${y1}C${x+w} ${y1} ${x+w} ${y2} ${x} ${y2}" stroke="#3b5bdb" stroke-width="2.4" stroke-dasharray="6 4" fill="none"/></svg><span style="position:absolute;left:${x+w*.75}px;top:${(y1+y2)/2}px;transform:translate(-50%,-50%);white-space:nowrap;background:#faf9f7;padding:1px 4px;font-size:12.5px;z-index:2">週五確認</span>`;
+const R5=`<div class="gp">節點</div>${row('map','訪談','備註：週五前整理完','on')}<div class="gp">關聯線</div>${row('rel','週五確認','訪談 → 原型')}`;
+const N5='<div class="row mu">沒有符合的項目</div>';
+const T5=[['重要','#c92a2a',1],['待確認','#b35c00'],['完成','#2b7a3d']].map(([t,c,y])=>`<div class="row"><span class="ck ${y?'y':''}">${y?k('ok'):''}</span><span class="cp" style="background:${c}">${t}</span></div>`).join('');
+const dm=()=>map(840,226,.8),mm=()=>map(75,220,1,'',1);
+const D5=[['85. 備註與關聯線也找得到','符合的是備註時，右邊顯示那段備註；關聯線自成一組，排在節點之後',base({nocmd:1})+fade(dm(),['訪談'],'訪談')+rl(1112,120,272,50)+l5(R5)+q5('週五',{list:1})],
+['86. 標籤篩選','按「標籤」往上展開，可以複選；按鈕顯示勾選的數量',base({nocmd:1})+fade(dm(),['訪談','原型'],'')+l5(T5,0,'left:640px;bottom:72px;width:220px')+q5('',{n:1,on:1})],
+['87. 沒有符合的項目','清單只顯示一行文字，節點與線全部變淡',base({nocmd:1})+fade(map(600,350,1),[],'')+l5(N5)+q5('預算',{list:1})],
+['88. 還沒輸入文字','不展開清單，畫布不變',base({nocmd:1})+map(600,350,1)+q5('')]];
+const M5=[['89. 手機：備註與關聯線','和電腦相同',mtop()+fade(mm(),['訪談'],'訪談')+rl(305,130,310,38)+l5(R5,1)+q5('週五',{list:1,m:1})],
+['90. 手機：標籤篩選','標籤只顯示圖示與數量',mtop()+fade(mm(),['訪談','原型'],'')+l5(T5,1)+q5('',{n:1,on:1,m:1})],
+['91. 手機：沒有符合的項目','和電腦相同',mtop()+fade(mm(),[],'')+l5(N5,1)+q5('預算',{list:1,m:1})],
+['92. 手機：還沒輸入文字','鍵盤跳出，輸入框貼在鍵盤上方',mtop()+mm()+q5('',{m:1,bot:300})+kb]];
+
+const thick=h=>h.replace('stroke-width="2.4"','stroke-width="4.5"');
+const TL=`<div class="gp">節點</div>${row('map','訪談','專案規劃 / 需求','on')}${row('map','原型','專案規劃 / 設計')}`,AL=`<div class="gp">動作</div>${row('gear','設定','','on')}`;
+D5.push(['93. 走到關聯線','清單收合後按 ›，走完節點接著走關聯線；總數包含關聯線，目前這條線加粗',base({nocmd:1})+fade(map(600,350,1),['訪談'],'')+thick(rl(936,217,407,74))+q5('週五',{c:'2 / 2',cu:1})],
+['94. 只勾選標籤的結果','關掉標籤選單後列出符合的節點，沒有動作與檔案',base({nocmd:1})+fade(dm(),['訪談','原型'],'訪談')+l5(TL)+q5('',{n:1,list:1})],
+['95. 只有動作符合','清單照常列出動作，畫布上的節點與線全部變淡',base({nocmd:1})+fade(map(600,350,1),[],'')+l5(AL)+q5('設定',{list:1})]);
+M5.push(['96. 手機：走到關聯線','和電腦相同',mtop()+fade(mm(),['訪談'],'')+thick(rl(305,130,310,38))+q5('週五',{c:'2 / 2',cu:1,m:1})],
+['97. 手機：只勾選標籤的結果','和電腦相同',mtop()+fade(mm(),['訪談','原型'],'訪談')+l5(TL,1)+q5('',{n:1,list:1,m:1})],
+['98. 手機：只有動作符合','和電腦相同',mtop()+fade(mm(),[],'')+l5(AL,1)+q5('設定',{list:1,m:1})]);
+B.insertAdjacentHTML('beforeend',D5.map(x=>cell(...x,'')).join('')+[M5.slice(0,4),M5.slice(4)].map(g=>`<div class="mob">${g.map(x=>cell(...x,'m')).join('')}</div>`).join(''));
 </script></html>
