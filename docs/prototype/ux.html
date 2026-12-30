@@ -265,4 +265,23 @@ M5.push(['96. 手機：走到關聯線','和電腦相同',mtop()+fade(mm(),['訪
 ['97. 手機：只勾選標籤的結果','和電腦相同',mtop()+fade(mm(),['訪談','原型'],'訪談')+l5(TL,1)+q5('',{n:1,list:1,m:1})],
 ['98. 手機：只有動作符合','和電腦相同',mtop()+fade(mm(),[],'')+l5(AL,1)+q5('設定',{list:1,m:1})]);
 B.insertAdjacentHTML('beforeend',D5.map(x=>cell(...x,'')).join('')+[M5.slice(0,4),M5.slice(4)].map(g=>`<div class="mob">${g.map(x=>cell(...x,'m')).join('')}</div>`).join(''));
+/** 「所有檔案」的小視窗（#566）：在按下的按鈕旁邊展開，手機從底部展開；刪除確認在畫面中央 */
+const op6=(l,y)=>`<div style="display:flex;flex-wrap:wrap;gap:7px">${l.map((t,i)=>`<span class="th ${i===y?'y':''}" style="height:32px">${t}</span>`).join('')}</div>`;
+const flt5=(m,d)=>`<div class="hd" style="padding-right:8px"><b>篩選與排序</b>${b('','清除')}${m?b('','完成','pri'):b('x')}</div><div style="display:grid;gap:8px;padding:12px 14px 16px"><span class="mu">檔名</span><span class="inp" style="flex:none">輸入檔名</span><span class="mu" style="margin-top:6px">更新時間</span>${op6(['全部時間','今天','最近 7 天','最近 30 天','自訂日期'],d?4:0)}${d?`<div style="display:flex;align-items:center;gap:8px">從<span class="inp" style="color:var(--ink);padding:0 9px">2026/12/15</span>到<span class="inp" style="color:var(--ink);padding:0 9px">2026/12/20</span></div>`:''}<span class="mu" style="margin-top:6px">排序</span>${op6(['時間 新→舊','時間 舊→新','名稱 A→Z','名稱 Z→A'],0)}</div>`;
+const mvl=`${row('file','不放資料夾','目前位置','mu')}${row('dir','工作')}${row('dir','舊資料')}`;
+const dcf=(t,p,a,m)=>`<div class="dim" style="z-index:5"></div><div class="pan" style="left:50%;top:50%;transform:translate(-50%,-50%);width:${m?324:420}px;padding:20px;z-index:6"><b style="font-size:17px">${t}</b><p style="margin:8px 0 18px;color:var(--mut)">${p}</p><div style="display:flex;gap:8px;${m?'flex-direction:column':'justify-content:flex-end'}">${a.map(([x,d])=>`<span class="b" style="justify-content:center;${d?'background:#c92a2a;color:#fff;font-weight:600':'border:1px solid var(--line)'}">${x}</span>`).join('')}</div></div>`;
+const at5=(l,w,h)=>`<div class="pan" style="left:${l}px;bottom:80px;width:${w}px">${h}</div>`,sh5=(t,h)=>`<div class="dim"></div><div class="pan sheet nh">${t?`<div class="hd" style="padding-right:8px"><b>${t}</b>${b('x')}</div>`:''}${h}</div>`;
+const pd6=h=>`<div style="padding:8px">${h}</div>`,cl6=`<div class="vr" style="min-height:52px">${vs(DC,5)}</div>`;
+const DF=['刪除「旅行」？','刪除後無法復原。',[['取消'],['刪除',1]]],DD=['刪除資料夾「工作」？','資料夾中有 2 個檔案。「全部刪除」會一併刪除這些檔案，無法復原；「只刪除資料夾」會保留檔案，改為不放資料夾。',[['取消'],['只刪除資料夾'],['全部刪除',1]]];
+const D6=[['99. 所有檔案：篩選與排序','在按鈕下方展開，修改立即生效；點其他地方關閉，條件保留',all('').replace('<span class="b  ">'+k('flt'),'<span class="b on">'+k('flt'))+`<div class="pan" style="right:300px;top:66px;width:400px">${flt5()}</div>`],
+['100. 所有檔案：移動一個檔案','在「移動」上方展開，點資料夾就移動；目前的位置不能選',all(sel('旅行',FA)+at5(530,240,pd6(mvl)),'旅行')],
+['101. 所有檔案：資料夾顏色','在「顏色」上方展開，點顏色立即套用到資料夾圖示',all(sel('工作',DA)+at5(430,380,cl6),'工作')],
+['102. 所有檔案：刪除檔案','畫面中央的視窗',all(sel('旅行',FA),'旅行')+dcf(...DF)],
+['103. 所有檔案：刪除資料夾','顯示檔案數，選擇要不要連檔案一起刪除',all(sel('工作',DA),'工作')+dcf(...DD)]];
+const M6=[['104. 手機：篩選與排序','從底部展開',allm(sh5('',flt5(1)))],['105. 手機：移動','從底部展開，點資料夾就移動',allm(sh5('把「旅行」移到',pd6(mvl)),'旅行')],['106. 手機：資料夾顏色','從底部展開',allm(sh5('「工作」的顏色',`<div class="vr" style="min-height:60px;justify-content:space-between">${vs(DC,5)}</div>`),'工作')],['107. 手機：刪除檔案','畫面中央的視窗',allm(selm('旅行',FA),'旅行')+dcf(...DF,1)],['108. 手機：刪除資料夾','按鈕上下排列',allm(selm('工作',DA),'工作')+dcf(...DD,1)]];
+/** 有篩選條件：按鈕強調並加小圓點，清單只剩符合的檔案 */
+const act=h=>h.replace(/<span class="b (i)? ?">(<svg class="k" viewBox="0 0 24 24"><path d="M4 5h16l)/,(_,i,r)=>`<span class="b ${i||''} on" style="position:relative"><i style="position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--g)"></i>${r}`).replace(/<div class="row [^"]*">.*?<\/div>/g,r=>/採購清單|健身計畫/.test(r)?r:'');
+D6.push(['109. 所有檔案：自訂日期','選「自訂日期」後，下方多出「從」「到」，可以只填一個',act(all(''))+`<div class="pan" style="right:300px;top:66px;width:400px">${flt5(0,1)}</div>`],['110. 所有檔案：有篩選條件','關閉後條件保留，按鈕以底色與小圓點標示',act(all(''))]);
+const M7=[['111. 手機：自訂日期','和電腦相同',act(allm(sh5('',flt5(1,1))))],['112. 手機：有篩選條件','和電腦相同',act(allm(''))]];
+B.insertAdjacentHTML('beforeend',D6.map(x=>cell(...x,'')).join('')+[M6,M7].map(g=>`<div class="mob">${g.map(x=>cell(...x,'m').replace('width:480px','width:420px')).join('')}</div>`).join(''));
 </script></html>
