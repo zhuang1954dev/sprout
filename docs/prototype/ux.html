@@ -229,4 +229,13 @@ const epc=(q,o)=>base({nocmd:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯'
 const ES=[['66. 編輯：選取文字','底部那一列換成格式動作','sel'],['67. 編輯：游標在備註裡','底部那一列換成備註的動作','note'],['69. 編輯：展開「轉為…」','在底部那一列上方展開，編輯區變矮','sel','to'],['70. 編輯：展開備註類型','列出設定中的類型，「待辦」「疑問」為舉例','note','ty'],['71. 編輯：展開顯示模式','在標題列下方展開，內容往下移','type','mo'],['72. 編輯：展開「位置」','和顯示模式相同，只有電腦','type','po']];
 const EM=[['73. 手機：選取文字','鍵盤上方換成格式動作','sel'],['74. 手機：游標在備註裡','鍵盤上方換成備註的動作','note'],['76. 手機：展開「轉為…」','編輯區變矮，不蓋住文字','sel','to'],['77. 手機：展開備註類型','編輯區變矮，不蓋住文字','note','ty'],['78. 手機：展開顯示模式','在標題列下方展開，內容往下移','type','mo']];
 B.insertAdjacentHTML('beforeend',ES.map(([c,u,q,o])=>cell(c,u,epc(q,o),'')).join('')+`<div class="mob">${EM.map(([c,u,q,o])=>cell(c,u,emb(q,o),'m').replace('width:480px','width:420px')).join('')}</div>`);
+/** 點選節點中（#564）：下方中間（手機為底部）的輸入框換成提示與按鈕，節點旁的動作列收起；fin 為統一寬度才有的「完成」 */
+const pick=(t,fin,m)=>`<div class="p" style="${m?'left:12px;right:12px;bottom:18px;height:52px':'left:50%;bottom:16px;transform:translateX(-50%);width:380px'}"><span style="flex:1;padding-left:12px">${t}</span>${b('','取消')}${fin?b('','完成','pri'):''}</div>`;
+const mark=(h,t)=>h.replace(new RegExp(`style="([^"]*)">${t}</div>`),(_,c)=>`style="${c};outline:2px dashed var(--g);outline-offset:3px">${t}</div>`);
+const prev=`<svg class="w"><path d="M936 217C1010 217 1010 407 936 407" stroke="#3b5bdb" stroke-width="2" stroke-dasharray="6 4" fill="none"/></svg>`;
+const PK=[['79. 按「關聯線」後','輸入框換成提示與「取消」，節點旁的動作列收起；虛線跟著滑鼠',base({nocmd:1})+map(600,350,1,'訪談')+prev+pick('點選要連到的節點')],
+['80. 按「搬到…」後','用方向鍵選目標時，目前的目標顯示虛線框',base({nocmd:1})+mark(map(600,350,1,'訪談'),'設計')+pick('點選要搬到的節點')],
+['81. 按「統一寬度」後','點過的節點顯示虛線框，再點一次移出；右邊多「完成」',base({nocmd:1})+mark(mark(map(600,350,1,'訪談'),'規格'),'原型')+pick('點選要統一寬度的節點',1)]];
+const PM=[['82. 手機：關聯線','底部的動作換成提示與「取消」',mtop()+map(105,360,1,'訪談',1)+pick('點選要連到的節點',0,1)],['83. 手機：搬到…','位置與按鈕相同，只換文字',mtop()+map(105,360,1,'訪談',1)+pick('點選要搬到的節點',0,1)],['84. 手機：統一寬度','右邊多「完成」',mtop()+mark(map(105,360,1,'訪談',1),'原型')+pick('點選要統一寬度的節點',1,1)]];
+B.insertAdjacentHTML('beforeend',PK.map(x=>cell(...x,'')).join('')+`<div class="mob">${PM.map(x=>cell(...x,'m')).join('')}</div>`);
 </script></html>
