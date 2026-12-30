@@ -104,6 +104,19 @@ export function updateContentWithNote(canvas: Canvas, nodeId: string, edited: Se
   return note.length === 0 ? setNoteType(next, target, undefined, now) : next
 }
 
+/** 在內容最後新增一行空白備註，caret 為記號之後的位置；和節點文字之間空一行，最後已經是空白備註時直接使用那一行 */
+export function appendNoteLine(content: Segment[]): { content: Segment[]; caret: number } {
+  const lines = splitLines(content)
+  const last = lines[lines.length - 1]
+  const marker: Line = [{ type: 'text', text: NOTE_MARKER }]
+  const emptyNote = isNoteLine(last) && unitLength(last) === NOTE_MARKER.length
+  const kept = isBlankLine(last) || emptyNote ? lines.slice(0, -1) : lines
+  const beforeLast = kept.at(-1)
+  const gap: Line[] = beforeLast && !isBlankLine(beforeLast) && !isNoteLine(beforeLast) ? [[]] : []
+  const next = [...kept, ...gap, marker]
+  return { content: joinLines(next), caret: next.reduce((sum, line) => sum + unitLength(line) + 1, 0) - 1 }
+}
+
 /** 內容中圖片的位置，依渲染結果的顯示順序（節點文字的圖片在前、`>` 行的圖片在後） */
 export function imageOrder(content: Segment[]): number[] {
   const body: number[] = []

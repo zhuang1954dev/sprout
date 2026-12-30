@@ -3,7 +3,7 @@ import type { Segment } from './model'
 import { addChild, createFile } from './operations'
 import { setNoteType } from './note'
 import { plainText } from './content'
-import { convertNoteLines, hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
+import { appendNoteLine, convertNoteLines, hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
 import { addRelation, relationsOf } from './relations'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
@@ -132,6 +132,35 @@ describe('關聯線標籤與備註', () => {
     expect(relationsOf(saved)[relationId]).toMatchObject({ label: '依據', note: text('出處'), updatedAt: 500 })
     expect(updateRelationWithNote(saved, relationId, text('依據\n> 出處'))).toBe(saved)
     expect(relationsOf(updateRelationWithNote(saved, relationId, text('依據')))[relationId].note).toBeUndefined()
+  })
+})
+
+describe('appendNoteLine', () => {
+  const append = (value: string) => {
+    const { content, caret } = appendNoteLine(value ? text(value) : [])
+    return [plainText(content), caret]
+  }
+
+  it('加在內容最後，和節點文字之間空一行，游標在記號之後', () => {
+    expect(append('訪談')).toEqual(['訪談\n\n> ', 6])
+  })
+
+  it('最後已有空行時不再多空一行', () => {
+    expect(append('訪談\n')).toEqual(['訪談\n\n> ', 6])
+    expect(append('訪談\n\n')).toEqual(['訪談\n\n> ', 6])
+  })
+
+  it('已有備註時接在備註之後', () => {
+    expect(append('訪談\n\n> 週五前')).toEqual(['訪談\n\n> 週五前\n> ', 12])
+    expect(append('> 週五前\n')).toEqual(['> 週五前\n> ', 8])
+  })
+
+  it('最後已經是空白備註時不再新增', () => {
+    expect(append('> 週五前\n> ')).toEqual(['> 週五前\n> ', 8])
+  })
+
+  it('沒有內容時只有一行備註', () => {
+    expect(append('')).toEqual(['> ', 2])
   })
 })
 

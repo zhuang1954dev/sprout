@@ -13,6 +13,7 @@ import {
   runEditingAction,
   subscribeDraft,
   toggleEditFocus,
+  labelEditor,
 } from './editorBridge'
 
 describe('editorBridge', () => {
@@ -158,5 +159,17 @@ describe('編輯面板與節點', () => {
     expect(panel.focusAt).toHaveBeenCalledWith(1, 1)
     offPanel()
     offNode()
+  })
+
+  it('labelEditor：動作在編輯面板的相同位置執行；面板沒有輸入區時不動作', () => {
+    const panel = { ...target([0, 0]), wrap: vi.fn() }
+    const label = labelEditor({ text: () => '依據', selection: () => [0, 2], focus: vi.fn(), settle: vi.fn() })
+    label.wrap?.('**')
+    expect(panel.wrap).not.toHaveBeenCalled()
+    const off = registerFocusTarget('panel', panel)
+    label.wrap?.('**')
+    expect(panel.focusAt).toHaveBeenCalledWith(0, 2)
+    expect(panel.wrap).toHaveBeenCalledWith('**')
+    off()
   })
 })

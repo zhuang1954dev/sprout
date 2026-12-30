@@ -167,7 +167,7 @@ function NoteBody({ note, store, session, mode, onSave, onClose }: BodyProps) {
   return (
     <div className="flex h-full flex-col">
       {mode !== 'render' && <EditToolbar target={() => editorRef.current} saveImage={session.saveImage} />}
-      <div className="relative flex min-h-0 flex-1 mobile:flex-col">
+      <div className="flex min-h-0 flex-1 mobile:flex-col">
         {mode !== 'render' && (
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
             <NoteEditor
@@ -199,20 +199,20 @@ function NoteBody({ note, store, session, mode, onSave, onClose }: BodyProps) {
             )}
           </div>
         )}
-        {imageAt !== null && picked?.type === 'image' && mode !== 'source' && (
-          <ImageTools
-            key={imageAt}
-            image={picked}
-            onResize={(width) => onSave(resizeImage(draft, imageAt, width))}
-            onPreview={() => setPreview(picked.assetId)}
-            onDelete={() => {
-              setImageAt(null)
-              onSave(removeSegment(draft, imageAt))
-            }}
-            onClose={() => setImageAt(null)}
-          />
-        )}
       </div>
+      {imageAt !== null && picked?.type === 'image' && mode !== 'source' && (
+        <ImageTools
+          key={imageAt}
+          image={picked}
+          onResize={(width) => onSave(resizeImage(draft, imageAt, width))}
+          onPreview={() => setPreview(picked.assetId)}
+          onDelete={() => {
+            setImageAt(null)
+            onSave(removeSegment(draft, imageAt))
+          }}
+          onClose={() => setImageAt(null)}
+        />
+      )}
       {preview && <ImagePreview assetId={preview} loadImage={session.loadImage} onClose={() => setPreview(null)} />}
     </div>
   )

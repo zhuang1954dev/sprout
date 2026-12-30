@@ -94,6 +94,9 @@ const EDIT_BORDER: Record<DockSide, string> = {
 /** 桌面浮動的編輯面板：疊在畫布上 */
 const EDIT_FLOATING = 'fixed z-15 box-border rounded-lg border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-lg mobile:border-0'
 
+/** 桌面放大的編輯面板：蓋住畫布，頂端列、側欄與右側欄的樣式面板保留 */
+const EDIT_MAXIMIZED = 'relative z-15 bg-white [grid-area:canvas]'
+
 /** syncing：首次同步中，禁止操作；closed：沒有開啟中的檔案（顯示「所有檔案」）；ready：已開啟檔案 */
 type Status = 'syncing' | 'closed' | 'ready' | 'error'
 
@@ -302,17 +305,17 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     onFloat: (floating) => setDock({ position: 'floating', floating }),
   })
   if (drag && !editing) cancelDrag()
+  /** 放大：編輯面板佔滿畫布；結束編輯後回到原本的大小 */
+  const [maximized, setMaximized] = useState(false)
   /** 固定的位置；浮動或拖曳中為 null */
-  const editDock = drag || dock.position === 'floating' ? null : dock.position
-  const floatingRect = editDock ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
+  const editDock = maximized || drag || dock.position === 'floating' ? null : dock.position
+  const floatingRect = editDock || maximized ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
   // 第一次從選單選「浮動」時，依畫布目前的範圍放在右上角
   const placing = editing && !isMobile() && dock.position === 'floating' && !dock.floating
   useLayoutEffect(() => {
     if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
   })
-  const toggleStyle = { open: styleOpen, onToggle: () => setPanel(styleOpen ? null : 'style') }
   const dockSizes = { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight }
-  const dockProps = { dock: dock.position, onDockChange: (position: EditPanelPosition) => setDock({ position }), titleDrag, stylePanel: toggleStyle }
   /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
   const styleShowAll = styleVariant === 'docked' && !(editing && (editDock === 'right' || editDock === 'bottom'))
   const stylePanelProps = { store, view: styleView, onClose: closePanel, onCoverChange: setCover }
@@ -337,6 +340,27 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   if (searchFor !== canvasKey) {
     setSearchFor(canvasKey)
     setSearch((prev) => ({ ...CLOSED_SEARCH, open: prev.open }))
+  }
+  // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
+  if (maximized && (!editing || beside || editorState.connecting || search.open)) setMaximized(false)
+  const editPanelProps = {
+    placement: {
+      position: dock.position,
+      onPositionChange: (position: EditPanelPosition) => {
+        setMaximized(false)
+        setDock({ position })
+      },
+      maximized,
+      onToggleMaximized: () => {
+        if (!maximized) {
+          if (beside) closePanel()
+          setSearch((prev) => ({ ...prev, open: false }))
+        }
+        setMaximized(!maximized)
+      },
+      titleDrag: maximized ? undefined : titleDrag,
+    },
+    onToggleStyle: () => setPanel(styleOpen ? null : 'style'),
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
@@ -556,7 +580,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             </main>
             {editing && (
               <div
-                className={`flex min-h-0 min-w-0 flex-col mobile:contents ${editDock ? `[grid-area:edit] ${EDIT_BORDER[editDock]}` : EDIT_FLOATING}`}
+                className={`flex min-h-0 min-w-0 flex-col mobile:contents ${
+                  maximized ? EDIT_MAXIMIZED : editDock ? `[grid-area:edit] ${EDIT_BORDER[editDock]}` : EDIT_FLOATING
+                }`}
                 style={floatingRect ? { left: floatingRect.x, top: floatingRect.y, width: floatingRect.width, height: floatingRect.height } : undefined}
               >
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
@@ -567,7 +593,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     session={session}
                     content={mergeLabelNote(editingRelation.label, editingRelation.note)}
                     relationId={editingRelation.id}
-                    {...dockProps}
+                    {...editPanelProps}
                   />
                 )}
                 {showEdit && (
@@ -577,7 +603,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     session={session}
                     content={mergeNoteLines(editingNode.content, editingNode.note)}
                     tabs={editingNode && mobileTabs}
-                    {...dockProps}
+                    {...editPanelProps}
                   />
                 )}
                 {floatingRect && <FloatingResizers rect={floatingRect} view={view} onChange={(floating) => setDock({ floating })} />}

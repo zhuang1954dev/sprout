@@ -12,6 +12,3 @@ export const STYLE_GROUPS: { group: StyleGroup; label: string; icon: IconName; i
   { group: 'border', label: '框線', icon: 'styleBorder', items: ['borderColor', 'borderWidth', 'borderStyle'] },
   { group: 'shape', label: '形狀', icon: 'styleShape', items: ['shape'] },
 ]
-
-/** 編輯面板常駐在編輯區上方的項目（電腦） */
-export const TEXT_STYLE_ITEMS: StyleItem[] = ['color', 'fontSize']

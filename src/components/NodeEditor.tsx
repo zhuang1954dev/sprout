@@ -189,6 +189,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, a
       case 'codeBlock':
         actions.insertCodeBlock()
         break
+      case 'insertNote':
+        actions.insertNote()
+        break
       case 'editAddChild':
         actions.commit()
         store.addChild()

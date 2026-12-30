@@ -3,7 +3,7 @@ import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
 import { caretAfterMarker, caretBeforeNote, noteBackspace, noteDelete, noteLineRanges, noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
-import { convertNoteLines } from '../core/noteLines'
+import { appendNoteLine, convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
 import { insertCodeBlock } from '../core/codeBlockConvert'
 import { insertContent } from '../core/insertContent'
@@ -274,6 +274,19 @@ export function createActions(
         update()
       })
     },
+    /** 在內容最後新增一行空白備註，游標移到那一行，仍在編輯中 */
+    insertNote() {
+      if (done) return
+      tracker.operate('other', () => {
+        root().focus({ preventScroll: true })
+        const result = appendNoteLine(read())
+        replaceSource(result.content)
+        const caret = rangeAtUnits(root(), result.caret)
+        placeCaretAt(caret)
+        update()
+        revealRange(root(), caret)
+      })
+    },
     /** 把選取範圍涵蓋的行轉為表格（規則見 core/tableConvert），仍在編輯中；沒有選取時提示 */
     convertTable() {
       if (done) return
@@ -316,6 +329,8 @@ export function createActions(
       root().focus({ preventScroll: true })
       placeCaretAt(range)
     },
+    /** 捲到看得見游標或選取的文字 */
+    reveal: () => revealRange(root(), currentRange()),
     /** 編輯器的文字（公式為 $latex$，圖片算一個字），位置同編輯器單位 */
     text: () => unitText(root()),
     /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */

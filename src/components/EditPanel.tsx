@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
 import { formatLink } from '../core/linkSyntax'
 import type { Segment, TextAlign } from '../core/model'
@@ -25,15 +25,24 @@ import {
   focusNodeEditor,
   inputEditor,
   publishDraft,
+  registerEscapeLayer,
   registerFocusTarget,
   runEditingAction,
   moveEditing,
   subscribeDraft,
+  subscribeFormulaRequest,
   subscribeRestore,
   toggleEditFocus,
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
-import { EditToolbar } from './EditToolbar'
+import type { NoteControls } from './edit/EditActionBar'
+import { EditActionBar } from './edit/EditActionBar'
+import type { PanelPlacement } from './edit/EditHeader'
+import { EditHeader } from './edit/EditHeader'
+import { FormulaPopup } from './edit/FormulaPopup'
+import { usePanelMenu } from './edit/panelMenu'
+import { useEditPlace } from './edit/useEditPlace'
+import { useKeepCaretVisible } from './edit/useKeepCaretVisible'
 import { formatMarker } from './inlineFormats'
 import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
@@ -41,14 +50,8 @@ import { clickedImage } from './clickedImage'
 import { contentTarget } from './latexTarget'
 import { LinkDialog } from './LinkDialog'
 import { isMobile } from './mobile'
-import { DockMenu } from './DockMenu'
-import type { EditPanelPosition } from '../storage/editPanelDock'
-import type { TitleDragHandlers } from './useTitleDrag'
-import { ModeSwitch } from './ModeSwitch'
 import { usePanelMode } from './usePanelMode'
 import { ContentWithNotes } from './ContentWithNotes'
-import { NoteShownSwitch } from './NoteShownSwitch'
-import { NoteTypeSelect } from './NoteTypeSelect'
 import { useNoteTypes } from './noteTypeContext'
 import { resolveNoteStyle } from '../core/note'
 import { hasNoteLines, imageOrder, labelOf, splitNoteLines } from '../core/noteLines'
@@ -58,10 +61,6 @@ import { runShortcutCommand, useShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
 import { useLatexAssist } from './useLatexAssist'
 import { SidePanel } from './SidePanel'
-import { NodeStyleRows } from './style/NodeStyleRows'
-import { StyleGroupList } from './style/StyleGroupList'
-import type { StyleItem } from './style/styleItems'
-import { TEXT_STYLE_ITEMS } from './style/styleItems'
 
 interface Props {
   store: EditorStore
@@ -72,30 +71,22 @@ interface Props {
   tabs?: ReactNode
   /** 編輯關聯線標籤時為該線的 ID；沒有時編輯節點 */
   relationId?: string
-  /** 桌面的位置 */
-  dock: EditPanelPosition
-  onDockChange: (dock: EditPanelPosition) => void
-  titleDrag: TitleDragHandlers
-  /** 電腦的樣式面板；手機在編輯面板中展開 */
-  stylePanel: { open: boolean; onToggle: () => void }
+  placement: PanelPlacement
+  /** 開啟或關閉樣式面板 */
+  onToggleStyle: () => void
 }
 
-/** 手機在編輯面板中展開的項目（對齊在工具列） */
-const inSheet = (item: StyleItem) => item !== 'align'
-
-/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下或浮動，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
-export function EditPanel({ store, session, content: initial, tabs, relationId, dock, onDockChange, titleDrag, stylePanel }: Props) {
+/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下、浮動或放大，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
+export function EditPanel({ store, session, content: initial, tabs, relationId, placement, onToggleStyle }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [mode, saveMode] = usePanelMode()
   const [content, setContent] = useState(() => currentDraft() ?? initial)
-  const [styleOpen, setStyleOpen] = useState(false)
-  const [imageAt, setImageAt] = useState<number | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [formulaOpen, setFormulaOpen] = useState(false)
   const state = useEditorState(store)
   const node = relationId === undefined && state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
   const relation = relationId === undefined ? undefined : relationsOf(currentCanvas(state))[relationId]
   const item = relation ?? node
-  const available = getAvailableActions(state)
+  const place = useEditPlace()
 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
@@ -112,66 +103,50 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   useShortcutCommand('alignLeft', () => setAlign('left'))
   useShortcutCommand('alignCenter', () => setAlign('center'))
   useShortcutCommand('alignRight', () => setAlign('right'))
-  const styleToggle = isMobile() ? { open: styleOpen, onToggle: () => setStyleOpen((open) => !open) } : stylePanel
+  // 手機的編輯面板佔滿畫面，結束編輯後再設定樣式
   useShortcutCommand('toggleNodeStyle', () => {
-    if (relation && isMobile()) return false
-    styleToggle.onToggle()
+    if (isMobile()) return false
+    onToggleStyle()
   })
-  useShortcutCommand('showSource', () => setMode('source'))
-  useShortcutCommand('showRender', () => setMode('render'))
-  useShortcutCommand('showBoth', () => setMode('both'))
 
   const noteTypes = useNoteTypes()
-  const split = splitNoteLines(content)
   /** 編輯區有 > 行時才能選備註類型、切換備註展開 */
   const noteTarget = item && hasNoteLines(content) ? ({ kind: relation ? 'relation' : 'node', id: item.id } as const) : undefined
-  const noteShown = item?.noteDisplay === 'shown'
+  const note: NoteControls | undefined = item &&
+    noteTarget && {
+      typeId: item.noteType,
+      shown: item.noteDisplay === 'shown',
+      onTypeChange: (typeId) => store.setNoteType(noteTarget, typeId),
+      onShownChange: (shown) => store.setEditingNoteShown(noteTarget, shown),
+    }
   useShortcutCommand('toggleEditingNoteShown', () => {
-    if (!noteTarget) return false
-    store.setEditingNoteShown(noteTarget, !noteShown)
+    if (!note) return false
+    note.onShownChange(!note.shown)
   })
-  const typeSelect = item && noteTarget && (
-    <>
-      <NoteTypeSelect store={store} target={noteTarget} typeId={item.noteType} />
-      <NoteShownSwitch store={store} target={noteTarget} shown={noteShown} />
-    </>
-  )
-  const modes = (
-    <>
-      {typeSelect && <span className="hidden mobile:contents">{typeSelect}</span>}
-      <DockMenu value={dock} onChange={onDockChange} />
-      <ModeSwitch mode={mode} onChange={setMode} />
-    </>
-  )
-  const styleRows = (items: readonly StyleItem[]) =>
-    node && <NodeStyleRows id={node.id} style={node.style} items={items} onPreview={store.previewStyle} onChange={store.setStyle} />
-  const picked = imageAt === null ? undefined : content[imageAt]
+  /** 關聯線上的輸入框只有純文字，沒有原始碼區時不能插入 */
+  const disabled = relation !== undefined && mode === 'render'
+  const menu = usePanelMenu((kind) => {
+    if (kind === 'convert') return place === 'selection' && !disabled
+    return kind !== 'noteType' || (place === 'note' && note !== undefined)
+  })
+  // 頂端列「公式」的開啟要求
+  useEffect(() => (relationId === undefined ? subscribeFormulaRequest(() => setFormulaOpen(true)) : undefined), [relationId])
+
+  const image = useImageTools(content, mode !== 'source')
+  const name = (relation ? labelOf(content) : plainText(splitNoteLines(content).content)).replaceAll('\n', ' ').trim() || '（空白）'
 
   return (
-    <SidePanel ref={ref} title="編輯" onClose={commitEditing} headerExtra={modes} panel="edit" keepFocus fullScreenOnMobile mobileTitle={tabs} titleDrag={titleDrag}>
-      <div className="relative flex h-full flex-col">
-        <div className="flex flex-none items-center gap-2 px-4 pt-2 pb-1">
-          <p className="m-0 min-w-0 flex-1 truncate text-12 text-subtle">
-            {relation ? '關聯線' : '節點'}：{(relation ? labelOf(content) : plainText(split.content)) || '（空白）'}
-          </p>
-          {typeSelect && <span className="contents mobile:hidden">{typeSelect}</span>}
-        </div>
-        <EditToolbar
-          target={inputEditor}
-          history={{ undo: available.undo, redo: available.redo, move: moveEditing }}
-          saveImage={session.saveImage}
-          style={relation ? undefined : styleToggle}
-          align={relation ? undefined : { value: node?.style?.align, onChange: (align) => store.setStyle({ align }) }}
-          formulaRequests={!relation}
-          onDeleteNode={relation ? undefined : () => runEditingAction('editDeleteNode')}
-        />
-        {/* 桌面：文字色、字體大小常駐在編輯區上方；編輯關聯線時沒有 */}
-        {!relation && (
-          <div aria-label="文字樣式" className="flex-none border-b border-b-divider mobile:hidden">
-            {styleRows(TEXT_STYLE_ITEMS)}
-          </div>
-        )}
-        <div className="relative flex min-h-0 flex-1 mobile:flex-col">
+    <SidePanel
+      ref={ref}
+      title="編輯"
+      onClose={commitEditing}
+      panel="edit"
+      keepFocus
+      fullScreenOnMobile
+      header={<EditHeader name={name} tabs={tabs} mode={mode} onModeChange={setMode} placement={placement} history={getAvailableActions(state)} menu={menu} />}
+    >
+      <div className="flex h-full flex-col">
+        <div className="flex min-h-0 flex-1 mobile:flex-col">
           {mode !== 'render' && (
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
               <SourceEditor store={store} session={session} initial={content} />
@@ -179,11 +154,12 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
           )}
           {mode !== 'source' && (
             <div
+              ref={image.pane}
               aria-label="渲染結果"
-              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer ${
-                mode === 'both' ? 'border-l border-l-divider mobile:border-t mobile:border-l-0 mobile:border-t-divider' : ''
+              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer [&_.mind-image[data-picked]]:rounded-sm [&_.mind-image[data-picked]]:outline-3 [&_.mind-image[data-picked]]:outline-accent ${
+                mode === 'both' ? 'border-l border-l-line mobile:border-t mobile:border-l-0 mobile:border-t-line' : ''
               }`}
-              onClick={(e) => setImageAt(clickedImage(e.currentTarget, e.target, content, imageOrder(content)))}
+              onClick={image.onClick}
             >
               {content.length > 0 ? (
                 <ContentWithNotes content={content} noteStyle={resolveNoteStyle(item ?? {}, noteTypes)} loadImage={session.loadImage} />
@@ -192,43 +168,59 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
               )}
             </div>
           )}
-          {imageAt !== null && picked?.type === 'image' && mode !== 'source' && (
-            <ImageTools
-              key={imageAt}
-              image={picked}
-              onResize={(width) => changeDraft(resizeImage(content, imageAt, width))}
-              onPreview={() => setPreview(picked.assetId)}
-              onDelete={() => {
-                setImageAt(null)
-                changeDraft(removeSegment(content, imageAt))
-              }}
-              onClose={() => setImageAt(null)}
-            />
-          )}
         </div>
-        {preview && <ImagePreview assetId={preview} loadImage={session.loadImage} onClose={() => setPreview(null)} />}
-        {styleOpen && !relation && (
-          <div
-            aria-label="節點樣式"
-            className="absolute inset-x-0 bottom-0 z-20 hidden max-h-[60%] overflow-y-auto rounded-t-xl bg-white shadow-panel-up mobile:block"
-          >
-            <div className="sticky top-0 z-1 flex h-11 items-center justify-between border-b border-b-divider bg-white pr-2 pl-4">
-              <span className="text-15 font-semibold">節點樣式</span>
-              <button
-                type="button"
-                className="h-9 cursor-pointer rounded-lg border-none bg-transparent px-2 font-family-inherit text-15 font-semibold text-accent-strong"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setStyleOpen(false)}
-              >
-                完成
-              </button>
-            </div>
-            <StyleGroupList>{(items) => styleRows(items.filter(inSheet))}</StyleGroupList>
-          </div>
+        {image.picked && (
+          <ImageTools
+            key={image.at}
+            image={image.picked}
+            onResize={(width) => changeDraft(resizeImage(content, image.at!, width))}
+            onPreview={() => image.setPreview(image.picked!.assetId)}
+            onDelete={() => {
+              image.close()
+              changeDraft(removeSegment(content, image.at!))
+            }}
+            onClose={image.close}
+          />
         )}
+        <div className="relative flex flex-none flex-col">
+          <EditActionBar
+            place={place}
+            note={note}
+            menu={menu}
+            saveImage={relation ? undefined : session.saveImage}
+            formula={{ open: formulaOpen, onToggle: () => setFormulaOpen((open) => !open) }}
+            disabled={disabled}
+          />
+          {formulaOpen && <FormulaPopup target={inputEditor} onClose={() => setFormulaOpen(false)} />}
+        </div>
       </div>
+      {image.preview && <ImagePreview assetId={image.preview} loadImage={session.loadImage} onClose={() => image.setPreview(null)} />}
     </SidePanel>
   )
+}
+
+/** 渲染結果中點到的圖片：以外框標示，按 Esc 先取消點選 */
+function useImageTools(content: Segment[], visible: boolean) {
+  const pane = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<number | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const segment = at === null || !visible ? undefined : content[at]
+  const picked = segment?.type === 'image' ? segment : undefined
+  const open = picked !== undefined
+  useEffect(() => {
+    const order = imageOrder(content)
+    pane.current?.querySelectorAll('.mind-image').forEach((element, n) => element.toggleAttribute('data-picked', open && order[n] === at))
+  })
+  useEffect(() => (open ? registerEscapeLayer(() => setAt(null)) : undefined), [open])
+  return {
+    pane,
+    at,
+    picked,
+    preview,
+    setPreview,
+    onClick: (e: MouseEvent<HTMLElement>) => setAt(clickedImage(e.currentTarget, e.target, content, imageOrder(content))),
+    close: () => setAt(null),
+  }
 }
 
 interface SourceProps {
@@ -307,6 +299,8 @@ function SourceEditor({ store, session, initial }: SourceProps) {
 
   useEffect(() => subscribeRestore(actions.restore), [actions])
 
+  useKeepCaretVisible(ref, actions)
+
   const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -352,6 +346,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         break
       case 'codeBlock':
         actions.insertCodeBlock()
+        break
+      case 'insertNote':
+        actions.insertNote()
         break
       case 'toggleEditFocus':
         toggleEditFocus('panel')

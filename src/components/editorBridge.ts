@@ -17,6 +17,10 @@ export interface InputEditor {
   convertNote?(mode: NoteConvertMode): void
   convertTable?(): void
   insertCodeBlock?(): void
+  insertNote?(): void
+  /** 內容的文字與選取範圍（編輯器單位），底部那一列依此換內容 */
+  text?(): string
+  selection?(): [number, number]
   focus?(): void
   /** 結束輸入法選字，把選字的結果算成一次輸入 */
   settle?(): void
@@ -53,7 +57,7 @@ export interface FocusTarget {
 
 export type FocusSide = 'node' | 'panel'
 
-const focusTargets: Record<FocusSide, FocusTarget | null> = { node: null, panel: null }
+const focusTargets: { node: FocusTarget | null; panel: (FocusTarget & Partial<InputEditor>) | null } = { node: null, panel: null }
 /** 進入編輯時要把焦點交給面板，但面板的輸入區還沒出現 */
 let pendingPanelFocus = false
 
@@ -92,7 +96,7 @@ function flushPanelFocus() {
 }
 
 /** 節點或面板的輸入區出現時註冊；面板等著接收進入編輯時的焦點時交給它 */
-export function registerFocusTarget(side: FocusSide, target: FocusTarget): () => void {
+export function registerFocusTarget<S extends FocusSide>(side: S, target: NonNullable<(typeof focusTargets)[S]>): () => void {
   focusTargets[side] = target
   if (side === 'panel' && pendingPanelFocus) queueMicrotask(flushPanelFocus)
   return () => {
@@ -121,6 +125,34 @@ export function focusEditor(editor: InputEditor): () => void {
   }
   return () => {
     if (focused === editor) focused = null
+  }
+}
+
+interface LabelInput {
+  text(): string
+  selection(): [number, number]
+  focus(): void
+  settle(): void
+}
+
+/** 關聯線上的輸入框只有純文字：格式、插入等動作移到編輯面板的相同位置執行；面板沒有輸入區時不動作 */
+export function labelEditor(input: LabelInput): InputEditor {
+  const onPanel = (run: (panel: Partial<InputEditor>) => void) => {
+    const { panel } = focusTargets
+    if (!panel) return
+    panel.focusAt(...input.selection())
+    run(panel)
+  }
+  return {
+    ...input,
+    indent: (direction) => onPanel((panel) => panel.indent?.(direction)),
+    openLink: () => onPanel((panel) => panel.openLink?.()),
+    wrap: (marker) => onPanel((panel) => panel.wrap?.(marker)),
+    insertContent: (content) => onPanel((panel) => panel.insertContent?.(content)),
+    convertNote: (mode) => onPanel((panel) => panel.convertNote?.(mode)),
+    convertTable: () => onPanel((panel) => panel.convertTable?.()),
+    insertCodeBlock: () => onPanel((panel) => panel.insertCodeBlock?.()),
+    insertNote: () => onPanel((panel) => panel.insertNote?.()),
   }
 }
 

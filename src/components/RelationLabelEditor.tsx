@@ -7,8 +7,9 @@ import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
-import { currentDraft, escapeEditing, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
+import { currentDraft, escapeEditing, focusEditor, labelEditor, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
 import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
+import { runShortcutCommand } from './shortcutCommands'
 
 interface Props {
   label: string
@@ -77,6 +78,22 @@ export function RelationLabelEditor({ label, at, autoFocus, onFinish }: Props) {
     if (ref.current) return attach(ref.current)
   }, [attach])
 
+  /** 編輯面板底部那一列依這裡的游標換內容，動作移到面板執行 */
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const editor = labelEditor({
+      text: () => el.value,
+      selection: () => [el.selectionStart, el.selectionEnd],
+      focus: () => el.focus(),
+      settle: tracker.settle,
+    })
+    const onFocus = () => void focusEditor(editor)
+    if (document.activeElement === el) onFocus()
+    el.addEventListener('focus', onFocus)
+    return () => el.removeEventListener('focus', onFocus)
+  }, [tracker])
+
   /** 在編輯面板輸入時，這裡的標籤跟著更新 */
   useEffect(
     () =>
@@ -139,7 +156,7 @@ export function RelationLabelEditor({ label, at, autoFocus, onFinish }: Props) {
         tracker.input()
       })
       resize()
-    }
+    } else if (action) runShortcutCommand(action)
   }
 
   return (

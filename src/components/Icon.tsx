@@ -82,6 +82,9 @@ const PATHS = {
   folderAdd: 'M3 6h6l2 2h10v11H3z M12 11v5 M9.5 13.5h5',
   rename: 'M4 20l1-5L16 4l4 4L9 19z',
   palette: 'M12 3a9 9 0 1 0 0 18c2 0 1.5-2 1.5-3s1-2 2.5-2H18a3 3 0 0 0 3-3c0-5-4-10-9-10 M8 10h.01 M12 7h.01 M16 10h.01',
+  maximize: 'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
+  restore: 'M20 10h-6V4 M14 10l7-7 M4 14h6v6 M10 14l-7 7',
+  convert: 'M4 8h13 M14 5l3 3-3 3 M20 16H7 M10 13l-3 3 3 3',
   markdown: 'M2 5h20v14H2z M6 15V9l3 3.5L12 9v6 M17 9v6 M15 13l2 2 2-2',
 } as const
 

@@ -1,0 +1,50 @@
+import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+import type { IconName } from '../Icon'
+import { Icon } from '../Icon'
+
+interface Props {
+  icon: IconName
+  label: string
+  title?: string
+  onClick: () => void
+  /** 可以展開選項的按鈕目前是否展開；不能展開時省略 */
+  expanded?: boolean
+  /** 開關按鈕目前是否開啟；手機以底色標示 */
+  checked?: boolean
+  disabled?: boolean
+  /** 只在電腦顯示的內容（例如開關） */
+  extra?: ReactNode
+}
+
+/** 編輯面板標題列與底部那一列的按鈕：電腦的圖示在文字左邊，手機在文字上方；按下後游標留在編輯區 */
+export function PanelButton({ icon, label, title = label, onClick, expanded, checked, disabled, extra }: Props) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (expanded) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [expanded])
+  return (
+    <button
+      ref={ref}
+      type="button"
+      role={checked === undefined ? undefined : 'switch'}
+      aria-checked={checked}
+      aria-expanded={expanded}
+      aria-label={label}
+      title={title}
+      disabled={disabled}
+      className={`flex h-8 flex-none cursor-pointer items-center gap-1 rounded-lg border-none px-1.5 font-family-inherit text-14 whitespace-nowrap disabled:cursor-default disabled:text-faint mobile:h-12 mobile:flex-col mobile:justify-center mobile:gap-0.5 mobile:px-1.75 mobile:text-12 mobile:[&>svg]:size-4.5 ${
+        expanded ? 'bg-accent-soft text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'
+      } ${checked ? 'mobile:bg-accent-soft mobile:text-accent-strong' : ''}`}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={16} />
+      <span className="flex items-center gap-0.5">
+        {label}
+        {expanded !== undefined && <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />}
+      </span>
+      {extra}
+    </button>
+  )
+}
