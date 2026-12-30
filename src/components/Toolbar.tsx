@@ -8,7 +8,7 @@ import { NOTE_PANEL } from '../core/features'
 import { getAvailableActions, getNoteDisplayActions } from '../store/availableActions'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing, indentEditing, insertWhenEditing, moveEditing, openLinkEditing, requestFormula, saveEditing, startEditingAtEnd } from './editorBridge'
+import { commitEditing, indentEditing, insertFormulaWhenEditing, insertWhenEditing, moveEditing, openLinkEditing, saveEditing, startEditingAtEnd } from './editorBridge'
 import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
@@ -132,7 +132,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     if (editingId === null && selectedId !== null) startEditingAtEnd(selectedId)
   }
   const addFormula = () => {
-    requestFormula()
+    insertFormulaWhenEditing()
     startEditingSelected()
   }
   const pickImage = (e: ChangeEvent<HTMLInputElement>) => {

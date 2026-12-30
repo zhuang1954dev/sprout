@@ -1,5 +1,6 @@
 import type { IndentDirection } from '../core/lineIndent'
 import type { EditState } from '../core/editStep'
+import type { LatexCommand } from '../core/latexCommands'
 import type { Segment } from '../core/model'
 import type { NoteConvertMode } from '../core/noteLines'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -18,6 +19,11 @@ export interface InputEditor {
   convertTable?(): void
   insertCodeBlock?(): void
   insertNote?(): void
+  insertFormula?(): void
+  /** 把游標所在的公式換成行內或區塊公式 */
+  setFormulaDisplay?(display: boolean): void
+  /** 在公式裡插入指令的範本 */
+  insertLatex?(command: LatexCommand): void
   /** 內容的文字與選取範圍（編輯器單位），底部那一列依此換內容 */
   text?(): string
   selection?(): [number, number]
@@ -61,12 +67,10 @@ const focusTargets: { node: FocusTarget | null; panel: (FocusTarget & Partial<In
 /** 進入編輯時要把焦點交給面板，但面板的輸入區還沒出現 */
 let pendingPanelFocus = false
 
-/** 頂端列加入、等進入編輯後插入的內容 */
-let pendingInsert: Segment[] | null = null
-let pendingFormula = false
+/** 頂端列加入、等進入編輯後執行的插入 */
+let pendingInsert: ((editor: InputEditor) => void) | null = null
 /** 畫布提供的「進入編輯、游標放在內容最後」 */
 let editAtEnd: ((id: string) => void) | null = null
-const formulaListeners = new Set<() => void>()
 
 export function registerEditor(editor: ActiveEditor): () => void {
   active = editor
@@ -77,7 +81,6 @@ export function registerEditor(editor: ActiveEditor): () => void {
     focused = null
     pendingPanelFocus = false
     pendingInsert = null
-    pendingFormula = false
   }
 }
 
@@ -118,10 +121,10 @@ export function toggleEditFocus(from: FocusSide) {
 /** 編輯器取得焦點時呼叫；回傳的函式在卸載時解除 */
 export function focusEditor(editor: InputEditor): () => void {
   focused = editor
-  const content = pendingInsert
-  if (content) {
+  const insert = pendingInsert
+  if (insert) {
     pendingInsert = null
-    queueMicrotask(() => editor.insertContent?.(content))
+    queueMicrotask(() => insert(editor))
   }
   return () => {
     if (focused === editor) focused = null
@@ -153,6 +156,9 @@ export function labelEditor(input: LabelInput): InputEditor {
     convertTable: () => onPanel((panel) => panel.convertTable?.()),
     insertCodeBlock: () => onPanel((panel) => panel.insertCodeBlock?.()),
     insertNote: () => onPanel((panel) => panel.insertNote?.()),
+    insertFormula: () => onPanel((panel) => panel.insertFormula?.()),
+    setFormulaDisplay: (display) => onPanel((panel) => panel.setFormulaDisplay?.(display)),
+    insertLatex: (command) => onPanel((panel) => panel.insertLatex?.(command)),
   }
 }
 
@@ -162,10 +168,15 @@ export function inputEditor(): InputEditor | null {
 }
 
 /** 頂端列加入的內容：編輯中插入在游標位置；否則等進入編輯、編輯器取得焦點後插入（游標在內容最後） */
-export function insertWhenEditing(content: Segment[]) {
+export const insertWhenEditing = (content: Segment[]) => whenEditing((editor) => editor.insertContent?.(content))
+
+/** 頂端列的「公式」：插入空的公式，時機同 insertWhenEditing */
+export const insertFormulaWhenEditing = () => whenEditing((editor) => editor.insertFormula?.())
+
+function whenEditing(insert: (editor: InputEditor) => void) {
   const editor = active ? inputEditor() : null
-  if (editor) editor.insertContent?.(content)
-  else pendingInsert = content
+  if (editor) insert(editor)
+  else pendingInsert = insert
 }
 
 export function registerEditAtEnd(start: (id: string) => void): () => void {
@@ -178,21 +189,6 @@ export function registerEditAtEnd(start: (id: string) => void): () => void {
 /** 進入節點編輯，游標放在內容最後（同快捷鍵進入編輯） */
 export function startEditingAtEnd(id: string) {
   editAtEnd?.(id)
-}
-
-/** 頂端列的「公式」：開啟編輯面板的公式小視窗；面板還沒開啟時，開啟後再開 */
-export function requestFormula() {
-  if (formulaListeners.size > 0) formulaListeners.forEach((listener) => listener())
-  else pendingFormula = true
-}
-
-export function subscribeFormulaRequest(listener: () => void): () => void {
-  formulaListeners.add(listener)
-  if (pendingFormula) {
-    pendingFormula = false
-    listener()
-  }
-  return () => formulaListeners.delete(listener)
 }
 
 export function commitEditing() {

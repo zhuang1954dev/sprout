@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type { NoteConvertMode } from '../core/noteLines'
 import type { ShortcutAction } from '../core/shortcuts'
 import type { SaveImage } from './contentEditor'
-import { FormulaPopup } from './edit/FormulaPopup'
 import type { InputEditor } from './editorBridge'
 import type { IconName } from './Icon'
 import { Icon } from './Icon'
@@ -24,7 +23,7 @@ const NOTE_CONVERTS: { icon: IconName; label: string; action: ShortcutAction; mo
 ]
 
 const iconButton =
-  'flex size-8 mobile:size-10 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:enabled:bg-hover disabled:cursor-default disabled:text-faint aria-pressed:bg-accent-soft aria-pressed:text-accent-strong'
+  'flex size-8 mobile:size-10 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:enabled:bg-hover disabled:cursor-default disabled:text-faint'
 
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
@@ -32,15 +31,13 @@ const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 export function EditToolbar({ target, saveImage }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [formulaOpen, setFormulaOpen] = useState(false)
 
-  const button = (icon: IconName, label: string, title: string, run: () => void, pressed?: boolean) => (
+  const button = (icon: IconName, label: string, title: string, run: () => void) => (
     <button
       key={label}
       type="button"
       aria-label={label}
       title={title}
-      aria-pressed={pressed}
       className={iconButton}
       onMouseDown={(e) => e.preventDefault()}
       onClick={run}
@@ -69,7 +66,7 @@ export function EditToolbar({ target, saveImage }: Props) {
         {button('outdent', '減少縮排', withKey('減少行首縮排', keys, 'outdent'), () => target()?.indent('outdent'))}
         {divider}
         {button('link', '連結', withKey('插入連結', keys, 'insertLink'), () => target()?.openLink())}
-        {button('formula', '公式', '插入公式', () => setFormulaOpen((open) => !open), formulaOpen)}
+        {button('formula', '公式', '插入公式', () => target()?.insertFormula?.())}
         <button
           type="button"
           aria-label="圖片"
@@ -87,7 +84,6 @@ export function EditToolbar({ target, saveImage }: Props) {
         )}
         <input ref={fileInput} type="file" accept="image/*" hidden onChange={pickImage} />
       </div>
-      {formulaOpen && <FormulaPopup target={target} onClose={() => setFormulaOpen(false)} />}
     </div>
   )
 }

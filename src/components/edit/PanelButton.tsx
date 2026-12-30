@@ -4,12 +4,17 @@ import type { IconName } from '../Icon'
 import { Icon } from '../Icon'
 
 interface Props {
-  icon: IconName
+  /** 圖示，或以公式字型顯示的符號 */
+  icon: IconName | { symbol: string }
   label: string
   title?: string
   onClick: () => void
   /** 可以展開選項的按鈕目前是否展開；不能展開時省略 */
   expanded?: boolean
+  /** 展開時不顯示箭頭 */
+  plain?: boolean
+  /** 二選一的按鈕目前是否選取 */
+  pressed?: boolean
   /** 開關按鈕目前是否開啟；手機以底色標示 */
   checked?: boolean
   disabled?: boolean
@@ -18,7 +23,7 @@ interface Props {
 }
 
 /** 編輯面板標題列與底部那一列的按鈕：電腦的圖示在文字左邊，手機在文字上方；按下後游標留在編輯區 */
-export function PanelButton({ icon, label, title = label, onClick, expanded, checked, disabled, extra }: Props) {
+export function PanelButton({ icon, label, title = label, onClick, expanded, plain, pressed, checked, disabled, extra }: Props) {
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (expanded) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -30,19 +35,24 @@ export function PanelButton({ icon, label, title = label, onClick, expanded, che
       role={checked === undefined ? undefined : 'switch'}
       aria-checked={checked}
       aria-expanded={expanded}
+      aria-pressed={pressed}
       aria-label={label}
       title={title}
       disabled={disabled}
       className={`flex h-8 flex-none cursor-pointer items-center gap-1 rounded-lg border-none px-1.5 font-family-inherit text-14 whitespace-nowrap disabled:cursor-default disabled:text-faint mobile:h-12 mobile:flex-col mobile:justify-center mobile:gap-0.5 mobile:px-1.75 mobile:text-12 mobile:[&>svg]:size-4.5 ${
-        expanded ? 'bg-accent-soft text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'
+        expanded || pressed ? 'bg-accent-soft text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'
       } ${checked ? 'mobile:bg-accent-soft mobile:text-accent-strong' : ''}`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
     >
-      <Icon name={icon} size={16} />
+      {typeof icon === 'string' ? (
+        <Icon name={icon} size={16} />
+      ) : (
+        <span className="font-serif leading-4.5 italic mobile:text-15">{icon.symbol}</span>
+      )}
       <span className="flex items-center gap-0.5">
         {label}
-        {expanded !== undefined && <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />}
+        {expanded !== undefined && !plain && <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />}
       </span>
       {extra}
     </button>

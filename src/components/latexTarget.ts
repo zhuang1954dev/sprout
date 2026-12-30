@@ -11,6 +11,8 @@ export interface LatexTarget {
   apply: (edit: TextEdit, kind: EditKind) => void
   /** 自動完成清單對齊的位置；start 為指令開頭 */
   anchor: (start: number, end: number) => DOMRect
+  /** 清單不可以蓋住的下緣（編輯面板底部那一列的上緣）；沒有時為畫面下緣 */
+  bottom?: () => number | undefined
 }
 
 /** 影響文字位置的樣式 */
@@ -35,8 +37,8 @@ function textareaRect(el: HTMLTextAreaElement, start: number, end: number): DOMR
   return new DOMRect(box.left + rect.left, box.top + rect.top - el.scrollTop, rect.width, rect.height)
 }
 
-/** 輸入框；以瀏覽器的編輯指令修改，保留瀏覽器的復原紀錄。atCaret 為 false 時清單對齊整個輸入框 */
-export function textareaTarget(el: HTMLTextAreaElement, atCaret: boolean): LatexTarget {
+/** 輸入框；以瀏覽器的編輯指令修改，保留瀏覽器的復原紀錄 */
+export function textareaTarget(el: HTMLTextAreaElement): LatexTarget {
   return {
     element: el,
     text: () => el.value,
@@ -48,11 +50,18 @@ export function textareaTarget(el: HTMLTextAreaElement, atCaret: boolean): Latex
       else if (from !== to) document.execCommand('delete')
       el.setSelectionRange(caret, caret)
     },
-    anchor: (start, end) => (atCaret ? textareaRect(el, start, end) : el.getBoundingClientRect()),
+    anchor: (start, end) => textareaRect(el, start, end),
   }
 }
 
 /** 節點或編輯面板的編輯區 */
 export function contentTarget(el: HTMLElement, actions: ContentEditorActions): LatexTarget {
-  return { element: el, text: actions.text, selection: actions.selection, apply: actions.applyEdit, anchor: actions.rectOf }
+  return {
+    element: el,
+    text: actions.text,
+    selection: actions.selection,
+    apply: actions.applyEdit,
+    anchor: actions.rectOf,
+    bottom: () => el.closest('[data-panel="edit"]')?.querySelector('[data-panel-foot]')?.getBoundingClientRect().top,
+  }
 }

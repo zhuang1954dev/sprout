@@ -5,7 +5,8 @@ import { codeBlockRanges, textParts } from './codeBlock'
 import { contentEquals, normalizeContent } from './content'
 import type { Segment } from './model'
 
-type Token = { type: 'code'; start: number; end: number } | ({ type: 'formula' } & FormulaRange)
+type FormulaToken = { type: 'formula' } & FormulaRange
+type Token = { type: 'code'; start: number; end: number } | FormulaToken
 
 /**
  * 依序找出文字中的程式碼區塊與公式，範圍 [start, end) 為原文的位置。
@@ -51,7 +52,12 @@ export function parseFormulaText(text: string, unescapeDollar = false): Segment[
 
 /** 文字中會轉為公式的原始碼範圍 [start, end) */
 export function formulaRanges(text: string): [number, number][] {
-  return scanText(text).flatMap(({ type, start, end }) => (type === 'formula' ? [[start, end]] : []))
+  return formulasIn(text).map(({ start, end }) => [start, end])
+}
+
+/** 文字中會轉為公式的部分，範圍 [start, end) 包含 $ 等記號 */
+export function formulasIn(text: string): FormulaRange[] {
+  return scanText(text).filter((token): token is FormulaToken => token.type === 'formula')
 }
 
 /** 文字片段中的 $...$ 轉為公式（圖片不變） */

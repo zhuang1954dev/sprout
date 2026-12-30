@@ -25,8 +25,8 @@ export const FORMULA_CLASS = 'inline-block leading-[normal] whitespace-nowrap'
 export const DISPLAY_FORMULA_CLASS = 'mind-display-formula block leading-[normal] whitespace-nowrap [&_.katex-display]:[text-align:inherit]! [&_.katex-display>.katex]:[text-align:inherit]!'
 
 /** 公式顯示用的 class 與 HTML */
-export function formulaView(latex: string, display = false): { className: string; html: string } {
-  return { className: display ? DISPLAY_FORMULA_CLASS : FORMULA_CLASS, html: renderFormula(latex, display) }
+export function formulaView(latex: string, display = false, render = renderFormula): { className: string; html: string } {
+  return { className: display ? DISPLAY_FORMULA_CLASS : FORMULA_CLASS, html: render(latex, display) }
 }
 
 /** 程式碼區塊的 class（節點顯示與量測共用）：等寬字型、淺灰底色、不自動換行、固定靠左；寬度至少撐滿節點，最長的一行放不下時加寬 */

@@ -1,5 +1,5 @@
-/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、編輯面板的選項展開時、公式小視窗、LaTeX 自動完成清單出現時、游標在插入的公式範本內、選擇目標（搬到…、統一寬度之後） */
-export type ShortcutContext = 'node' | 'editing' | 'editMenu' | 'formula' | 'completion' | 'template' | 'target'
+/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、編輯面板的選項展開時、LaTeX 自動完成清單出現時、游標在插入的公式範本內、選擇目標（搬到…、統一寬度之後） */
+export type ShortcutContext = 'node' | 'editing' | 'editMenu' | 'completion' | 'template' | 'target'
 
 export type ShortcutAction =
   | 'startEditing'
@@ -43,7 +43,6 @@ export type ShortcutAction =
   | 'editMoveDown'
   | 'editDeleteNode'
   | 'toggleEditFocus'
-  | 'addFormula'
   | 'toggleFormulaDisplay'
   | 'acceptCompletion'
   | 'previousCompletion'
@@ -210,11 +209,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
+  { action: 'toggleFormulaDisplay', context: 'editing', category: 'text', label: '切換行內／區塊', defaults: [] },
   { action: 'previousOption', context: 'editMenu', category: 'text', label: '上一項', defaults: ['ArrowUp'] },
   { action: 'nextOption', context: 'editMenu', category: 'text', label: '下一項', defaults: ['ArrowDown'] },
   { action: 'runOption', context: 'editMenu', category: 'text', label: '執行', defaults: ['Enter'] },
-  { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
-  { action: 'toggleFormulaDisplay', context: 'formula', category: 'text', label: '切換行內／區塊', defaults: [] },
   { action: 'acceptCompletion', context: 'completion', category: 'text', label: '選取指令', defaults: ['Enter', 'Tab'] },
   { action: 'previousCompletion', context: 'completion', category: 'text', label: '上一個', defaults: ['ArrowUp'] },
   { action: 'nextCompletion', context: 'completion', category: 'text', label: '下一個', defaults: ['ArrowDown'] },
@@ -226,7 +224,6 @@ export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
   editMenu: '編輯選單',
-  formula: '公式小視窗',
   completion: '自動完成清單',
   template: '公式範本',
   target: '選擇目標（搬到…、統一寬度之後）',
@@ -279,7 +276,7 @@ const MODIFIER_CODES = new Set([
 const RESERVED = new Set(['Mod+C', 'Mod+X', 'Mod+V'])
 
 /** 打字時作用的情境：不接受會輸入字元的按鍵 */
-const TYPING_CONTEXTS: ReadonlySet<ShortcutContext> = new Set(['editing', 'editMenu', 'formula', 'completion', 'template'])
+const TYPING_CONTEXTS: ReadonlySet<ShortcutContext> = new Set(['editing', 'editMenu', 'completion', 'template'])
 
 /** 不會輸入字元的按鍵：打字時作用的情境可以不加修飾鍵 */
 const NON_CHARACTER = /^(Enter|Tab|Backspace|Delete|Escape|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Insert|F\d{1,2})$/

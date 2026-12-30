@@ -29,7 +29,7 @@ export function MarkdownPanel({ store, session, onClose }: Props) {
   const [docs, setDocs] = useState<CanvasDoc[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
-  const latex = useLatexAssist(() => textarea.current && textareaTarget(textarea.current, true), latexRegion)
+  const latex = useLatexAssist(() => textarea.current && textareaTarget(textarea.current), latexRegion)
   const dismissList = useRef(latex.dismiss)
   useLayoutEffect(() => {
     dismissList.current = latex.dismiss

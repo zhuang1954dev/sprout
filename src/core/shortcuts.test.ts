@@ -82,26 +82,22 @@ describe('快捷鍵', () => {
         '開啟備註類型選單',
         '開啟顯示模式選單',
         '開啟面板位置選單',
+        '切換行內／區塊',
         '上一項',
         '下一項',
-        '執行', '插入公式', '切換行內／區塊', '選取指令', '上一個', '下一個', '跳到下一格'],
+        '執行', '選取指令', '上一個', '下一個', '跳到下一格'],
       general: ['上一步', '下一步', '收合／展開側欄', '所有檔案', '新增檔案', '新增畫布', '匯入檔案', '篩選與排序檔案', '只顯示目前資料夾', '切換帳號', '整理標籤', '開啟設定', '上一步', '下一步'],
     })
   })
 
-  it('共 95 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(95)
+  it('共 94 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(94)
     expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(45)
-    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(40)
-    expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(2)
+    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(41)
     expect(SHORTCUTS.filter((s) => s.context === 'editMenu')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'completion')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'template')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
-  })
-
-  it('公式小視窗情境的動作名稱為「插入公式」', () => {
-    expect(SHORTCUTS.find((s) => s.action === 'addFormula')?.label).toBe('插入公式')
   })
 
   it('選擇目標情境：確認目標預設 Enter，可以設定字元鍵，不和未編輯情境衝突', () => {
@@ -129,7 +125,6 @@ describe('快捷鍵', () => {
     expect(matchAction(defaults, 'editing', 'Tab')).toBe('indent')
     expect(matchAction(defaults, 'editing', 'Mod+Enter')).toBe('finishEditing')
     expect(matchAction(defaults, 'editing', 'F6')).toBe('toggleEditFocus')
-    expect(matchAction(defaults, 'formula', 'Mod+Enter')).toBe('addFormula')
     expect(matchAction(defaults, 'completion', 'Enter')).toBe('acceptCompletion')
     expect(matchAction(defaults, 'completion', 'Tab')).toBe('acceptCompletion')
     expect(matchAction(defaults, 'template', 'Tab')).toBe('nextSlot')
@@ -158,10 +153,10 @@ describe('快捷鍵', () => {
     expect(checkBinding(defaults, 'insertLink', 'Mod+V')).toEqual({ ok: false, reason: 'reserved' })
   })
 
-  it('編輯中與公式小視窗不能設定不加 Ctrl/⌘ 或 Alt 的字元鍵', () => {
+  it('編輯中不能設定不加 Ctrl/⌘ 或 Alt 的字元鍵', () => {
     expect(checkBinding(defaults, 'insertLink', 'A')).toEqual({ ok: false, reason: 'typing' })
     expect(checkBinding(defaults, 'insertLink', 'Shift+A')).toEqual({ ok: false, reason: 'typing' })
-    expect(checkBinding(defaults, 'addFormula', 'Space')).toEqual({ ok: false, reason: 'typing' })
+    expect(checkBinding(defaults, 'toggleFormulaDisplay', 'Space')).toEqual({ ok: false, reason: 'typing' })
     expect(checkBinding(defaults, 'nextSlot', 'A')).toEqual({ ok: false, reason: 'typing' })
     expect(checkBinding(defaults, 'insertLink', 'Alt+A')).toEqual({ ok: true })
     expect(checkBinding(defaults, 'finishEditing', 'Shift+Enter')).toEqual({ ok: true })

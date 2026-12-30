@@ -1,11 +1,13 @@
 import type { Segment, TextAlign } from '../core/model'
 import type { CodeBlock, ContentPiece, TableBlock, TableRow } from '../core/table'
 import { contentBlocks } from '../core/table'
-import { CODE_CLASS, TABLE_CLASS, ZERO_WIDTH_SPACE, cellClass, codeText, displayPieces, formulaView, inlineHtml, needsTrailingFiller } from './contentDom'
+import { CODE_CLASS, TABLE_CLASS, ZERO_WIDTH_SPACE, cellClass, codeText, displayPieces, inlineHtml, needsTrailingFiller } from './contentDom'
+import { useFormulaRenderer } from './formulaRenderer'
 import type { LoadImage } from './imageUrl'
 import { NodeImageView } from './NodeImageView'
 
 function Pieces({ pieces, loadImage, cell = false }: { pieces: ContentPiece[]; loadImage: LoadImage; cell?: boolean }) {
+  const formulaView = useFormulaRenderer()
   return displayPieces(pieces).map(({ segment, index, offset }) => {
     switch (segment.type) {
       case 'text':

@@ -1,10 +1,14 @@
 import { useRef } from 'react'
 import type { EditPlace } from '../../core/editPlace'
+import type { LatexCategory } from '../../core/latexCommands'
+import { LATEX_CATEGORIES, LATEX_CATEGORY_LABELS } from '../../core/latexCommands'
+import type { EditingFormula } from '../../core/latexContext'
 import type { NoteConvertMode } from '../../core/noteLines'
 import { noteTypeOf } from '../../core/noteTypes'
 import type { ShortcutAction } from '../../core/shortcuts'
 import type { SaveImage } from '../contentEditor'
 import { inputEditor } from '../editorBridge'
+import { renderDraftFormula } from '../formula'
 import { storeImage } from '../imageFile'
 import { INLINE_FORMATS } from '../inlineFormats'
 import { useNoteTypes } from '../noteTypeContext'
@@ -14,6 +18,7 @@ import { showToast } from '../toast'
 import { OptionStrip } from './OptionStrip'
 import { PanelButton } from './PanelButton'
 import type { PanelMenu } from './panelMenu'
+import { SymbolStrip } from './SymbolStrip'
 
 /** 編輯中的備註：類型與是否顯示在畫布上 */
 export interface NoteControls {
@@ -30,7 +35,10 @@ interface Props {
   menu: PanelMenu
   /** 沒有時不能插入圖片（關聯線的標籤不保存圖片） */
   saveImage?: SaveImage
-  formula: { open: boolean; onToggle: () => void }
+  /** 游標在公式裡時的公式 */
+  formula: EditingFormula | null
+  /** 看不到渲染結果：手機在公式裡時多一列預覽 */
+  sourceOnly: boolean
   /** 目前沒有可以輸入的地方 */
   disabled: boolean
 }
@@ -41,12 +49,15 @@ const NOTE_CONVERTS: { label: string; caption: string; mode: NoteConvertMode; ac
   { label: '該行轉為備註', caption: '只有選取的行', mode: 'line', action: 'convertNoteLine' },
 ]
 
+/** 公式各分類按鈕的符號 */
+const CATEGORY_SYMBOLS: Record<LatexCategory, string> = { structure: 'a/b', greek: 'α', operator: '±', relation: '≤', arrow: '→', font: 'A' }
+
 const divider = <span className="mx-1 h-5 w-px flex-none bg-line" />
 const switchTrack =
   'relative ml-1 h-4 w-7 flex-none rounded-full bg-faint after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-white after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) data-on:bg-accent data-on:after:translate-x-3 mobile:hidden'
 
-/** 編輯面板底部那一列：依正在做的事（打字、選取文字、游標在備註裡）換內容，高度不變；選項在上方展開 */
-export function EditActionBar({ place, note, menu, saveImage, formula, disabled }: Props) {
+/** 編輯面板底部那一列：依正在做的事（打字、選取文字、游標在備註或公式裡）換內容，高度不變；選項在上方展開 */
+export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnly, disabled }: Props) {
   const keys = useShortcutKeys()
   const noteTypes = useNoteTypes()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -57,6 +68,11 @@ export function EditActionBar({ place, note, menu, saveImage, formula, disabled 
   useShortcutCommand('openNoteTypeMenu', () => {
     if (place !== 'note' || !note) return false
     menu.toggle('noteType', true)
+  })
+
+  useShortcutCommand('toggleFormulaDisplay', () => {
+    if (!formula || disabled) return false
+    inputEditor()?.setFormulaDisplay?.(!formula.display)
   })
 
   const pickImage = () => {
@@ -73,7 +89,7 @@ export function EditActionBar({ place, note, menu, saveImage, formula, disabled 
   const inserts = (
     <>
       {link}
-      <PanelButton icon="formula" label="公式" title="插入公式" expanded={formula.open} disabled={disabled} onClick={formula.onToggle} />
+      <PanelButton icon="formula" label="公式" title="插入公式" disabled={disabled} onClick={() => inputEditor()?.insertFormula?.()} />
       {saveImage && <PanelButton icon="image" label="圖片" title="插入圖片" disabled={disabled} onClick={() => fileInput.current?.click()} />}
       <PanelButton icon="codeBlock" label="程式碼區塊" title={withKey('程式碼區塊', keys, 'codeBlock')} disabled={disabled} onClick={() => inputEditor()?.insertCodeBlock?.()} />
     </>
@@ -114,7 +130,38 @@ export function EditActionBar({ place, note, menu, saveImage, formula, disabled 
         {inserts}
       </>
     ),
+    formula: (
+      <>
+        {[
+          { icon: 'formulaInline', label: '行內', display: false } as const,
+          { icon: 'formulaBlock', label: '區塊', display: true } as const,
+        ].map(({ icon, label, display }) => (
+          <PanelButton
+            key={label}
+            icon={icon}
+            label={label}
+            title={withKey(display ? '區塊公式' : '行內公式', keys, 'toggleFormulaDisplay')}
+            pressed={formula?.display === display}
+            disabled={disabled}
+            onClick={() => inputEditor()?.setFormulaDisplay?.(display)}
+          />
+        ))}
+        {divider}
+        {LATEX_CATEGORIES.map((category) => (
+          <PanelButton
+            key={category}
+            icon={{ symbol: CATEGORY_SYMBOLS[category] }}
+            label={LATEX_CATEGORY_LABELS[category]}
+            expanded={menu.kind === category}
+            plain
+            disabled={disabled}
+            onClick={() => menu.toggle(category)}
+          />
+        ))}
+      </>
+    ),
   }
+  const symbols = LATEX_CATEGORIES.find((category) => category === menu.kind)
 
   return (
     <>
@@ -155,6 +202,13 @@ export function EditActionBar({ place, note, menu, saveImage, formula, disabled 
           ]}
         />
       )}
+      {symbols && <SymbolStrip key={symbols} category={symbols} onClose={menu.close} />}
+      {formula && sourceOnly && (
+        <div aria-label="公式預覽" className="hidden min-h-13 flex-none items-center gap-2.5 overflow-x-auto border-t border-t-line bg-note-line px-3.5 text-18 text-ink mobile:flex">
+          <span className="flex-none text-12 text-subtle">預覽</span>
+          <span className="[&_.katex-display]:m-0" dangerouslySetInnerHTML={{ __html: renderDraftFormula(formula.latex, formula.display) }} />
+        </div>
+      )}
       <div
         key={place}
         role="toolbar"
@@ -166,11 +220,13 @@ export function EditActionBar({ place, note, menu, saveImage, formula, disabled 
         }}
       >
         {rows[place]}
-        <span className="hidden flex-none items-center mobile:flex">
-          {divider}
-          <PanelButton icon="indent" label="增加縮排" title={withKey('增加縮排', keys, 'indent')} disabled={disabled} onClick={() => inputEditor()?.indent('indent')} />
-          <PanelButton icon="outdent" label="減少縮排" title={withKey('減少縮排', keys, 'outdent')} disabled={disabled} onClick={() => inputEditor()?.indent('outdent')} />
-        </span>
+        {place !== 'formula' && (
+          <span className="hidden flex-none items-center mobile:flex">
+            {divider}
+            <PanelButton icon="indent" label="增加縮排" title={withKey('增加縮排', keys, 'indent')} disabled={disabled} onClick={() => inputEditor()?.indent('indent')} />
+            <PanelButton icon="outdent" label="減少縮排" title={withKey('減少縮排', keys, 'outdent')} disabled={disabled} onClick={() => inputEditor()?.indent('outdent')} />
+          </span>
+        )}
       </div>
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={pickImage} />
     </>

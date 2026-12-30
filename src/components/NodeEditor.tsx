@@ -6,6 +6,7 @@ import type { NoteTarget } from '../core/note'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { latexRegion } from '../core/latexContext'
+import type { LatexCommand } from '../core/latexCommands'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { contentEquals, normalizeContent } from '../core/content'
 import { mergeNoteLines } from '../core/noteLines'
@@ -92,6 +93,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, a
       moveEditing,
     ),
   )
+  /** 編輯面板底部那一列點公式符號時插入 */
+  const insertLatex = useRef<(command: LatexCommand) => void>(() => undefined)
+  const [editor] = useState(() => ({ ...actions, insertLatex: (command: LatexCommand) => insertLatex.current(command) }))
   const nodeId = node.id
   const mountedAt = useRef(0)
   const runRef = useRef<(action: ShortcutAction) => void>(() => undefined)
@@ -116,7 +120,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, a
     const stopNoteMarker = listenNoteMarker(el, actions)
     const target: NoteTarget = { kind: 'node', id: nodeId }
     const unregister = registerEditor({
-      ...actions,
+      ...editor,
       run: (action) => runRef.current(action),
       save: store.saveEditing,
       record: (content, edit) => store.recordEdit(target, content, edit),
@@ -134,7 +138,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, a
       unregister()
       clearFormulaHighlight(el)
     }
-  }, [actions, self, animation, store, nodeId])
+  }, [actions, editor, self, animation, store, nodeId])
 
   /** 退回或重做編輯中的一步 */
   useEffect(
@@ -156,6 +160,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, a
   )
 
   const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
+  useEffect(() => {
+    insertLatex.current = latex.insert
+  })
 
   /** 快捷鍵設定「編輯中」情境的動作；編輯面板中按下時也由這裡執行 */
   const run = (action: ShortcutAction | undefined) => {
@@ -301,7 +308,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, a
       onCut={(e) => onCopy(e, true)}
       onMouseDown={onMouseDown}
       onDrop={(e) => e.preventDefault()}
-      onFocus={() => focusEditor(actions)}
+      onFocus={() => focusEditor(editor)}
       onBlur={latex.close}
     />
     {latex.list}

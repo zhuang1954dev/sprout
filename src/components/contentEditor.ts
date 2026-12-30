@@ -7,6 +7,7 @@ import { appendNoteLine, convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
 import { insertCodeBlock } from '../core/codeBlockConvert'
 import { insertContent } from '../core/insertContent'
+import { formulaAt, insertFormulaAt, setFormulaDisplay } from '../core/latexContext'
 import { plainText } from '../core/content'
 import type { Segment } from '../core/model'
 import { insertsIntoCode, insideCode } from '../core/codeBlock'
@@ -219,6 +220,15 @@ export function createActions(
   /** 以新內容取代編輯器的內容 */
   const replace = (content: Segment[]) => replaceSource(formulaToText(content))
 
+  /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */
+  const applyEdit = ({ from, to, insert, caret }: TextEdit, kind: EditKind) => {
+    if (done) return
+    root().focus({ preventScroll: true })
+    if (from === to && insert === '') placeCaretAt(rangeAtUnits(root(), caret))
+    else tracker.operate(kind, () => apply({ edits: [{ at: from, remove: to - from, insert }], caret }))
+    revealRange(root(), currentRange())
+  }
+
   return {
     /** 編輯區的內容放好後呼叫；回傳解除事件的函式 */
     attach(el: HTMLElement): () => void {
@@ -333,13 +343,18 @@ export function createActions(
     reveal: () => revealRange(root(), currentRange()),
     /** 編輯器的文字（公式為 $latex$，圖片算一個字），位置同編輯器單位 */
     text: () => unitText(root()),
-    /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */
-    applyEdit({ from, to, insert, caret }: TextEdit, kind: EditKind) {
-      if (done) return
-      root().focus({ preventScroll: true })
-      if (from === to && insert === '') placeCaretAt(rangeAtUnits(root(), caret))
-      else tracker.operate(kind, () => apply({ edits: [{ at: from, remove: to - from, insert }], caret }))
-      revealRange(root(), currentRange())
+    applyEdit,
+    /** 在游標處插入空的公式，游標在公式裡；已經在公式裡時只取得焦點 */
+    insertFormula() {
+      const [start, end] = units(currentRange())
+      applyEdit(insertFormulaAt(unitText(root()), start, end) ?? { from: end, to: end, insert: '', caret: end }, 'other')
+    },
+    /** 把游標所在的公式換成行內或區塊公式 */
+    setFormulaDisplay(display: boolean) {
+      const text = unitText(root())
+      const [start, end] = units(currentRange())
+      const formula = formulaAt(text, start, end)
+      if (formula && formula.display !== display) applyEdit(setFormulaDisplay(text, formula, display, end), 'other')
     },
     /** 文字 [start, end) 在畫面上的位置 */
     rectOf(start: number, end: number): DOMRect {
@@ -361,7 +376,7 @@ export function createActions(
       range.setEnd(until.startContainer, until.startOffset)
       placeCaretAt(range)
     },
-    /** 在游標位置插入內容（例如工具列加入的公式、圖片）；焦點先回到編輯器 */
+    /** 在游標位置插入內容（例如工具列加入的圖片）；焦點先回到編輯器 */
     insertContent(content: Segment[]) {
       if (done) return
       tracker.operate('other', () => {

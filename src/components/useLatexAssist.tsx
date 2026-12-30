@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import type { EditKind } from '../core/editStep'
 import type { LatexCommand } from '../core/latexCommands'
 import { filterLatexCommands } from '../core/latexCommands'
-import { deleteBracketPairIn, typeBracketIn } from '../core/latexContext'
+import { deleteBracketPairIn, deleteEmptyFormula, typeBracketIn, typeDollar } from '../core/latexContext'
 import type { LatexQuery, TemplateFrame, TextEdit } from '../core/latexInput'
 import { editBetween, framesAt, insertCommand, latexQueryAt, nextSlot, shiftFrames } from '../core/latexInput'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
@@ -34,7 +34,7 @@ export interface LatexAssist {
 
 /**
  * 輸入 LaTeX 的輔助：自動完成清單、插入範本與跳格、括號自動補上。
- * getTarget 回傳輸入的地方；regionAt 回傳游標所在公式的範圍，不在公式內時為 null（整個輸入框都是公式時為全部）
+ * getTarget 回傳輸入的地方；regionAt 回傳游標所在公式的範圍，不在公式內時為 null
  */
 export function useLatexAssist(
   getTarget: () => LatexTarget | null,
@@ -110,18 +110,17 @@ export function useLatexAssist(
     setCompletion(commands.length > 0 ? { ...query, commands, selected: 0 } : null)
   }
 
-  /** 括號補上、跳過與一起刪除；手機虛擬鍵盤的 keydown 沒有字元，所以在 beforeinput 處理 */
+  /** 括號與 $ 補上、跳過與一起刪除；手機虛擬鍵盤的 keydown 沒有字元，所以在 beforeinput 處理 */
   const onBeforeInput = (e: InputEvent) => {
     const target = getTarget()
     if (!target || applying.current || e.isComposing || !e.cancelable || e.defaultPrevented) return
     const typed = e.inputType === 'insertText' && e.data?.length === 1 ? e.data : null
-    // 只有括號需要處理，其他字元不必判斷是否在公式內
-    if (typed ? !'{}()[]|'.includes(typed) : e.inputType !== 'deleteContentBackward') return
+    // 只有括號與 $ 需要處理，其他字元不必判斷是否在公式內
+    if (typed ? !'{}()[]|$'.includes(typed) : e.inputType !== 'deleteContentBackward') return
     const text = target.text()
     const [from, to] = target.selection()
     const region = regionAt(text, from)
-    if (!region) return
-    const edit = typed ? typeBracketIn(region, text, from, to, typed) : from === to ? deleteBracketPairIn(region, text, from) : null
+    const edit = typed === '$' ? typeDollar(text, from, to) : !region ? null : typed ? typeBracketIn(region, text, from, to, typed) : from === to ? (deleteEmptyFormula(text, from) ?? deleteBracketPairIn(region, text, from)) : null
     if (!edit) return
     e.preventDefault()
     setCompletion(null)
@@ -174,6 +173,7 @@ export function useLatexAssist(
         commands={completion.commands}
         selected={completion.selected}
         anchor={() => getTarget()?.anchor(completion.start, completion.start + completion.prefix.length)}
+        bottom={() => getTarget()?.bottom?.()}
         onChoose={accept}
       />
     ),

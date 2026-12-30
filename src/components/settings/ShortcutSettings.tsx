@@ -15,7 +15,7 @@ import { showToast } from '../toast'
 import { useOverlay } from '../page/overlays'
 import { settingButton, SettingRow, SettingsCard } from './fields'
 
-const CONTEXTS: ShortcutContext[] = ['node', 'target', 'editing', 'editMenu', 'formula', 'completion', 'template']
+const CONTEXTS: ShortcutContext[] = ['node', 'target', 'editing', 'editMenu', 'completion', 'template']
 
 const keyChip = 'inline-flex min-h-7.5 items-center rounded-lg border border-line bg-white pl-2.5 text-13 text-ink mobile:min-h-10'
 const chipRemove =

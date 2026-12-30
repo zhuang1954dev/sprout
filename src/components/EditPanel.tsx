@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
 import { formatLink } from '../core/linkSyntax'
+import type { LatexCommand } from '../core/latexCommands'
 import type { Segment, TextAlign } from '../core/model'
-import { latexRegion } from '../core/latexContext'
+import { latexRegion, withEditingFormula } from '../core/latexContext'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditPanelMode } from '../storage/editPanelMode'
@@ -23,14 +24,12 @@ import {
   escapeEditing,
   focusEditor,
   focusNodeEditor,
-  inputEditor,
   publishDraft,
   registerEscapeLayer,
   registerFocusTarget,
   runEditingAction,
   moveEditing,
   subscribeDraft,
-  subscribeFormulaRequest,
   subscribeRestore,
   toggleEditFocus,
 } from './editorBridge'
@@ -39,10 +38,12 @@ import type { NoteControls } from './edit/EditActionBar'
 import { EditActionBar } from './edit/EditActionBar'
 import type { PanelPlacement } from './edit/EditHeader'
 import { EditHeader } from './edit/EditHeader'
-import { FormulaPopup } from './edit/FormulaPopup'
 import { usePanelMenu } from './edit/panelMenu'
 import { useEditPlace } from './edit/useEditPlace'
 import { useKeepCaretVisible } from './edit/useKeepCaretVisible'
+import { formulaView } from './contentDom'
+import { renderDraftFormula } from './formula'
+import { FormulaRendererProvider } from './formulaRenderer'
 import { formatMarker } from './inlineFormats'
 import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
@@ -81,12 +82,11 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   const ref = useRef<HTMLElement>(null)
   const [mode, saveMode] = usePanelMode()
   const [content, setContent] = useState(() => currentDraft() ?? initial)
-  const [formulaOpen, setFormulaOpen] = useState(false)
   const state = useEditorState(store)
   const node = relationId === undefined && state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
   const relation = relationId === undefined ? undefined : relationsOf(currentCanvas(state))[relationId]
   const item = relation ?? node
-  const place = useEditPlace()
+  const { place, formula } = useEditPlace()
 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
@@ -127,11 +127,9 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   const disabled = relation !== undefined && mode === 'render'
   const menu = usePanelMenu((kind) => {
     if (kind === 'convert') return place === 'selection' && !disabled
-    return kind !== 'noteType' || (place === 'note' && note !== undefined)
+    if (kind === 'noteType') return place === 'note' && note !== undefined
+    return kind === 'mode' || kind === 'position' || (place === 'formula' && !disabled)
   })
-  // 頂端列「公式」的開啟要求
-  useEffect(() => (relationId === undefined ? subscribeFormulaRequest(() => setFormulaOpen(true)) : undefined), [relationId])
-
   const image = useImageTools(content, mode !== 'source')
   const name = (relation ? labelOf(content) : plainText(splitNoteLines(content).content)).replaceAll('\n', ' ').trim() || '（空白）'
 
@@ -162,7 +160,15 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
               onClick={image.onClick}
             >
               {content.length > 0 ? (
-                <ContentWithNotes content={content} noteStyle={resolveNoteStyle(item ?? {}, noteTypes)} loadImage={session.loadImage} />
+                <FormulaRendererProvider
+                  value={(latex, display) => formulaView(latex, display, latex === formula?.latex ? renderDraftFormula : undefined)}
+                >
+                  <ContentWithNotes
+                    content={formula ? withEditingFormula(content, formula, formula.source) : content}
+                    noteStyle={resolveNoteStyle(item ?? {}, noteTypes)}
+                    loadImage={session.loadImage}
+                  />
+                </FormulaRendererProvider>
               ) : (
                 <span className="text-faint">（空白）</span>
               )}
@@ -182,16 +188,16 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
             onClose={image.close}
           />
         )}
-        <div className="relative flex flex-none flex-col">
+        <div data-panel-foot className="flex flex-none flex-col">
           <EditActionBar
             place={place}
             note={note}
             menu={menu}
             saveImage={relation ? undefined : session.saveImage}
-            formula={{ open: formulaOpen, onToggle: () => setFormulaOpen((open) => !open) }}
+            formula={formula}
+            sourceOnly={mode === 'source'}
             disabled={disabled}
           />
-          {formulaOpen && <FormulaPopup target={inputEditor} onClose={() => setFormulaOpen(false)} />}
         </div>
       </div>
       {image.preview && <ImagePreview assetId={image.preview} loadImage={session.loadImage} onClose={() => image.setPreview(null)} />}
@@ -250,6 +256,10 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     ),
   )
 
+  /** 編輯面板底部那一列點公式符號時插入 */
+  const insertLatex = useRef<(command: LatexCommand) => void>(() => undefined)
+  const [editor] = useState(() => ({ ...actions, insertLatex: (command: LatexCommand) => insertLatex.current(command) }))
+
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -262,12 +272,12 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     let release: (() => void) | undefined
     const onFocus = () => {
       release?.()
-      release = focusEditor(actions)
+      release = focusEditor(editor)
     }
     el.addEventListener('focus', onFocus)
     const stopNoteMarker = listenNoteMarker(el, actions)
     // 桌面才在節點與面板之間交換焦點（手機只在面板輸入）
-    const unregisterFocus = isMobile() ? undefined : registerFocusTarget('panel', actions)
+    const unregisterFocus = isMobile() ? undefined : registerFocusTarget('panel', editor)
     // 手機在面板輸入：開啟時游標放在內容最後（先放好選取範圍，取得焦點時才不會跑到開頭）
     if (isMobile()) {
       const end = document.createRange()
@@ -286,7 +296,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       release?.()
       clearFormulaHighlight(el)
     }
-  }, [actions, session])
+  }, [actions, editor, session])
 
   /** 在節點輸入時，這裡跟著更新 */
   useEffect(
@@ -302,6 +312,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
   useKeepCaretVisible(ref, actions)
 
   const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
+  useEffect(() => {
+    insertLatex.current = latex.insert
+  })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
