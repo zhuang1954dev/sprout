@@ -312,8 +312,9 @@ export function createActions(
     },
     /** 焦點回到編輯器，游標放回上次的位置 */
     focus() {
+      const range = currentRange()
       root().focus({ preventScroll: true })
-      placeCaretAt(currentRange())
+      placeCaretAt(range)
     },
     /** 編輯器的文字（公式為 $latex$，圖片算一個字），位置同編輯器單位 */
     text: () => unitText(root()),

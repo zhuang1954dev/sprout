@@ -32,6 +32,8 @@ export const NOTE_CONVERT_ACTIONS: Partial<Record<ShortcutAction, NoteConvertMod
 /** 編輯中的節點編輯器，供工具列、畫布與編輯面板結束編輯或執行編輯中的動作 */
 export interface ActiveEditor extends InputEditor {
   commit(): void
+  /** 保存內容，仍在編輯中 */
+  save?(): void
   /** 執行快捷鍵設定「編輯中」情境的動作（例如結束編輯後新增子節點） */
   run?(action: ShortcutAction): void
   /** 把一次輸入寫進復原紀錄 */
@@ -165,6 +167,17 @@ export function commitEditing() {
   active?.commit()
 }
 
+/** 使用編輯面板以外的功能前呼叫：保存編輯中的內容，仍在編輯中 */
+export function saveEditing() {
+  inputEditor()?.settle?.()
+  active?.save?.()
+}
+
+/** 焦點回到最後輸入的編輯器，游標在原處（例如關閉整頁之後） */
+export function focusEditing() {
+  inputEditor()?.focus?.()
+}
+
 export function runEditingAction(action: ShortcutAction) {
   active?.run?.(action)
 }
@@ -233,30 +246,27 @@ export function clearDraft() {
   draftState = null
 }
 
-/** 編輯中才開啟的面板：按 Esc 時比編輯先關閉 */
-let escapeLayer: (() => void) | null = null
+/** 編輯中才開啟的面板、選項與模式：按 Esc 時比編輯先關閉，最後開啟的最先 */
+const escapeLayers: (() => void)[] = []
 
 export function registerEscapeLayer(close: () => void): () => void {
-  escapeLayer = close
+  escapeLayers.push(close)
   return () => {
-    if (escapeLayer === close) escapeLayer = null
+    const index = escapeLayers.lastIndexOf(close)
+    if (index >= 0) escapeLayers.splice(index, 1)
   }
 }
 
-/** 編輯中按 Esc：先關閉後來開啟的面板，沒有時結束編輯 */
+/** 編輯中按 Esc：先關閉最後開啟的一層，沒有時結束編輯 */
 export function escapeEditing(finish: () => void = commitEditing) {
-  if (escapeLayer) escapeLayer()
+  const close = escapeLayers.at(-1)
+  if (close) close()
   else finish()
 }
 
 /** 目前編輯中的內容；沒有編輯時為 null */
 export function currentDraft(): Segment[] | null {
   return active ? draft : null
-}
-
-/** 焦點移到的位置是否在編輯面板、樣式面板或調整大小的分隔線（不算結束編輯） */
-export function isInEditPanel(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[data-panel="edit"], [data-panel="style"], [data-dock-resizer]') !== null
 }
 
 /** 焦點在 container 內時移回節點編輯器（例如要隱藏面板的輸入區時），不結束編輯 */

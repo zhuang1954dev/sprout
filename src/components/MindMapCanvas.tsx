@@ -27,8 +27,18 @@ import { CLOSED_SEARCH } from './searchState'
 import { TagChips } from './TagChips'
 import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
-import { clearDraft, commitEditing, currentDraft, moveEditing, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
-import { setEditingRelation } from './relationEditing'
+import {
+  clearDraft,
+  commitEditing,
+  currentDraft,
+  focusEditing,
+  moveEditing,
+  publishDraft,
+  registerEditAtEnd,
+  registerEditor,
+  registerEscapeLayer,
+  saveEditing,
+} from './editorBridge'
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
 import { contentPosAt } from './contentDom'
@@ -184,7 +194,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const style = resolveNoteStyle(node, noteTypes)
     return { content: node.note, style, size: measureNoteBox(node.note, style) }
   }
+  /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
+  /** 從搜尋跳轉而直接編輯的項目：焦點留在搜尋框 */
+  const [searchedId, setSearchedId] = useState<string | null>(null)
   const editKey = editPos && editPos.id === state.editingId ? `${editPos.id}:${editPos.session}` : state.editingId
   /** 編輯框目前的原始碼；key 為所屬的那次編輯 */
   const [editDraft, setEditDraft] = useState<{ key: string; content: Segment[] } | null>(null)
@@ -244,7 +257,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   useEffect(() => stopAnimation, [stopAnimation])
   const [panning, setPanning] = useState(false)
   const [drop, setDrop] = useState<DropState | null>(null)
-  /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const suppressClickRef = useRef(false)
   const longPressRef = useRef<number | null>(null)
   const previewTimerRef = useRef<number | null>(null)
@@ -258,8 +270,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 拖曳把手或標籤時尚未送出的修改 */
   const [draft, setDraft] = useState<{ id: string; patch: RelationPatch } | null>(null)
   /** 正在編輯標籤的關聯線 */
-  const [labelEditId, setLabelEditId] = useState<string | null>(null)
-  const labelEditRef = useRef<string | null>(null)
+  const { session } = state
+  const labelEditId = session?.target.kind === 'relation' ? session.target.id : null
+  const labelSession = labelEditId === null ? null : session!.id
   /** 手機點兩下線或標籤時進入編輯 */
   const lastRelationTapRef = useRef<{ id: string; time: number } | null>(null)
   /** 按在關聯線上的指標種類（click 事件不一定帶 pointerType） */
@@ -313,30 +326,27 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const node = currentCanvas(store.getState()).nodes[id]
     if (!node) return
     cancelPreview()
+    setSearchedId(null)
     setEditPos((prev) => ({ id, pos: { segment: mergeNoteLines(node.content, node.note).length, offset: 0 }, session: (prev?.session ?? 0) + 1 }))
     store.startEditing(id)
   }
 
   /** 編輯標籤時：線上的輸入框與編輯面板共用編輯中的內容（標籤接上 > 備註行），結束時一起保存 */
   useEffect(() => {
-    if (labelEditId === null) return
+    if (labelEditId === null || labelSession === null) return
     const relation = relationsOf(currentCanvas(store.getState()))[labelEditId]
     if (!relation) return
     const initial = mergeLabelNote(relation.label, relation.note)
-    let done = false
+    const target: NoteTarget = { kind: 'relation', id: relation.id }
     const finish = () => {
-      if (done) return
-      done = true
+      if (store.getState().session?.id !== labelSession) return
       const edited = currentDraft() ?? initial
       clearDraft()
-      labelEditRef.current = null
-      setLabelEditId(null)
       store.updateRelationWithNote(relation.id, edited)
     }
-    const target: NoteTarget = { kind: 'relation', id: relation.id }
-    store.startEditingRelation(relation.id)
     const unregister = registerEditor({
       commit: finish,
+      save: store.saveEditing,
       indent: () => undefined,
       openLink: () => undefined,
       run: (action) => {
@@ -348,29 +358,29 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       move: store.moveEditing,
     })
     publishDraft(initial, {})
-    setEditingRelation(relation.id)
-    return () => {
-      unregister()
-      setEditingRelation(null)
-      if (store.getState().session?.target.id === relation.id) store.stopEditing()
-    }
-  }, [labelEditId, store])
+    return unregister
+  }, [labelEditId, labelSession, store])
 
   const startLabelEditing = useCallback(
     (id: string) => {
       // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
-      if (labelEditRef.current === id) return
-      labelEditRef.current = id
+      const current = store.getState().session
+      if (current?.target.kind === 'relation' && current.target.id === id) return
+      setSearchedId(null)
       commitEditing()
-      store.selectRelation(id)
-      setLabelEditId(id)
+      store.startEditingRelation(id)
     },
     [store],
   )
 
-  /** 點關聯線或標籤：選取；手機在同一條線上點兩下進入編輯標籤 */
+  /** 點關聯線或標籤：選取，編輯中時直接換成編輯這條線；手機在同一條線上點兩下進入編輯標籤 */
   const tapRelation = (id: string, touch: boolean, timeStamp: number) => {
     if (store.getState().connecting) return
+    if (store.getState().session) {
+      holdItem(id)
+      startLabelEditing(id)
+      return
+    }
     const last = lastRelationTapRef.current
     if (touch && last && last.id === id && timeStamp - last.time < DOUBLE_TAP_MS) {
       lastRelationTapRef.current = null
@@ -378,7 +388,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return
     }
     lastRelationTapRef.current = touch ? { id, time: timeStamp } : null
-    commitEditing()
     store.selectRelation(id)
   }
 
@@ -390,7 +399,18 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (hits.length === 0) return
     const next = hitIndex < 0 ? (offset > 0 ? 0 : hits.length - 1) : (hitIndex + offset + hits.length) % hits.length
     onSearchChange((prev) => ({ ...prev, currentId: hits[next].id }))
+    if (!store.getState().session) {
+      store.reveal(hits[next])
+      return
+    }
+    // 編輯中：保存目前的內容後改編輯找到的項目，焦點留在搜尋框
+    const { kind, id } = hits[next]
+    if (store.getState().session?.target.id === id) return
+    commitEditing()
     store.reveal(hits[next])
+    if (kind === 'node') startEditingAtEnd(id)
+    else startLabelEditing(id)
+    setSearchedId(id)
   }
 
   /** 統一寬度的「完成」：選取的節點與點選的節點固定為其中最寬的寬度 */
@@ -400,6 +420,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const width = Math.max(...[origin, ...picks].map((id) => boxes[id]?.width ?? 0))
     store.finishUnifyWidth(width)
   }, [store, boxes])
+
+  // 編輯中建立關聯線：Esc 先取消連線，再按才結束編輯
+  const linkingWhileEditing = connecting && session !== null
+  useEffect(() => (linkingWhileEditing ? registerEscapeLayer(store.cancelConnecting) : undefined), [linkingWhileEditing, store])
 
   useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch, finishUnifyWidth)
   // 頂端列加入公式、圖片時以同樣方式進入編輯
@@ -468,19 +492,20 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return source && target ? pointAt(relationCurve(source, target, relation), relation.labelPosition ?? 0.5) : undefined
   }
 
-  /** 編輯中按下其他節點或關聯線標籤時記下它的位置：編輯結束後版面改變，畫面跟著平移，讓按下的項目留在游標下 */
-  const [pressed, setPressed] = useState<{ id: string; at: Point } | null>(null)
-  if (pressed && !editingId) {
-    setPressed(null)
-    const now = positionOf(pressed.id)
-    if (now) setViewport((v) => ({ ...v, x: v.x + (pressed.at.x - now.x) * v.scale, y: v.y + (pressed.at.y - now.y) * v.scale }))
+  /** 編輯中點其他節點或關聯線標籤時記下它的位置：換成編輯它之後版面改變，畫面跟著平移，讓點的項目留在游標下 */
+  const [held, setHeld] = useState<{ id: string; at: Point; session: string } | null>(null)
+  if (held && held.session !== session?.id) {
+    setHeld(null)
+    const now = positionOf(held.id)
+    if (now) setViewport((v) => ({ ...v, x: v.x + (held.at.x - now.x) * v.scale, y: v.y + (held.at.y - now.y) * v.scale }))
   }
-  const holdPressedItem = (e: ReactMouseEvent) => {
-    if (!editingId) return
-    const data = (e.target as Element).closest<HTMLElement>('[data-id], [data-note-of], [data-relation-id]')?.dataset
-    const id = data?.id ?? data?.noteOf ?? data?.relationId
-    const at = id ? positionOf(id) : undefined
-    setPressed(id && at ? { id, at: { x: at.x, y: at.y } } : null)
+  const holdItem = (id: string) => {
+    const at = positionOf(id)
+    if (session && at) setHeld({ id, at: { x: at.x, y: at.y }, session: session.id })
+  }
+  /** 編輯中按畫布與畫布上的按鈕時，焦點與游標留在編輯區 */
+  const keepEditingFocus = (e: ReactMouseEvent) => {
+    if (session && !(e.target as Element).closest('.mind-editor, input, textarea, [contenteditable="true"]')) e.preventDefault()
   }
 
   /** 可見區域：扣掉手機底部面板與鍵盤 */
@@ -552,6 +577,19 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       }, wait)
     } else run()
   }, [centerRequest, stopAnimation, animationStore])
+
+  // 切換版面後畫面回到中心主題；編輯中時讓編輯的項目留在畫面內
+  const [shownLayout, setShownLayout] = useState(canvas.layout)
+  if (shownLayout !== canvas.layout) {
+    setShownLayout(canvas.layout)
+    const editingAt = session && positionOf(session.target.id)
+    const editingBox = editingAt && { width: 0, height: 0, ...editingAt }
+    setViewport((v) => {
+      const centered = { x: size.width / 2, y: size.height / 2, scale: editingBox ? v.scale : 1 }
+      return editingBox ? ensureVisible(centered, editingBox, visible, VISIBLE_MARGIN) : centered
+    })
+  }
+  useEffect(() => stopAnimation, [canvas.layout, stopAnimation])
 
   /** 節點上的標籤輸入框（在同一位置標籤的最後面） */
   const tagInputBox = (): Rect | undefined => {
@@ -757,8 +795,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           store.cancelMoving()
         } else if (store.getState().widthPicks) {
           // 統一寬度中點空白處沒有作用（按「取消」或 Esc 離開）
+        } else if (store.getState().session) {
+          // 編輯中點空白處不結束編輯
+          saveEditing()
         } else {
-          commitEditing()
           store.select(null)
         }
       }
@@ -782,6 +822,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const startEditingAt = (id: string, e: { clientX: number; clientY: number; currentTarget: Element }) => {
     const pos = e.currentTarget instanceof HTMLElement ? contentPosAt(e.currentTarget, e.clientX, e.clientY) : null
     cancelPreview()
+    setSearchedId(null)
+    commitEditing()
     setEditPos((prev) => ({ id, pos, session: (prev?.session ?? 0) + 1 }))
     store.startEditing(id)
   }
@@ -800,7 +842,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       lastTapRef.current = null
     } else if (last && last.id === id && e.timeStamp - last.time < DOUBLE_TAP_MS) {
       lastTapRef.current = null
-      commitEditing()
       startEditingAt(id, e)
     } else {
       lastTapRef.current = { id, time: e.timeStamp }
@@ -829,7 +870,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return
     }
     if (current.editingId === id) return
-    commitEditing()
+    if (current.session) {
+      // 編輯中直接換成編輯點的節點；點在圖片或連結上也一樣
+      holdItem(id)
+      startEditingAt(id, e)
+      return
+    }
     clickSelectRef.current = e.timeStamp
     store.select(id)
     const target = e.target as Element
@@ -846,18 +892,19 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     }
   }
 
-  /** 點備註框：點連結直接跳轉；其他地方選取該節點或線並開啟備註面板 */
-  /** 選取有備註的節點或線並進入編輯（備註在編輯區最後的 > 行） */
+    /** 選取有備註的節點或線並進入編輯（備註在編輯區最後的 > 行） */
   const editNote = (target: NoteTarget) => {
+    holdItem(target.id)
     commitEditing()
     if (target.kind === 'node') startEditingAtEnd(target.id)
     else startLabelEditing(target.id)
   }
 
+  /** 點備註框：未編輯時點連結直接跳轉；其他情況進入該節點或線的編輯 */
   const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
     e.stopPropagation()
     const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
-    if (href) {
+    if (href && !store.getState().session) {
       followLink(store, href)
       return
     }
@@ -1108,9 +1155,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           if (!shape) return null
           return (
             <RelationLabelEditor
-              key={labelEditId}
+              key={labelSession}
               label={shape.relation.label}
               at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
+              autoFocus={searchedId !== labelEditId}
               onFinish={commitEditing}
             />
           )
@@ -1125,7 +1173,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         dragging ? 'cursor-grabbing [&_.mind-node]:cursor-grabbing' : panning ? 'cursor-grabbing' : 'cursor-grab'
       }${connecting ? ' [&_.mind-node]:cursor-crosshair' : ''}`}
       style={{ fontFamily: FONT_FAMILY }}
-      onMouseDownCapture={holdPressedItem}
+      onMouseDownCapture={keepEditingFocus}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -1202,7 +1250,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 }}
                 title={node.collapsed ? '展開' : '收合'}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => store.setCollapsed(id, !node.collapsed)}
+                onClick={() => {
+                  saveEditing()
+                  store.setCollapsed(id, !node.collapsed)
+                }}
               >
                 {node.collapsed ? node.children.length : '−'}
               </button>
@@ -1244,6 +1295,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             loadImage={loadImage}
             saveImage={saveImage}
             caretPos={editPos?.id === editingId ? editPos.pos : null}
+            autoFocus={searchedId !== editingId}
             contentRect={frameOf(canvas.nodes[editingId]).content}
             startEditingAtEnd={startEditingAtEnd}
           />
@@ -1296,7 +1348,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           onQueryChange={(query) => onSearchChange((prev) => ({ ...prev, query }))}
           onNext={() => jumpSearch(1)}
           onPrev={() => jumpSearch(-1)}
-          onClose={() => onSearchChange(CLOSED_SEARCH)}
+          onClose={() => {
+            onSearchChange(CLOSED_SEARCH)
+            if (session) focusEditing()
+          }}
         />
       ) : (
         <button

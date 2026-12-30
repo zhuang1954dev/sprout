@@ -86,6 +86,7 @@ export function createFileSession(
 
   /** 關閉目前的檔案；之後的變更不再存檔 */
   const close = (elsewhere: boolean) => {
+    store.stopEditing()
     cancelPending()
     const file = present()
     saved = null

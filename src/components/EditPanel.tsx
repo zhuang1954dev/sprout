@@ -24,7 +24,6 @@ import {
   focusEditor,
   focusNodeEditor,
   inputEditor,
-  isInEditPanel,
   publishDraft,
   registerFocusTarget,
   runEditingAction,
@@ -238,7 +237,7 @@ interface SourceProps {
   initial: Segment[]
 }
 
-/** 原始語法編輯區：輸入即同步到節點；焦點移到節點不算結束編輯，移到其他地方則結束 */
+/** 原始語法編輯區：輸入即同步到節點；失去焦點不結束編輯 */
 function SourceEditor({ store, session, initial }: SourceProps) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
@@ -392,14 +391,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
           actions.copy(e.clipboardData, true)
         }}
         onDrop={(e) => e.preventDefault()}
-        onBlur={(e) => {
-          latex.close()
-          // 焦點移到節點或面板內不算結束編輯；連結視窗開著、切換到其他視窗（例如選擇圖片檔案）時也不算
-          // 手機的面板是全螢幕，只有按「完成」結束編輯
-          if (link || isInEditPanel(e.relatedTarget) || !document.hasFocus() || isMobile()) return
-          if (e.relatedTarget instanceof Element && e.relatedTarget.closest('.mind-editor')) return
-          actions.commit()
-        }}
+        onBlur={latex.close}
       />
       {latex.list}
       {link && (

@@ -8,7 +8,7 @@ import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
 import { moveToTarget } from './canvasActions'
-import { moveEditing } from './editorBridge'
+import { escapeEditing, runEditingAction } from './editorBridge'
 import { runShortcutCommand } from './shortcutCommands'
 import { useShortcutStore } from './shortcutKeys'
 
@@ -38,6 +38,9 @@ const RELATION_ACTIONS = new Set<ShortcutAction>([
   'zoomIn',
   'zoomOut',
 ])
+
+/** 編輯中焦點不在編輯區時仍有作用的動作 */
+const EDITING_ACTIONS = new Set<ShortcutAction>(['finishEditing', 'editUndo', 'editRedo'])
 
 /** 不能打字的輸入元件（例如透明度滑桿） */
 const NON_TEXT_INPUT = 'input:is([type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"])'
@@ -77,19 +80,22 @@ export function useShortcuts(
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || isTextInput(e.target) || isControlKey(e)) return
+      if (e.isComposing || e.defaultPrevented || isTextInput(e.target)) return
       const state = store.getState()
       const combo = comboFromEvent(e)
       if (state.session) {
-        // 編輯中焦點在滑桿、選色器等不能打字的元件上時，仍可逐步退回
+        // 編輯中焦點不在編輯區（例如側欄、滑桿）時，仍可結束編輯與逐步退回，其他快捷鍵沒有作用
         const editAction = matchAction(shortcuts.getState(), 'editing', combo)
-        if (editAction === 'editUndo' || editAction === 'editRedo') {
+        if (e.key === 'Escape') {
           e.preventDefault()
-          moveEditing(editAction === 'editUndo' ? 'undo' : 'redo')
-          return
+          escapeEditing()
+        } else if (editAction && EDITING_ACTIONS.has(editAction)) {
+          e.preventDefault()
+          runEditingAction(editAction)
         }
+        return
       }
-      if (state.editingId !== null) return
+      if (isControlKey(e)) return
       const action = matchAction(shortcuts.getState(), 'node', combo)
       if (state.widthPicks) {
         // 統一寬度中只有確認目標（完成）與 Esc 有作用

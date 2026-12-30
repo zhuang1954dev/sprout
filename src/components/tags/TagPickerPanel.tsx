@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { isLightColor } from '../../core/color'
 import type { Tag } from '../../core/model'
@@ -9,6 +9,7 @@ import { useEditorState } from '../../store/useEditor'
 import { Icon } from '../Icon'
 import { ActionButton } from '../page/ActionButton'
 import { useCoverHeight } from '../useCoverHeight'
+import { useEditingEscape } from '../useEditingEscape'
 import { solidTagStyle } from './solidTagStyle'
 import { TagNameInput } from './TagNameInput'
 import type { TagPicker } from './useTagPicker'
@@ -37,17 +38,7 @@ export function TagPickerPanel({ store, picker, variant, style, onManage, onClos
   const file = currentFile(useEditorState(store))
   const { create, matches } = picker.choices
   useCoverHeight(ref, onCoverChange)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
-      const { connecting, moving, widthPicks } = store.getState()
-      if (connecting || moving || widthPicks) return
-      e.preventDefault()
-      onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [store, onClose])
+  useEditingEscape(store, onClose)
 
   const groups = tagsByType(file).filter(({ tags }) => tags.length > 0)
   const error = picker.error && (

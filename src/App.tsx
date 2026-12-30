@@ -18,7 +18,7 @@ import { PaletteStoreContext } from './components/paletteContext'
 import { NoteTypeStoreContext } from './components/noteTypeContext'
 import { Sidebar } from './components/Sidebar'
 import { EditPanel } from './components/EditPanel'
-import { commitEditing, focusNodeEditor } from './components/editorBridge'
+import { commitEditing, focusEditing, focusNodeEditor, saveEditing } from './components/editorBridge'
 import type { SideView } from './components/SideSwitch'
 import { MobileSideTabs, SideSwitch } from './components/SideSwitch'
 import { isMobile } from './components/mobile'
@@ -37,7 +37,6 @@ import { NotePanel } from './components/NotePanel'
 import { NOTE_PANEL } from './core/features'
 import { mergeLabelNote, mergeNoteLines } from './core/noteLines'
 import { relationsOf } from './core/relations'
-import { useEditingRelation } from './components/relationEditing'
 import { StylePanel } from './components/style/StylePanel'
 import { useStylePanel } from './components/style/useStylePanel'
 import { NodeTagInput } from './components/tags/NodeTagInput'
@@ -171,14 +170,14 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const openSettings = () => {
-    commitEditing()
+    saveEditing()
     setSettingsOpen(true)
   }
   useOverlayKeys(shortcuts)
   useShortcutCommand('openSettings', openSettings)
   const openManageTags = () => {
     if (status !== 'ready') return false
-    commitEditing()
+    saveEditing()
     setManageOpen(true)
   }
   useShortcutCommand('manageTags', openManageTags)
@@ -187,7 +186,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [importedFolder, setImportedFolder] = useState('')
   const filesShown = filesOpen || status === 'closed'
   const openFiles = () => {
-    commitEditing()
+    saveEditing()
     setFilesOpen(true)
   }
   const closeFiles = () => {
@@ -201,7 +200,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     setStatus('ready')
   }
   const openInCanvas = async (action: () => Promise<void>) => {
-    commitEditing()
     try {
       await action()
       if (session.openFileId()) showCanvas()
@@ -209,9 +207,14 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       showToast('開啟失敗，請再試一次。')
     }
   }
-  const createFile = () => openInCanvas(session.create)
+  const createFile = () =>
+    openInCanvas(async () => {
+      commitEditing()
+      await session.create()
+    })
   const openFile = (id: string) =>
     openInCanvas(async () => {
+      if (session.openFileId() !== id) commitEditing()
       await session.open(id)
       // 檔案可能剛在其他裝置刪除
       if (session.openFileId() !== id) throw new Error('檔案不存在')
@@ -245,8 +248,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const fileId = currentFile(editorState).id
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
   const editingNode = editorState.editingId ? nodes[editorState.editingId] : undefined
-  const editingRelationId = useEditingRelation()
-  const editingRelation = editingRelationId ? relationsOf(currentCanvas(editorState))[editingRelationId] : undefined
+  const editTarget = editorState.session?.target
+  const editingRelation = editTarget?.kind === 'relation' ? relationsOf(currentCanvas(editorState))[editTarget.id] : undefined
   const [sideWidth, setSideWidth] = useSideWidth()
   const [dock, setDock] = useEditPanelDock()
   const canvasArea = useRef<HTMLElement>(null)
@@ -274,8 +277,13 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const styleOpen = panel === 'style'
   /** 電腦固定在右側，手機從底部展開 */
   const styleVariant = isMobile() ? 'sheet' : styleView.position === 'right' ? 'docked' : 'beside'
-  /** 貼標籤的節點；選取其他節點時跟著換，沒有選取節點或開始編輯時結束 */
-  const taggedNode = panel === 'tag' && editorState.session === null && editorState.selectedId ? nodes[editorState.selectedId] : undefined
+  // 開始編輯或換成編輯其他項目時結束貼標籤；編輯中再開啟時兩個面板同時顯示
+  const editSession = editorState.session?.id ?? null
+  const [seenSession, setSeenSession] = useState(editSession)
+  const editStarted = editSession !== null && editSession !== seenSession
+  if (editSession !== seenSession) setSeenSession(editSession)
+  /** 貼標籤的節點；選取其他節點時跟著換，沒有選取節點時結束 */
+  const taggedNode = panel === 'tag' && !editStarted && editorState.selectedId ? nodes[editorState.selectedId] : undefined
   if (panel === 'tag' && !taggedNode) setPanelState(null)
   const tagPicker = useTagPicker(store, taggedNode, () => newTagColors(palette.getState()))
   const tagOnNode = taggedNode !== undefined && !isMobile()
@@ -322,17 +330,23 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       ? { kind: 'style', render: (style) => <StylePanel {...stylePanelProps} variant="beside" style={style} /> }
       : undefined
   const viewKey = `${fileId}:${canvasId}:${layout}`
+  const canvasKey = `${fileId}:${canvasId}`
   // 切換畫布或開啟其他檔案時清除搜尋條件
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
-  const [searchFor, setSearchFor] = useState(`${fileId}:${canvasId}`)
-  if (searchFor !== `${fileId}:${canvasId}`) {
-    setSearchFor(`${fileId}:${canvasId}`)
+  const [searchFor, setSearchFor] = useState(canvasKey)
+  if (searchFor !== canvasKey) {
+    setSearchFor(canvasKey)
     setSearch((prev) => ({ ...CLOSED_SEARCH, open: prev.open }))
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
   const pageOpen = settingsOpen || filesShown || manageOpen
   useNodeClipboard(store, imageIo, !pageOpen)
+  // 編輯中開啟整頁或貼標籤，關閉後回到編輯區繼續輸入
+  const tagging = panel === 'tag'
+  useEffect(() => {
+    if (!pageOpen && !tagging && store.getState().session && document.activeElement === document.body) focusEditing()
+  }, [pageOpen, tagging, store])
 
   /** 先確認可以使用本機儲存，再開始同步（免登入時不同步）；首次同步結束（完成、離線、失敗或逾時）後還原上次操作紀錄，沒有時選擇檔案 */
   useEffect(() => {
@@ -425,6 +439,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
 
   useEffect(() => {
     const flush = () => {
+      saveEditing()
       void session.flush()
       void recorder.flush()
     }
@@ -439,7 +454,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     }
   }, [session, recorder])
 
-  const flushAll = () => Promise.all([session.flush(), recorder.flush()])
+  const flushAll = () => {
+    saveEditing()
+    return flushStores()
+  }
+  const flushStores = () => Promise.all([session.flush(), recorder.flush()])
   /** 登出：等上傳（最多 5 秒），有未上傳的修改先詢問；登出後刪除這台裝置上該帳號的本機快照 */
   const signOutAndClear = async () => {
     await flushAll()
@@ -493,7 +512,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           onToggleCollapsed={() => setCollapsed((value) => !value)}
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
-          onOpenMarkdown={() => setMarkdownOpen(true)}
+          onOpenMarkdown={() => {
+            commitEditing()
+            setMarkdownOpen(true)
+          }}
           onCreateFile={createFile}
           onImport={fileImport.pick}
           onOpenAllFiles={openFiles}
@@ -519,7 +541,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           >
             <main ref={canvasArea} className="min-h-0 min-w-0 flex-1 [grid-area:canvas]">
               <MindMapCanvas
-                key={viewKey}
+                key={canvasKey}
                 store={store}
                 loadImage={session.loadImage}
                 saveImage={session.saveImage}

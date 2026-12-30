@@ -25,7 +25,6 @@ import {
   focusEditor,
   focusPanelOnStart,
   escapeEditing,
-  isInEditPanel,
   publishDraft,
   registerEditor,
   clearDraft,
@@ -51,6 +50,8 @@ interface Props {
   saveImage: SaveImage
   /** 進入編輯時點擊的內容位置；沒有時全選 */
   caretPos: ContentPos | null
+  /** 進入編輯時取得焦點；從搜尋跳過來時留在搜尋框 */
+  autoFocus: boolean
   /** 節點的標籤名稱：顯示在編輯器下方（節點本身），編輯器對齊內容區 */
   /** 編輯內容在節點框中的位置（扣掉標籤膠囊） */
   contentRect: Rect
@@ -64,12 +65,12 @@ interface Props {
 
 const ENTER_GUARD_MS = 600
 
-export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect, editKey, onDraft }: Props) {
+export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, autoFocus, startEditingAtEnd, contentRect, editKey, onDraft }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const [merged] = useState(() => mergeNoteLines(node.content, node.note))
-  const initial = useRef({ content: merged, caretPos, loadImage })
+  const initial = useRef({ content: merged, caretPos, loadImage, focus: autoFocus && !isMobile() })
   const [link, setLink] = useState<LinkTarget | null>(null)
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))
@@ -99,29 +100,32 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     const el = ref.current
     if (!el) return
     mountedAt.current = performance.now()
-    const { content, caretPos: pos, loadImage: load } = initial.current
+    const { content, caretPos: pos, loadImage: load, focus } = initial.current
     el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
     hydrateImages(el, load)
     padImages(el)
     const detach = actions.attach(el)
     highlightFormulas(el)
     // 手機在全螢幕編輯面板輸入，節點上不取得焦點（不跳出鍵盤）
-    if (!isMobile()) el.focus({ preventScroll: true })
-    placeCaret(el, content, pos)
-    actions.saveSelection()
+    if (focus) el.focus({ preventScroll: true })
+    if (focus || isMobile()) {
+      placeCaret(el, content, pos)
+      actions.saveSelection()
+    }
     document.addEventListener('selectionchange', actions.saveSelection)
     const stopNoteMarker = listenNoteMarker(el, actions)
     const target: NoteTarget = { kind: 'node', id: nodeId }
     const unregister = registerEditor({
       ...actions,
       run: (action) => runRef.current(action),
+      save: store.saveEditing,
       record: (content, edit) => store.recordEdit(target, content, edit),
       move: store.moveEditing,
     })
     const unregisterFocus = registerFocusTarget('node', actions)
     publishDraft(content, self)
     // 桌面依設定把輸入焦點交給編輯面板，游標位置不變
-    if (!isMobile() && animation.getState().editFocus === 'panel') focusPanelOnStart()
+    if (focus && animation.getState().editFocus === 'panel') focusPanelOnStart()
     return () => {
       detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
@@ -295,11 +299,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       onMouseDown={onMouseDown}
       onDrop={(e) => e.preventDefault()}
       onFocus={() => focusEditor(actions)}
-      onBlur={(e) => {
-        latex.close()
-        // 焦點移到編輯面板、切換到其他視窗（例如選擇圖片檔案）不算結束編輯
-        if (!isInEditPanel(e.relatedTarget) && document.hasFocus()) actions.commit()
-      }}
+      onBlur={latex.close}
     />
     {latex.list}
     {link && (

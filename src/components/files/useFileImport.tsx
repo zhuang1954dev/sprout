@@ -4,7 +4,7 @@ import type { Folder } from '../../core/model'
 import type { FileSession } from '../../store/fileSession'
 import type { FolderSession } from '../../store/folderSession'
 import type { NoteTypeStore } from '../../store/noteTypeStore'
-import { commitEditing } from '../editorBridge'
+import { saveEditing } from '../editorBridge'
 import { showToast } from '../toast'
 import { importPicked } from './fileTransfer'
 
@@ -23,7 +23,7 @@ export function useFileImport({ session, folders, noteTypes, onFile, onFolder }:
   const field = useRef<HTMLInputElement>(null)
 
   const run = async (picked: File) => {
-    commitEditing()
+    saveEditing()
     try {
       const noteTypeIds = new Set(noteTypes.getState().types.map((type) => type.id))
       const result = await importPicked(picked, { session, folders, noteTypeIds })

@@ -7,13 +7,15 @@ import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
-import { currentDraft, escapeEditing, isInEditPanel, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
+import { currentDraft, escapeEditing, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
 import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
 
 interface Props {
   label: string
   /** 標籤中心（畫布座標） */
   at: Point
+  /** 進入編輯時取得焦點；從搜尋跳過來時留在搜尋框 */
+  autoFocus: boolean
   /** 結束編輯（標籤與編輯面板中的 > 備註行一起保存；內容沒變時由 store 略過，不算一步） */
   onFinish: () => void
 }
@@ -43,11 +45,12 @@ function createLabelActions(publish: (content: Segment[], edit?: Edit) => void) 
 }
 
 /** 關聯線標籤的編輯框：純文字，可換行，只有標籤（> 備註行在編輯面板編輯），和編輯面板即時同步；按鍵依快捷鍵設定的「編輯中」情境 */
-export function RelationLabelEditor({ label, at, onFinish }: Props) {
+export function RelationLabelEditor({ label, at, autoFocus, onFinish }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLTextAreaElement>(null)
   const finishedRef = useRef(false)
+  const focusOnStart = useRef(autoFocus)
 
   const resize = () => {
     const el = ref.current
@@ -59,8 +62,10 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    el.focus()
-    el.select()
+    if (focusOnStart.current) {
+      el.focus()
+      el.select()
+    }
     resize()
   }, [])
 
@@ -150,11 +155,6 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
         tracker.input()
       }}
       onKeyDown={onKeyDown}
-      onBlur={(e) => {
-        // 焦點移到編輯面板或切換到其他視窗不算結束編輯
-        if (isInEditPanel(e.relatedTarget) || !document.hasFocus()) return
-        finish()
-      }}
     />
   )
 }

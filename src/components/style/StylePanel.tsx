@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { MindNode } from '../../core/model'
 import { relationsOf } from '../../core/relations'
 import type { EditorStore } from '../../store/editorStore'
 import { currentLive } from '../../store/editorStore'
 import { useEditorState } from '../../store/useEditor'
-import { commitEditing, registerEscapeLayer } from '../editorBridge'
+import { commitEditing, saveEditing } from '../editorBridge'
 import { NOTE_STYLE_FALLBACKS } from '../nodeAppearance'
 import { ActionButton } from '../page/ActionButton'
 import { Popover } from '../page/Popover'
 import { PopoverItem } from '../page/PopoverItem'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
 import { useCoverHeight } from '../useCoverHeight'
+import { useEditingEscape } from '../useEditingEscape'
 import { StyleAction, StyleRow } from './controls'
 import { NodeStyleRows } from './NodeStyleRows'
 import { RelationStyleRows } from './RelationStyleRows'
@@ -56,7 +57,7 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
   const grouped = !relation || note
 
   useCoverHeight(ref, onCoverChange)
-  useEscape(store, onClose)
+  useEditingEscape(store, onClose)
 
   const rows = (group: StyleGroup) => {
     const { items } = STYLE_GROUPS.find((entry) => entry.group === group)!
@@ -132,28 +133,6 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
   )
 }
 
-/** Esc 依開啟順序關閉：編輯中才開啟的面板比編輯先關閉，否則先結束編輯 */
-function useEscape(store: EditorStore, onClose: () => void) {
-  const { session } = useEditorState(store)
-  const [openedIn] = useState(() => store.getState().session?.id)
-  const aboveEditing = openedIn !== undefined && session?.id === openedIn
-
-  useEffect(() => (aboveEditing ? registerEscapeLayer(onClose) : undefined), [aboveEditing, onClose])
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
-      const { connecting, moving, widthPicks, session: editing } = store.getState()
-      if (connecting || moving || widthPicks) return
-      e.preventDefault()
-      if (editing && !aboveEditing) commitEditing()
-      else onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [store, onClose, aboveEditing])
-}
-
 /** 選擇面板的位置：節點旁邊、固定在右側 */
 function PositionMenu({ view }: { view: StylePanelView }) {
   const keys = useShortcutKeys()
@@ -216,21 +195,25 @@ function TargetSwitch({ itemLabel, value, onChange }: { itemLabel: string; value
   )
 }
 
-/** 統一寬度（進入點選模式）、恢復自動寬度；兩者都先結束編輯 */
+/** 統一寬度（進入點選模式，先結束編輯）、恢復自動寬度（仍在編輯中） */
 function WidthRow({ store, node }: { store: EditorStore; node: MindNode | undefined }) {
   const keys = useShortcutKeys()
-  const run = (action: () => void) => () => {
+  const unify = () => {
     commitEditing()
-    action()
+    store.startUnifyWidth()
+  }
+  const reset = () => {
+    saveEditing()
+    store.resetWidth()
   }
   return (
     <StyleRow label="寬度">
-      <StyleAction label="統一寬度" title={withKey('點選其他節點，統一成最寬的寬度', keys, 'unifyWidth')} onClick={run(store.startUnifyWidth)} />
+      <StyleAction label="統一寬度" title={withKey('點選其他節點，統一成最寬的寬度', keys, 'unifyWidth')} onClick={unify} />
       <StyleAction
         label="恢復自動寬度"
         title={withKey('恢復自動寬度', keys, 'resetWidth')}
         disabled={node?.width === undefined}
-        onClick={run(store.resetWidth)}
+        onClick={reset}
       />
     </StyleRow>
   )

@@ -58,7 +58,7 @@ export function useNodeClipboard(store: EditorStore, io: ImageIo, enabled: boole
   useEffect(() => {
     if (!enabled) return
     const skip = (e: ClipboardEvent) =>
-      store.getState().editingId !== null || isTextInput(e.target) || hasTextSelection() || !e.clipboardData
+      store.getState().session !== null || isTextInput(e.target) || hasTextSelection() || !e.clipboardData
 
     const write = (e: ClipboardEvent, data: ClipData | null) => {
       if (!data) return

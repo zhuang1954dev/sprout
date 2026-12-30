@@ -69,7 +69,6 @@ export function Sidebar(props: Props) {
 
   /** 操作完成後關閉手機抽屜 */
   const done = (action: () => unknown) => async () => {
-    commitEditing()
     await action()
     onCloseDrawer()
   }
@@ -98,7 +97,11 @@ export function Sidebar(props: Props) {
             className={rowButton}
             onClick={() => {
               close()
-              void done(() => session.open(item.id))()
+              void done(() => {
+                if (item.id === file.id) return
+                commitEditing()
+                return session.open(item.id)
+              })()
             }}
           >
             <span className="max-w-full truncate">{item.title}</span>

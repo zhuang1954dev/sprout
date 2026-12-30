@@ -8,7 +8,7 @@ import { NOTE_PANEL } from '../core/features'
 import { getAvailableActions, getNoteDisplayActions } from '../store/availableActions'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing, indentEditing, insertWhenEditing, moveEditing, openLinkEditing, requestFormula, startEditingAtEnd } from './editorBridge'
+import { commitEditing, indentEditing, insertWhenEditing, moveEditing, openLinkEditing, requestFormula, saveEditing, startEditingAtEnd } from './editorBridge'
 import { storeImage } from './imageFile'
 import { Icon, type IconName } from './Icon'
 import { MoreSheet, type MoreGroup } from './MoreSheet'
@@ -31,8 +31,8 @@ interface ActionSpec {
   enabled: boolean
   run: () => void
   pressed?: boolean
-  /** 編輯中按下時不結束編輯 */
-  keepEditing?: boolean
+  /** 編輯中按下時先結束目前的編輯（換成新節點，或刪除節點）；其他動作保存內容後仍在編輯中 */
+  endsEditing?: boolean
 }
 
 /** 桌面頂端列的圖示按鈕 */
@@ -48,7 +48,8 @@ const headerButton =
   'flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border-none bg-transparent p-0 text-icon disabled:cursor-default disabled:text-faint'
 
 function press(action: ActionSpec) {
-  if (!action.keepEditing) commitEditing()
+  if (action.endsEditing) commitEditing()
+  else saveEditing()
   action.run()
 }
 
@@ -78,8 +79,8 @@ function historyActions(
   keys: ShortcutSettings,
 ): ActionSpec[] {
   return [
-    { icon: 'undo', label: '上一步', title: withKey('上一步', keys, editing ? 'editUndo' : 'undo'), enabled: available.undo, keepEditing: editing, run: editing ? () => moveEditing('undo') : store.undo },
-    { icon: 'redo', label: '下一步', title: withKey('下一步', keys, editing ? 'editRedo' : 'redo'), enabled: available.redo, keepEditing: editing, run: editing ? () => moveEditing('redo') : store.redo },
+    { icon: 'undo', label: '上一步', title: withKey('上一步', keys, editing ? 'editUndo' : 'undo'), enabled: available.undo, run: editing ? () => moveEditing('undo') : store.undo },
+    { icon: 'redo', label: '下一步', title: withKey('下一步', keys, editing ? 'editRedo' : 'redo'), enabled: available.redo, run: editing ? () => moveEditing('redo') : store.redo },
   ]
 }
 
@@ -167,9 +168,9 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
   })
 
   const nodeActions: ActionSpec[] = [
-    { icon: 'child', label: '子節點', title: withKey('新增子節點', keys, 'addChild'), enabled: available.addChild, run: store.addChild },
-    { icon: 'sibling', label: '同層', title: withKey('新增同層節點', keys, 'addSibling'), enabled: available.addSibling, run: store.addSibling },
-    { icon: 'delete', label: '刪除', title: withKey('刪除', keys, 'deleteNode'), enabled: available.delete, run: store.deleteSelected },
+    { icon: 'child', label: '子節點', title: withKey('新增子節點', keys, 'addChild'), enabled: available.addChild, endsEditing: true, run: store.addChild },
+    { icon: 'sibling', label: '同層', title: withKey('新增同層節點', keys, 'addSibling'), enabled: available.addSibling, endsEditing: true, run: store.addSibling },
+    { icon: 'delete', label: '刪除', title: withKey('刪除', keys, 'deleteNode'), enabled: available.delete, endsEditing: true, run: store.deleteSelected },
   ]
   const collapseAction: ActionSpec = {
     icon: available.collapsed ? 'expand' : 'collapse',
@@ -179,26 +180,25 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     run: toggleCollapse,
   }
   const editingActions: ActionSpec[] = [
-    { icon: 'indent', label: '增加縮排', title: withKey('增加行首縮排', keys, 'indent'), enabled: true, keepEditing: true, run: () => indentEditing('indent') },
-    { icon: 'outdent', label: '減少縮排', title: withKey('減少行首縮排', keys, 'outdent'), enabled: true, keepEditing: true, run: () => indentEditing('outdent') },
-    { icon: 'link', label: '連結', title: withKey('插入或修改連結', keys, 'insertLink'), enabled: true, keepEditing: true, run: openLinkEditing },
+    { icon: 'indent', label: '增加縮排', title: withKey('增加行首縮排', keys, 'indent'), enabled: true, run: () => indentEditing('indent') },
+    { icon: 'outdent', label: '減少縮排', title: withKey('減少行首縮排', keys, 'outdent'), enabled: true, run: () => indentEditing('outdent') },
+    { icon: 'link', label: '連結', title: withKey('插入或修改連結', keys, 'insertLink'), enabled: true, run: openLinkEditing },
   ]
   const relationAction: ActionSpec = {
     icon: 'relation',
     label: '關聯線',
     title: withKey('新增關聯線', keys, 'addRelation'),
-    enabled: available.addRelation && !editing,
+    enabled: available.addRelation,
     pressed: available.connecting,
     run: () => (available.connecting ? store.cancelConnecting() : store.startConnecting()),
   }
   const panelActions: ActionSpec[] = [
-    { icon: 'style', label: '樣式', title: withKey('樣式', keys, 'toggleStylePanel'), enabled: hasTarget || panel === 'style', keepEditing: true, pressed: panel === 'style', run: () => togglePanel('style') },
+    { icon: 'style', label: '樣式', title: withKey('樣式', keys, 'toggleStylePanel'), enabled: hasTarget || panel === 'style', pressed: panel === 'style', run: () => togglePanel('style') },
     {
       icon: 'formula',
       label: '公式',
       title: editing ? '插入公式' : withKey('加入公式（進入編輯，加在內容最後）', keys, 'insertFormula'),
       enabled: canInsert,
-      keepEditing: true,
       run: addFormula,
     },
     {
@@ -206,7 +206,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       label: '圖片',
       title: editing ? '插入圖片' : withKey('加入圖片（進入編輯，加在內容最後）', keys, 'insertImage'),
       enabled: canInsert,
-      keepEditing: true,
       run: () => imageInput?.click(),
     },
     ...(NOTE_PANEL
@@ -217,7 +216,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
             title: '備註',
             enabled: hasTarget,
             pressed: noteOpen,
-            keepEditing: true,
             run: () => setNoteOpen(!noteOpen),
           },
         ]
@@ -336,7 +334,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
       items: [
         { icon: 'formula', label: '公式', disabled: !canInsert, run: thenClose(addFormula) },
         { icon: 'image', label: '圖片', disabled: !canInsert, run: thenClose(() => imageInput?.click()) },
-        { icon: 'relation', label: '關聯線', disabled: editing || !available.addRelation, run: thenClose(store.startConnecting) },
+        { icon: 'relation', label: '關聯線', disabled: !available.addRelation, run: thenClose(store.startConnecting) },
         ...(NOTE_PANEL ? [{ icon: 'note' as const, label: '備註', disabled: !hasTarget, run: thenClose(() => setNoteOpen(true)) }] : []),
         { icon: 'tag', label: '標籤', disabled: !hasNode, run: () => setPanel('tag') },
       ],
@@ -355,7 +353,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
   ]
 
   const chooseLayout = (layout: Layout) => {
-    commitEditing()
+    saveEditing()
     if (layout !== canvas.layout) store.setLayout(layout)
   }
 
