@@ -66,6 +66,7 @@ export type ShortcutAction =
   | 'currentFolderOnly'
   | 'selectMode'
   | 'switchAccount'
+  | 'openSettings'
   | 'bold'
   | 'italic'
   | 'strike'
@@ -85,10 +86,10 @@ export type ShortcutAction =
   | 'toggleEditingNoteShown'
   | 'confirmTarget'
 
-/** 快捷鍵設定頁的類別頁籤 */
+/** 快捷鍵設定的類別（設定頁的小分類） */
 export type ShortcutCategory = 'node' | 'view' | 'notes' | 'text' | 'general'
 
-/** 類別頁籤的順序 */
+/** 類別的順序 */
 export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view', 'notes', 'text', 'general']
 
 export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
@@ -147,6 +148,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'currentFolderOnly', context: 'node', category: 'general', label: '只顯示目前資料夾', defaults: [] },
   { action: 'selectMode', context: 'node', category: 'general', label: '選取模式', defaults: [] },
   { action: 'switchAccount', context: 'node', category: 'general', label: '切換帳號', defaults: [] },
+  { action: 'openSettings', context: 'node', category: 'general', label: '開啟設定', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
   { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },

@@ -53,9 +53,10 @@ function hasTextSelection(): boolean {
   return selection !== null && !selection.isCollapsed
 }
 
-/** 未編輯時的 Ctrl/⌘+C／X／V：複製、剪下分支，貼上為子節點 */
-export function useNodeClipboard(store: EditorStore, io: ImageIo) {
+/** 未編輯時的 Ctrl/⌘+C／X／V：複製、剪下分支，貼上為子節點；整頁開著時 enabled 為 false */
+export function useNodeClipboard(store: EditorStore, io: ImageIo, enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return
     const skip = (e: ClipboardEvent) =>
       store.getState().editingId !== null || isTextInput(e.target) || hasTextSelection() || !e.clipboardData
 
@@ -89,5 +90,5 @@ export function useNodeClipboard(store: EditorStore, io: ImageIo) {
       window.removeEventListener('cut', onCut)
       window.removeEventListener('paste', onPaste)
     }
-  }, [store, io])
+  }, [store, io, enabled])
 }

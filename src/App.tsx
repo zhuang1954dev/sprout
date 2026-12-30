@@ -8,7 +8,8 @@ import { SignInScreen } from './components/SignInScreen'
 import { FilePicker } from './components/FilePicker'
 import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
-import { SettingsDialog } from './components/SettingsDialog'
+import { SettingsPage } from './components/settings/SettingsPage'
+import { useOverlayKeys } from './components/page/overlays'
 import { AnimationStoreContext } from './components/animationContext'
 import { PaletteStoreContext } from './components/paletteContext'
 import { NoteTypeStoreContext } from './components/noteTypeContext'
@@ -147,6 +148,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   })
   const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
+  const openSettings = () => {
+    commitEditing()
+    setSettingsOpen(true)
+  }
+  useOverlayKeys(shortcuts)
+  useShortcutCommand('openSettings', openSettings)
   const editorState = useEditorState(store)
   const fileId = currentFile(editorState).id
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
@@ -211,7 +218,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
-  useNodeClipboard(store, imageIo)
+  useNodeClipboard(store, imageIo, !settingsOpen)
 
   /** 先確認可以使用本機儲存，再開始同步（免登入時不同步）；首次同步結束（完成、離線、失敗或逾時）後還原上次操作紀錄，沒有時選擇檔案 */
   useEffect(() => {
@@ -358,6 +365,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
       <NoteTypeStoreContext value={noteTypes}>
+        <div className="contents" inert={settingsOpen}>
         <Sidebar
           store={store}
           session={session}
@@ -372,7 +380,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
           onOpenMarkdown={() => setMarkdownOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
           accountActions={accountActions}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
@@ -479,7 +487,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           </header>
         </div>
         {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
-        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+        </div>
+        {settingsOpen && <SettingsPage onBack={closeSettings} />}
       </NoteTypeStoreContext>
       </PaletteStoreContext>
       </AnimationStoreContext>

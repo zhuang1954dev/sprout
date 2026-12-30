@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { arrangeFiles } from '../core/fileList'
 import { createId } from '../core/id'
 import { fileWithinLimit, NODE_LIMIT_TEXT } from '../core/nodeLimit'
-import { formatVersion } from '../core/version'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import type { FileSession } from '../store/fileSession'
@@ -39,8 +38,6 @@ import { panelButton, rowButton, rowClass } from './ui'
 
 /** 背景同步可能新增或刪除其他檔案，側欄開著時定期重新讀取清單 */
 const LIST_REFRESH_INTERVAL = 10_000
-
-const VERSION = formatVersion(__COMMIT__, new Date(__BUILD_TIME__))
 
 const expandedStorage = createFolderExpandedStorage()
 const sortStorage = createFileSortStorage()
@@ -347,7 +344,6 @@ export function Sidebar(props: Props) {
     <ItemMenu
       label={`${account}的帳號選單`}
       items={accountMenu}
-      footer={VERSION}
       placement="right"
       buttonClassName="flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-full border-none bg-accent p-0 font-inherit text-13 text-white"
       trigger={account.slice(0, 1).toUpperCase()}
@@ -588,7 +584,7 @@ export function Sidebar(props: Props) {
         <div className="flex flex-none items-center gap-2.5 border-t border-t-line-soft pt-2 pl-1.5">
           {avatar}
           <span className="min-w-0 flex-1 truncate text-14">{account}</span>
-          <ItemMenu label="帳號選單" items={accountMenu} footer={VERSION} />
+          <ItemMenu label="帳號選單" items={accountMenu} />
         </div>
       </nav>
       {colorFor && (

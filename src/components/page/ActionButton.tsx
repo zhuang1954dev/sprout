@@ -1,0 +1,54 @@
+import type { Ref } from 'react'
+import { Icon } from '../Icon'
+import type { IconName } from '../Icon'
+
+interface Props {
+  icon: IconName
+  label: string
+  onClick: () => void
+  ref?: Ref<HTMLButtonElement>
+  /** 滑鼠停留時的說明；省略時同 label */
+  title?: string
+  /** icon：只有圖示；iconOnMobile：手機只有圖示；stack：圖示在文字上方（手機底部的動作列） */
+  layout?: 'row' | 'icon' | 'iconOnMobile' | 'stack'
+  /** 目前開啟或套用中：以底色標示 */
+  active?: boolean
+  /** 開關按鈕目前是否開啟 */
+  pressed?: boolean
+  /** 右上角的小圓點 */
+  dot?: boolean
+  expanded?: boolean
+  disabled?: boolean
+}
+
+const base =
+  'relative flex cursor-pointer items-center whitespace-nowrap rounded-lg border-none font-family-inherit text-ink hover:enabled:bg-hover disabled:cursor-default disabled:text-faint'
+const row = 'h-9 flex-none gap-1.75 px-2.75 text-14'
+const LAYOUTS = {
+  row,
+  icon: 'size-9 flex-none justify-center p-0 mobile:size-11',
+  iconOnMobile: `${row} mobile:size-11 mobile:justify-center mobile:p-0`,
+  stack: `${row} mobile:h-13.5 mobile:min-w-0 mobile:flex-1 mobile:flex-col mobile:justify-center mobile:gap-0.5 mobile:px-0 mobile:text-12`,
+}
+
+/** 整頁與動作列的按鈕：圖示加文字 */
+export function ActionButton({ icon, label, onClick, ref, title = label, layout = 'row', active, pressed, dot, expanded, disabled }: Props) {
+  const on = active || pressed
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      aria-expanded={expanded}
+      title={title}
+      disabled={disabled}
+      className={`${base} ${LAYOUTS[layout]} ${on ? 'bg-accent-soft font-semibold text-accent-strong!' : 'bg-transparent'}`}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={18} />
+      {layout !== 'icon' && <span className={layout === 'iconOnMobile' ? 'mobile:hidden' : ''}>{label}</span>}
+      {dot && <span className="absolute top-1.25 right-1.25 size-1.75 rounded-full bg-accent" />}
+    </button>
+  )
+}
