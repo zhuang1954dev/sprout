@@ -43,6 +43,7 @@ svg.w{position:absolute;inset:0;width:100%;height:100%}
 .vr{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px}.vr>.mu{width:32px;flex:none;font-size:13px}.vr .sw{width:25px;height:25px}.no{background:linear-gradient(135deg,#fff 46%,#c92a2a 46%,#c92a2a 54%,#fff 54%)}
 .th{height:36px;min-width:46px;padding:0 9px;border-radius:8px;display:grid;place-items:center;background:#f3f1ec;font-size:13px}.th.y{background:var(--soft);outline:2px solid var(--g);color:#2b44a8;font-weight:600}.th i{display:block;width:30px}.vh{font-weight:700;font-size:13.5px;padding:12px 14px 2px}
 .sheet.nh:before{display:none}.sheet .vr{gap:6px;padding:0 10px}.sheet .vr .sw{width:23px;height:23px}.sheet .vt .b{padding:0 7px}.cmp .vr{min-height:42px}.cmp .vh{padding-top:9px}
+.b.zb{padding:0 6px}.b.cb{padding:0 8px;gap:5px}.f:not(.m):not(:has(.n.sel,.n.cur,.rs)) .nc{color:#a8a59c}
 </style><div class="board" id="B"></div><script>
 const P={big:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',sml:'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',menu:'M4 7h16M4 12h16M4 17h16',down:'m6 9 6 6 6-6',undo:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',redo:'m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',plus:'M12 5v14M5 12h14',minus:'M5 12h14',pen:'m4 20 1-5L16 4l4 4L9 19z',pal:'M12 3a9 9 0 1 0 0 18c2 0 1.5-2 1.5-3s1-2 2.500-2H18a3 3 0 0 0 3-3c0-5-4-10-9-10M8 10h.01M12 7h.01M16 10h.01',tag:'M4 4h8l8 8-8 8-8-8zM8 8h.01',rel:'M5 19C5 9 11 6 18 6M14 2l4 4-4 4',fold:'M7 4l5 5 5-5M7 20l5-5 5 5',more:'M5 12h.01M12 12h.01M19 12h.01',md:'M2 5h20v14H2zM6 15V9l3 3.500L12 9v6M17 9v6M15 13l2 2 2-2',x:'M6 6l12 12M18 6 6 18',dock:'M3 4h18v16H3zM14 4v16',split:'M3 4h18v16H3zM12 4v16',code:'m8 7-5 5 5 5M16 7l5 5-5 5',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5',file:'M6 3h8l4 4v14H6zM14 3v4h4',fit:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',img:'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5',sig:'M18 5H6l7 7-7 7h12',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',map:'M3 9h6v6H3zM15 3h6v6h-6zM15 15h6v6h-6zM9 12h3M15 6h-3v12h3',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',note:'M5 4h14v16H5zM8 9h8M8 13h5'};
 const k=n=>`<svg class="k" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`,b=(i,t='',c='')=>`<span class="b ${t?'':'i'} ${c}">${i?k(i):''}${t}</span>`,s='<span class="s"></span>';
@@ -54,10 +55,13 @@ const abar=(x,y,...on)=>`<div class="p" style="left:${x}px;top:${y}px;transform:
 /** 左上角的名稱：點文字直接改名（r 為 f 檔名、c 畫布名），箭頭才是展開面板 */
 const nm=(n,ed)=>ed?`<span class="inp" style="flex:none;height:30px;padding:0 8px;color:var(--ink);border:1.5px solid var(--g)">${n}<span class="ca" style="height:16px"></span></span>`:`<span class="b" style="padding:0 7px;height:30px">${n}</span>`;
 const crumb=(o,m)=>`${m?'':nm('工作筆記',o.r==='f')+'<span class="mu">/</span>'}${nm('專案規劃',o.r==='c')}${b('down','',o.f?'on':'')}`;
+/** 縮放與置中（#567）：畫面置中為中心主題移到中央，節點置中為選取的節點移到中央；沒有選取時「節點置中」停用 */
+Object.assign(P,{cv:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 10h6v4H9z',cn:'M7 9h10v6H7zM12 2v4M12 18v4M2 12h2M20 12h2'});
+const zb=i=>`<span class="b i zb">${k(i)}</span>`,cb=t=>`<span class="b cb ${t==='節點置中'?'nc':''}">${k(t==='節點置中'?'cn':'cv')}${t}</span>`;
 const base=(o={})=>`<div class="p" style="left:16px;top:16px">${b('gear','',o.g?'on':'')}${s}${crumb(o)}${s}${b('lm','',o.v?'on':'')}</div>
 <div class="p" style="right:16px;top:16px">${b('undo')}${b('redo')}${s}${b('md','Markdown',o.md?'on':'')}</div>
 ${o.nocmd?'':`<div class="p" style="left:50%;bottom:16px;transform:translateX(-50%);width:380px">${b('search','<span class="mu">搜尋節點、檔案，或輸入動作</span>')}</div>`}
-<div class="p" style="left:16px;bottom:16px">${b('minus')}<span>100%</span>${b('plus')}${b('fit')}</div>`;
+<div class="p" style="left:16px;bottom:16px">${zb('minus')}<span>100%</span>${zb('plus')}${s}${cb('畫面置中')}${cb('節點置中')}</div>`;
 /** 編輯面板的動作（#563）：固定在面板底部一列，依狀態換內容：type 打字中、sel 選取文字、note 游標在備註裡；沒有懸浮的按鈕與選單 */
 const dd=(t,o)=>`<span class="b dd ${o?'opn':''}">${t}${k(o?'cu':'down')}</span>`,tx=(...a)=>a.map(x=>b('',x)).join('');
 const caret='<span class="ca" style="height:18px"></span>',aIns=tx('連結','公式','圖片','程式碼區塊');
@@ -198,8 +202,8 @@ const V1=[['32. 樣式：固定在右側','四組一次列出；點其他節點�
 ['33. 選擇樣式的位置','按樣式面板上的位置按鈕，在「節點旁邊」與「固定在右側」之間選擇；選過的位置會記住',base()+look(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;${SW}">${vt('框線',b('dock','','on')+b('x'))}${SG.框線}</div>`+pos],
 ['34. 編輯中按「樣式」：節點旁邊','從節點的動作列開啟，兩個面板同時顯示；關掉樣式不會結束編輯',base({nocmd:1})+map(250,545,.95,'訪談')+abar(490,328,'編輯','樣式')+panel(EP,'訪談',nodeA,nodeB)+`<div class="pan" style="left:290px;top:74px;${SW}">${vt('文字',b('dock')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div>${SG.文字}</div>`],
 ['42. 編輯中按「樣式」：固定在右側','編輯面板也在右側時，上下排列',base({nocmd:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯','樣式')+panel('right:16px;top:74px;height:356px;width:440px','訪談',nodeA,nodeB)+`<div class="pan" style="right:16px;bottom:16px;height:248px;width:440px">${vt('文字',b('dock','','on')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div><div style="padding-top:4px">${SG.文字}</div></div>`],
-['55. 選取關聯線','動作列出現在線的旁邊；線的兩端出現把手，拖曳可以調整彎度',base()+map(300,350,1)+dsel+rbar()],
-['35. 關聯線的樣式','從線的動作列按「樣式」，開在動作列下方；同樣可以固定在右側',base()+map(300,350,1)+dsel+rbar('樣式')+`<div class="pan" style="left:716px;top:345px;width:424px;padding-bottom:6px">${rhd(b('dock')+b('x'))}${RL}</div>`]];
+['55. 選取關聯線','動作列出現在線的旁邊；線的兩端出現把手，拖曳可以調整彎度',base()+map(300,350,1)+dsel+'<i class="rs"></i>'+rbar()],
+['35. 關聯線的樣式','從線的動作列按「樣式」，開在動作列下方；同樣可以固定在右側',base()+map(300,350,1)+dsel+'<i class="rs"></i>'+rbar('樣式')+`<div class="pan" style="left:716px;top:345px;width:424px;padding-bottom:6px">${rhd(b('dock')+b('x'))}${RL}</div>`]];
 B.insertAdjacentHTML('beforeend',V1.map(x=>cell(...x,'')).join('')+`<div class="mob">${cell('57. 手機：選取關聯線','輸入框換成這條線的動作',mtop()+map(75,300,1,'',1)+msel+mrbar(),'m')}${cell('41. 手機：關聯線的樣式','底部的動作換成樣式，按「完成」回到動作列',mtop()+map(75,300,1,'',1)+msel+`<div class="pan sheet nh">${rhd(b('','完成','pri'))}<div style="padding-top:4px">${RL}</div></div>`,'m')}</div>`);
 B.insertAdjacentHTML('beforeend',cell('45. 直接修改畫布名稱','點左上角的畫布名就能修改；按 Enter 或點其他地方完成，按 Esc 取消',base({r:'c'})+map(600,350,1),'')+cell('46. 直接修改檔名','點左上角的檔名，操作相同',base({r:'f'})+map(600,350,1),'')+`<div class="mob">${cell('47. 手機：直接修改畫布名稱','點左上角的名稱修改，鍵盤跳出；按「換行」完成',mtop({r:'c'})+map(105,270,1,'',1)+kb,'m')}</div>`);
 B.insertAdjacentHTML('beforeend',cell('48. 在展開的清單修改畫布名稱','按筆後在原位修改，按 Enter 或勾完成，按 Esc 取消；不會切換到該畫布，清單保持開啟',base({f:1})+map(690,350,.9)+`<div class="pan" style="left:16px;top:72px;width:500px"><div class="two"><div style="padding:8px;border-right:1px solid var(--line)">${fl}</div><div style="padding:8px">${cvr('會議紀錄')}</div></div></div>`,''));
@@ -258,7 +262,7 @@ const M5=[['89. 手機：備註與關聯線','和電腦相同',mtop()+fade(mm(),
 
 const thick=h=>h.replace('stroke-width="2.4"','stroke-width="4.5"');
 const TL=`<div class="gp">節點</div>${row('map','訪談','專案規劃 / 需求','on')}${row('map','原型','專案規劃 / 設計')}`,AL=`<div class="gp">動作</div>${row('gear','設定','','on')}`;
-D5.push(['93. 走到關聯線','清單收合後按 ›，走完節點接著走關聯線；總數包含關聯線，目前這條線加粗',base({nocmd:1})+fade(map(600,350,1),['訪談'],'')+thick(rl(936,217,407,74))+q5('週五',{c:'2 / 2',cu:1})],
+D5.push(['93. 走到關聯線','清單收合後按 ›，走完節點接著走關聯線；總數包含關聯線，目前這條線加粗',base({nocmd:1})+fade(map(600,350,1),['訪談'],'')+'<i class="rs"></i>'+thick(rl(936,217,407,74))+q5('週五',{c:'2 / 2',cu:1})],
 ['94. 只勾選標籤的結果','關掉標籤選單後列出符合的節點，沒有動作與檔案',base({nocmd:1})+fade(dm(),['訪談','原型'],'訪談')+l5(TL)+q5('',{n:1,list:1})],
 ['95. 只有動作符合','清單照常列出動作，畫布上的節點與線全部變淡',base({nocmd:1})+fade(map(600,350,1),[],'')+l5(AL)+q5('設定',{list:1})]);
 M5.push(['96. 手機：走到關聯線','和電腦相同',mtop()+fade(mm(),['訪談'],'')+thick(rl(305,130,310,38))+q5('週五',{c:'2 / 2',cu:1,m:1})],
@@ -284,4 +288,16 @@ const act=h=>h.replace(/<span class="b (i)? ?">(<svg class="k" viewBox="0 0 24 2
 D6.push(['109. 所有檔案：自訂日期','選「自訂日期」後，下方多出「從」「到」，可以只填一個',act(all(''))+`<div class="pan" style="right:300px;top:66px;width:400px">${flt5(0,1)}</div>`],['110. 所有檔案：有篩選條件','關閉後條件保留，按鈕以底色與小圓點標示',act(all(''))]);
 const M7=[['111. 手機：自訂日期','和電腦相同',act(allm(sh5('',flt5(1,1))))],['112. 手機：有篩選條件','和電腦相同',act(allm(''))]];
 B.insertAdjacentHTML('beforeend',D6.map(x=>cell(...x,'')).join('')+[M6,M7].map(g=>`<div class="mob">${g.map(x=>cell(...x,'m').replace('width:480px','width:420px')).join('')}</div>`).join(''));
+/** 置中與比例（#567）：畫面置中為中心主題移到中央，節點置中為選取的節點移到中央；手機在看不到該對象時才出現，pct 只在兩指縮放時出現 */
+const cen=(bot,...n)=>`<div class="p" style="right:12px;bottom:${bot}px">${n.map(x=>cb(x)).join(s)}</div>`,pct=`<div class="p" style="left:50%;bottom:82px;transform:translateX(-50%);height:36px;padding:0 14px">125%</div>`;
+const fg=(x,y)=>`<span style="position:absolute;left:${x}px;top:${y}px;width:44px;height:44px;border-radius:50%;background:#1f1e1c22;border:1.5px solid #1f1e1c55;z-index:4;transform:translate(-50%,-50%)"></span>`;
+const mb7=`<div class="p bar" style="left:12px;right:12px;bottom:18px">${mb.join('')}${b('more','更多')}</div>`;
+const M8=[['113. 手機：看不到中心主題','出現「畫面置中」，按下後中心主題移到中央',mtop()+map(-90,360,1,'',1)+cen(82,'畫面置中')+mq],
+['114. 手機：看不到選取的「訪談」','出現「節點置中」，按下後「訪談」移到中央',mtop()+map(290,360,1,'訪談',1)+cen(94,'節點置中')+mb7],
+['115. 手機：兩個都看不到','兩個按鈕並排',mtop()+map(-250,360,1,'訪談',1)+cen(94,'畫面置中','節點置中')+mb7],
+['116. 手機：兩指縮放中','顯示目前比例，手指離開後消失',mtop()+map(95,360,1.25,'',1)+fg(120,250)+fg(230,470)+pct+mq]];
+const D8=[['117. 電腦：沒有選取節點','左下角固定有「畫面置中」「節點置中」；沒有選取時「節點置中」停用',base()+map(600,350,1)],
+['118. 電腦：按「節點置中」後','選取的「訪談」移到畫面中央',base()+map(300,493,1,'訪談')+abar(600,286)],
+['119. 電腦：按「畫面置中」後','中心主題移到畫面中央，「訪談」仍為選取',base()+map(600,360,1,'訪談')+abar(900,155)]];
+B.insertAdjacentHTML('beforeend',D8.map(x=>cell(...x,'')).join('')+`<div class="mob">${M8.map(x=>cell(...x,'m')).join('')}</div>`);
 </script></html>
