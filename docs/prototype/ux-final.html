@@ -417,6 +417,11 @@ B.insertAdjacentHTML('beforeend',cell('164. 標籤：名稱有空白','輸入框
 +cell('165. 標籤：已有 10 個','輸入框停用，沒貼上的標籤變淡；點已貼上的標籤可以拿掉',base()+lk10(map(300,350,1,'需求'))+tb('標籤').replace('top:140px','top:112px')+`<div class="pan" style="left:320px;top:346px;width:400px">${er('最多 10 個標籤')}${c10}${lnk}</div>`,'')
 +cell('166. 目前的檔案在其他裝置被刪除','回到「所有檔案」並顯示通知；沒有返回箭頭，點檔案開啟',gone(all(tst('top:72px'))),'')
 +`<div class="mob">${[cell('167. 手機：標籤名稱有空白','輸入框上方顯示原因',mtop()+look(map(105,272,.9,'需求',1),1)+`<div class="pan" style="left:0;right:0;bottom:290px;border-radius:14px 14px 0 0;padding-top:4px">${cloud}${mer('標籤名稱不能有空白')}${mfoot('待 辦<span class="ca" style="height:16px"></span>').replace('border-top:1px solid var(--line);','')}</div>`+kb,'m'),cell('168. 手機：已有 10 個標籤','輸入框停用，沒貼上的標籤變淡',mtop()+lk10(map(105,300,1,'需求',1),1)+`<div class="pan" style="left:12px;right:12px;bottom:18px;padding-top:4px">${c10}${mer('最多 10 個標籤')}${mfoot('輸入標籤名稱',1).replace('border-top:1px solid var(--line);','')}</div>`,'m'),cell('169. 手機：目前的檔案在其他裝置被刪除','和電腦相同；通知的位置待 #587 決定',gone(allm('')).replace(/$/,tst('bottom:100px')),'m')].join('')}</div>`);}
+/** 新增資料夾後直接取名（#575）：新的一列排在釘選的「工作」之後，名稱全選 */
+const nfr=`<div class="row"><span class="ck "></span>${k('dir')}<span class="inp" style="min-width:0;height:34px;padding:0 8px;color:var(--ink);font-weight:400;border:1.5px solid var(--g);margin-right:6px"><span style="background:#b9c8fa;border-radius:2px">未命名資料夾</span><span class="ca" style="height:18px"></span></span><span class="e" style="margin-left:0">今天${k('nx')}</span></div>`;
+const nfo=`<div class="row  "><span class="ck "></span>${k('dir')}舊資料`;
+const nfa=h=>{if(!h.includes(nfo))throw Error('找不到舊資料');return h.replace(nfo,nfr+nfo)};
+B.insertAdjacentHTML('beforeend',cell('172. 所有檔案：新增資料夾','按「新增資料夾」後，名稱已全選，直接輸入就會取代；按 Enter 或點其他地方完成，按 Esc 保留「未命名資料夾」',nfa(all('')),'')+`<div class="mob">${cell('173. 手機：新增資料夾','鍵盤自動跳出，直接輸入就會取代；按「換行」或點其他地方完成',nfa(allm(kb)),'m')}</div>`);
 </script><script>
 /** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
 const GROUPS=[
@@ -424,7 +429,7 @@ const GROUPS=[
 ['置中、縮放與點選節點',[79,80,81,161],[115,116,82,84]],
 ['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
-['所有檔案',[17,43,44,64,100,101,102,103,109,166],[20,21,105,106,107,108,111,169]],
+['所有檔案',[17,172,43,44,64,100,101,102,103,109,166],[20,173,21,105,106,107,108,111,169]],
 ['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
