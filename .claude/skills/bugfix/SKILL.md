@@ -27,7 +27,13 @@ disable-model-invocation: true
 
 ## 第一步：判斷狀態
 
-查詢開啟中、帶 `bug` label、且內文有 B1～B5 步驟清單的 issue：
+先查詢開啟中、帶 `watching` label 的 issue（不含 PR），只顯示一行編號，不檢查是否完成、不詢問是否執行；沒有時不顯示：
+
+```
+watching: #<編號>、#<編號>
+```
+
+再查詢開啟中、帶 `bug` label、沒有 `watching` label、且內文有 B1～B5 步驟清單的 issue：
 
 | 情況 | 行為 |
 |---|---|

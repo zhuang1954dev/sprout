@@ -26,7 +26,13 @@ disable-model-invocation: true
 
 ## 第一步：判斷狀態
 
-查詢開啟中的需求 issue（開啟中、沒有 `bug` label、且 `sub_issues_summary.total` 大於 0 的 issue），依下表處理：
+先查詢開啟中、帶 `watching` label 的 issue（不含 PR），只顯示一行編號，不檢查是否完成、不詢問是否執行；沒有時不顯示：
+
+```
+watching: #<編號>、#<編號>
+```
+
+再查詢開啟中的需求 issue（開啟中、沒有 `bug` 與 `watching` label、且 `sub_issues_summary.total` 大於 0 的 issue），依下表處理：
 
 | 情況 | 行為 |
 |---|---|
