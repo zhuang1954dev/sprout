@@ -3,7 +3,8 @@ import type { NodeStyle } from '../../core/model'
 import type { NoteType, NoteTypeNameError } from '../../core/noteTypes'
 import { MAX_NOTE_TYPE_NAME_LENGTH } from '../../core/noteTypes'
 import { NOTE_STYLE_FALLBACKS, noteBoxClass, noteBoxStyle } from '../nodeAppearance'
-import { StyleFields, styleOptionClass } from '../StylePanel'
+import { NodeStyleRows } from '../style/NodeStyleRows'
+import { StyleGroupList } from '../style/StyleGroupList'
 import { useNoteTypes, useNoteTypeStore } from '../noteTypeContext'
 import { showToast } from '../toast'
 import { ConfirmDialog } from '../page/ConfirmDialog'
@@ -31,21 +32,25 @@ type Action =
 function TypeStyleEditor({ id, name, style }: { id: string | null; name: string; style: NodeStyle }) {
   const store = useNoteTypeStore()
   return (
-    <div className="flex flex-col gap-1 bg-surface px-4 py-2">
+    <div className="flex flex-col bg-surface py-2">
       <div className="mb-1 flex justify-center py-2">
         <div aria-label={`「${name}」樣式預覽`} className={noteBoxClass(style)} style={noteBoxStyle(style)}>
           {`${name}的備註`}
         </div>
       </div>
-      <StyleFields
-        id={id ?? 'untyped'}
-        style={style}
-        inherit
-        fallbacks={NOTE_STYLE_FALLBACKS}
-        optionClass={styleOptionClass}
-        onPreview={(patch) => store.previewStyle(id, patch)}
-        onChange={(patch) => store.setStyle(id, patch)}
-      />
+      <StyleGroupList>
+        {(items) => (
+          <NodeStyleRows
+            id={id ?? 'untyped'}
+            style={style}
+            inherit
+            fallbacks={NOTE_STYLE_FALLBACKS}
+            items={items}
+            onPreview={(patch) => store.previewStyle(id, patch)}
+            onChange={(patch) => store.setStyle(id, patch)}
+          />
+        )}
+      </StyleGroupList>
     </div>
   )
 }

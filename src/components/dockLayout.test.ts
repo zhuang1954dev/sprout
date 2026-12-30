@@ -35,10 +35,10 @@ describe('dockLayout', () => {
     expect(layout.gridTemplateColumns).toContain('clamp(320px, 440px, 100% - 400px)')
   })
 
-  it('只有其他面板時右側欄預設 320px', () => {
+  it('只有其他面板時右側同樣預設 440px', () => {
     const layout = dockLayout({ edit: null, side: true, sizes })
     expect(layout.gridTemplateAreas).toBe('"canvas side"')
-    expect(layout.gridTemplateColumns).toContain('clamp(320px, 320px, 100% - 400px)')
+    expect(layout.gridTemplateColumns).toContain('clamp(320px, 440px, 100% - 400px)')
   })
 
   it('固定在左側：編輯面板在畫布左邊，其他面板仍在右側', () => {
@@ -46,9 +46,9 @@ describe('dockLayout', () => {
     expect(dockLayout({ edit: 'left', side: true, sizes }).gridTemplateAreas).toBe('"edit canvas side"')
   })
 
-  it('固定在下方：編輯面板在畫布下方，其他面板仍在右側', () => {
+  it('固定在下方：編輯面板維持全寬，其他面板只佔上方', () => {
     const layout = dockLayout({ edit: 'bottom', side: true, sizes: { ...sizes, bottom: 360 } })
-    expect(layout.gridTemplateAreas).toBe('"canvas side" "edit side"')
+    expect(layout.gridTemplateAreas).toBe('"canvas side" "edit edit"')
     expect(layout.gridTemplateRows).toContain('clamp(240px, 360px, 100% - 200px)')
   })
 })

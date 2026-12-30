@@ -147,7 +147,10 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     )
   }
 
-  useShortcutCommand('toggleStylePanel', () => togglePanel('style'))
+  useShortcutCommand('toggleStylePanel', () => {
+    if (!hasTarget && panel !== 'style') return false
+    togglePanel('style')
+  })
   useShortcutCommand('toggleTagPanel', () => togglePanel('tag'))
   useShortcutCommand('insertFormula', () => {
     if (!canInsert) return false
@@ -185,7 +188,7 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
     run: () => (available.connecting ? store.cancelConnecting() : store.startConnecting()),
   }
   const panelActions: ActionSpec[] = [
-    { icon: 'style', label: '樣式', title: withKey('樣式', keys, 'toggleStylePanel'), enabled: true, pressed: panel === 'style', run: () => togglePanel('style') },
+    { icon: 'style', label: '樣式', title: withKey('樣式', keys, 'toggleStylePanel'), enabled: hasTarget || panel === 'style', keepEditing: true, pressed: panel === 'style', run: () => togglePanel('style') },
     {
       icon: 'formula',
       label: '公式',

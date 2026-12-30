@@ -233,14 +233,30 @@ export function clearDraft() {
   draftState = null
 }
 
+/** 編輯中才開啟的面板：按 Esc 時比編輯先關閉 */
+let escapeLayer: (() => void) | null = null
+
+export function registerEscapeLayer(close: () => void): () => void {
+  escapeLayer = close
+  return () => {
+    if (escapeLayer === close) escapeLayer = null
+  }
+}
+
+/** 編輯中按 Esc：先關閉後來開啟的面板，沒有時結束編輯 */
+export function escapeEditing(finish: () => void = commitEditing) {
+  if (escapeLayer) escapeLayer()
+  else finish()
+}
+
 /** 目前編輯中的內容；沒有編輯時為 null */
 export function currentDraft(): Segment[] | null {
   return active ? draft : null
 }
 
-/** 焦點移到的位置是否在編輯面板或調整大小的分隔線（不算結束編輯） */
+/** 焦點移到的位置是否在編輯面板、樣式面板或調整大小的分隔線（不算結束編輯） */
 export function isInEditPanel(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[data-panel="edit"], [data-dock-resizer]') !== null
+  return target instanceof Element && target.closest('[data-panel="edit"], [data-panel="style"], [data-dock-resizer]') !== null
 }
 
 /** 焦點在 container 內時移回節點編輯器（例如要隱藏面板的輸入區時），不結束編輯 */

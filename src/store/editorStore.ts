@@ -200,7 +200,7 @@ export function currentCanvas(state: EditorState): Canvas {
 }
 
 /** 目前的畫布，含編輯中的內容 */
-function currentLive({ history: { present }, canvasId }: EditorState): Canvas {
+export function currentLive({ history: { present }, canvasId }: EditorState): Canvas {
   return ops.findCanvas(present, canvasId) ?? present.canvases[0]
 }
 

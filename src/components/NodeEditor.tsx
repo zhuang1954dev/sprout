@@ -24,6 +24,7 @@ import {
   NOTE_CONVERT_ACTIONS,
   focusEditor,
   focusPanelOnStart,
+  escapeEditing,
   isInEditPanel,
   publishDraft,
   registerEditor,
@@ -232,7 +233,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       e.preventDefault()
-      actions.commit()
+      escapeEditing(actions.commit)
       return
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))

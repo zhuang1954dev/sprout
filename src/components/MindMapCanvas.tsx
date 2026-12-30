@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
+import type { CSSProperties, Dispatch, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
+import { placeBeside } from '../core/besidePlacement'
 import { computeLayout } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
 import type { BorderStyle, MindNode, Segment } from '../core/model'
@@ -16,7 +17,7 @@ import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch
 import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
 import type { EditorStore } from '../store/editorStore'
-import { currentCanvas, currentFile } from '../store/editorStore'
+import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
 import { isSearchActive, searchCanvas } from '../core/search'
 import { SearchBar } from './SearchBar'
@@ -72,6 +73,13 @@ const ZOOM_STEP = 1.25
 const zoomButton =
   'flex size-9 flex-none cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 font-family-inherit text-13 text-icon hover:enabled:bg-hover disabled:cursor-default disabled:text-faint'
 const LONG_PRESS_MS = 400
+/** 節點旁邊的面板大小；高度為列數最多的那一組加上展開的「自訂」，切換分組時面板不會移動 */
+const BESIDE_SIZE = { width: 424, height: 240 }
+/** 關聯線多一列（彎度）、有備註時多出切換與說明的高度 */
+const BESIDE_EXTRA = { relation: 46, note: 80 }
+const BESIDE_GAP = 24
+/** 面板與畫布邊緣的間距；下方留給縮放按鈕 */
+const BESIDE_MARGIN = 12
 /** 拖曳時分支上下的容許範圍（螢幕座標） */
 const DROP_MARGIN = 32
 /** 拖曳時沒有子節點的節點，往子節點方向的有效距離（螢幕座標） */
@@ -95,11 +103,11 @@ const DASH: Record<BorderStyle, string | undefined> = { solid: undefined, dashed
 const HANDLE_RADIUS = 5
 const HANDLE_HIT_RADIUS = 14
 
-/** 關聯線與兩端節點的範圍（曲線一定在起點、控制點、終點圍成的範圍內） */
-function curveBounds(source: Rect, target: Rect, curve: RelationCurve): Rect {
+/** 曲線的範圍（一定在起點、控制點、終點圍成的範圍內）；可以加上兩端的節點 */
+function curveBounds(curve: RelationCurve, ends: readonly Rect[] = []): Rect {
   const points = [curve.start, curve.c1, curve.c2, curve.end]
-  const xs = [source.x, source.x + source.width, target.x, target.x + target.width, ...points.map((p) => p.x)]
-  const ys = [source.y, source.y + source.height, target.y, target.y + target.height, ...points.map((p) => p.y)]
+  const xs = [...ends.flatMap((r) => [r.x, r.x + r.width]), ...points.map((p) => p.x)]
+  const ys = [...ends.flatMap((r) => [r.y, r.y + r.height]), ...points.map((p) => p.y)]
   const x = Math.min(...xs)
   const y = Math.min(...ys)
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
@@ -135,9 +143,11 @@ interface Props {
   initialView?: ViewCenter
   search: SearchState
   onSearchChange: Dispatch<SetStateAction<SearchState>>
+  /** 顯示在選取的節點或關聯線旁邊的面板；沒有選取，或正在拖曳、點選目標時不顯示 */
+  renderBeside?: (style: CSSProperties) => ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange, renderBeside }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
@@ -525,7 +535,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const revealEnds = revealRelation ? [boxes[revealRelation.sourceId], boxes[revealRelation.targetId]] : []
   const revealBox: Rect | undefined =
     revealRelation && revealEnds[0] && revealEnds[1]
-      ? curveBounds(revealEnds[0], revealEnds[1], relationCurve(revealEnds[0], revealEnds[1], revealRelation))
+      ? curveBounds(relationCurve(revealEnds[0], revealEnds[1], revealRelation), revealEnds)
       : undefined
   const revealKey =
     revealBox && size.width > 0
@@ -544,6 +554,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const el = containerRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
+      // 節點旁邊的面板自己捲動
+      if ((e.target as Element).closest('[data-panel]')) return
       e.preventDefault()
       stopAnimation()
       const rect = el.getBoundingClientRect()
@@ -941,6 +953,38 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     </svg>
   )
   const selectedShape = shapes.find((shape) => shape.selected)
+  /** 節點旁邊的面板：避開子節點（關聯線避開兩端的節點），也盡量不蓋住其他節點 */
+  const besideStyle = (): CSSProperties | null => {
+    if (!renderBeside || size.width === 0 || dragging || connecting || moving || widthPicks) return null
+    const box = selectedId ? boxes[selectedId] : undefined
+    const ends = selectedShape ? [boxes[selectedShape.relation.sourceId], boxes[selectedShape.relation.targetId]] : []
+    const target = box ?? (selectedShape && curveBounds(selectedShape.curve))
+    if (!target) return null
+    const avoid = box ? canvas.nodes[selectedId!].children.flatMap((id) => boxes[id] ?? []) : ends
+    const toScreen = (rect: Rect): Rect => ({
+      x: viewport.x + rect.x * viewport.scale,
+      y: viewport.y + rect.y * viewport.scale,
+      width: rect.width * viewport.scale,
+      height: rect.height * viewport.scale,
+    })
+    const bottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
+    const area = { x: BESIDE_MARGIN, y: BESIDE_MARGIN, width: size.width - BESIDE_MARGIN * 2, height: bottom - BESIDE_MARGIN }
+    const live = currentLive(state)
+    const item = box ? live.nodes[selectedId!] : relationsOf(live)[selectedShape!.relation.id]
+    const height = BESIDE_SIZE.height + (box ? 0 : BESIDE_EXTRA.relation) + (item?.note ? BESIDE_EXTRA.note : 0)
+    const panel = { width: Math.min(BESIDE_SIZE.width, area.width), height: Math.min(height, area.height) }
+    const at = placeBeside({
+      anchor: toScreen(target),
+      avoid: avoid.map(toScreen),
+      others: Object.values(boxes).map(toScreen),
+      size: panel,
+      area,
+      gap: BESIDE_GAP,
+      prefer: box?.side === 'left' ? 'left' : 'right',
+    })
+    return { left: at.x, top: at.y, width: panel.width, maxHeight: bottom - at.y }
+  }
+  const beside = besideStyle()
   const relationOverlay = (
     <>
       {shapes.map(({ relation, curve }) => {
@@ -1249,6 +1293,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           </div>
         </div>
       )}
+      {beside && renderBeside?.(beside)}
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}
     </div>
   )

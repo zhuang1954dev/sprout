@@ -31,6 +31,8 @@ const RELATION_ACTIONS = new Set<ShortcutAction>([
   'redo',
   'search',
   'toggleStylePanel',
+  'styleBeside',
+  'styleRight',
   'toggleLayout',
   'centerView',
   'zoomIn',

@@ -7,8 +7,7 @@ import type { EditorStore } from '../store/editorStore'
 import { currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
 import { Icon } from './Icon'
-import { styleOptionClass } from './StylePanel'
-import { panelButton } from './ui'
+import { optionButton, panelButton } from './ui'
 
 const PLACEMENTS: [TagPlacement, string][] = [
   ['inside-top', '節點內上方'],
@@ -265,7 +264,7 @@ function TypeRow({ type, store, isDefault, menuOpen, onMenu }: RowProps) {
 /** 類型樣式：位置、對齊、形狀、框線、填色、字級 */
 function TypeStyleFields({ style, onChange }: { style: TagTypeStyle; onChange: (patch: Partial<TagTypeStyle>) => void }) {
   const option = (key: string, label: string, active: boolean, patch: Partial<TagTypeStyle>) => (
-    <button key={key} type="button" aria-pressed={active} className={styleOptionClass} onClick={() => onChange(patch)}>
+    <button key={key} type="button" aria-pressed={active} className={optionButton} onClick={() => onChange(patch)}>
       {label}
     </button>
   )

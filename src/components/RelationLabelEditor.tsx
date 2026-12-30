@@ -7,7 +7,7 @@ import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
-import { currentDraft, isInEditPanel, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
+import { currentDraft, escapeEditing, isInEditPanel, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
 import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
 
 interface Props {
@@ -112,7 +112,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Escape') {
       e.preventDefault()
-      finish()
+      escapeEditing(finish)
       return
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))

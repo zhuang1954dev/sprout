@@ -50,6 +50,8 @@ export type ShortcutAction =
   | 'nextCompletion'
   | 'nextSlot'
   | 'toggleStylePanel'
+  | 'styleBeside'
+  | 'styleRight'
   | 'toggleTagPanel'
   | 'insertFormula'
   | 'insertImage'
@@ -130,6 +132,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleAllCollapsed', context: 'node', category: 'notes', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', category: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
   { action: 'toggleStylePanel', context: 'node', category: 'node', label: '開啟／關閉樣式面板', defaults: [] },
+  { action: 'styleBeside', context: 'node', category: 'node', label: '樣式面板顯示在節點旁邊', defaults: [] },
+  { action: 'styleRight', context: 'node', category: 'node', label: '樣式面板固定在右側', defaults: [] },
   { action: 'toggleTagPanel', context: 'node', category: 'node', label: '開啟／關閉標籤面板', defaults: [] },
   { action: 'insertFormula', context: 'node', category: 'node', label: '插入公式', defaults: [] },
   { action: 'insertImage', context: 'node', category: 'node', label: '插入圖片', defaults: [] },
@@ -178,7 +182,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'alignLeft', context: 'editing', category: 'text', label: '靠左對齊', defaults: [] },
   { action: 'alignCenter', context: 'editing', category: 'text', label: '置中對齊', defaults: [] },
   { action: 'alignRight', context: 'editing', category: 'text', label: '靠右對齊', defaults: [] },
-  { action: 'toggleNodeStyle', context: 'editing', category: 'text', label: '展開／收合節點樣式', defaults: [] },
+  { action: 'toggleNodeStyle', context: 'editing', category: 'text', label: '開啟／關閉樣式面板', defaults: [] },
   { action: 'showSource', context: 'editing', category: 'text', label: '顯示原始碼', defaults: [] },
   { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
   { action: 'showBoth', context: 'editing', category: 'text', label: '顯示原始碼與渲染結果', defaults: [] },

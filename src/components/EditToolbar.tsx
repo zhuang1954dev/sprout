@@ -158,7 +158,7 @@ export function EditToolbar({ target, saveImage, style, align, formulaRequests =
         {style && (
           <>
             {divider}
-            {button('style', '樣式', withKey(style.open ? '收合節點樣式' : '展開節點樣式', keys, 'toggleNodeStyle'), style.onToggle, style.open)}
+            {button('style', '樣式', withKey(style.open ? '關閉樣式面板' : '開啟樣式面板', keys, 'toggleNodeStyle'), style.onToggle, style.open)}
           </>
         )}
         {onDeleteNode && (

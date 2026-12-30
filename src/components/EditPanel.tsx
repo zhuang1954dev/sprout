@@ -20,6 +20,7 @@ import {
   commitEditing,
   NOTE_CONVERT_ACTIONS,
   currentDraft,
+  escapeEditing,
   focusEditor,
   focusNodeEditor,
   inputEditor,
@@ -58,8 +59,10 @@ import { runShortcutCommand, useShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
 import { useLatexAssist } from './useLatexAssist'
 import { SidePanel } from './SidePanel'
-import { NodeStyleFields, styleOptionClass } from './StylePanel'
-import { STYLE_ITEMS, TEXT_STYLE_ITEMS } from './styleItems'
+import { NodeStyleRows } from './style/NodeStyleRows'
+import { StyleGroupList } from './style/StyleGroupList'
+import type { StyleItem } from './style/styleItems'
+import { TEXT_STYLE_ITEMS } from './style/styleItems'
 
 interface Props {
   store: EditorStore
@@ -74,10 +77,15 @@ interface Props {
   dock: EditPanelPosition
   onDockChange: (dock: EditPanelPosition) => void
   titleDrag: TitleDragHandlers
+  /** 電腦的樣式面板；手機在編輯面板中展開 */
+  stylePanel: { open: boolean; onToggle: () => void }
 }
 
+/** 手機在編輯面板中展開的項目（對齊在工具列） */
+const inSheet = (item: StyleItem) => item !== 'align'
+
 /** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下或浮動，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
-export function EditPanel({ store, session, content: initial, tabs, relationId, dock, onDockChange, titleDrag }: Props) {
+export function EditPanel({ store, session, content: initial, tabs, relationId, dock, onDockChange, titleDrag, stylePanel }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [mode, saveMode] = usePanelMode()
   const [content, setContent] = useState(() => currentDraft() ?? initial)
@@ -105,9 +113,10 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   useShortcutCommand('alignLeft', () => setAlign('left'))
   useShortcutCommand('alignCenter', () => setAlign('center'))
   useShortcutCommand('alignRight', () => setAlign('right'))
+  const styleToggle = isMobile() ? { open: styleOpen, onToggle: () => setStyleOpen((open) => !open) } : stylePanel
   useShortcutCommand('toggleNodeStyle', () => {
-    if (relation) return false
-    setStyleOpen((open) => !open)
+    if (relation && isMobile()) return false
+    styleToggle.onToggle()
   })
   useShortcutCommand('showSource', () => setMode('source'))
   useShortcutCommand('showRender', () => setMode('render'))
@@ -135,6 +144,8 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
       <ModeSwitch mode={mode} onChange={setMode} />
     </>
   )
+  const styleRows = (items: readonly StyleItem[]) =>
+    node && <NodeStyleRows id={node.id} style={node.style} items={items} onPreview={store.previewStyle} onChange={store.setStyle} />
   const picked = imageAt === null ? undefined : content[imageAt]
 
   return (
@@ -150,7 +161,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
           target={inputEditor}
           history={{ undo: available.undo, redo: available.redo, move: moveEditing }}
           saveImage={session.saveImage}
-          style={relation ? undefined : { open: styleOpen, onToggle: () => setStyleOpen((open) => !open) }}
+          style={relation ? undefined : styleToggle}
           align={relation ? undefined : { value: node?.style?.align, onChange: (align) => store.setStyle({ align }) }}
           formulaRequests={!relation}
           onDeleteNode={relation ? undefined : () => runEditingAction('editDeleteNode')}
@@ -158,7 +169,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
         {/* 桌面：文字色、字體大小常駐在編輯區上方；編輯關聯線時沒有 */}
         {!relation && (
           <div aria-label="文字樣式" className="flex-none border-b border-b-divider mobile:hidden">
-            <NodeStyleFields store={store} node={node} optionClass={styleOptionClass} items={TEXT_STYLE_ITEMS} inline keepEditing />
+            {styleRows(TEXT_STYLE_ITEMS)}
           </div>
         )}
         <div className="relative flex min-h-0 flex-1 mobile:flex-col">
@@ -200,9 +211,9 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
         {styleOpen && !relation && (
           <div
             aria-label="節點樣式"
-            className="max-h-[45%] flex-none overflow-y-auto border-t border-t-divider bg-white mobile:absolute mobile:inset-x-0 mobile:bottom-0 mobile:z-20 mobile:max-h-[60%] mobile:rounded-t-xl mobile:border-t-0 mobile:shadow-panel-up"
+            className="absolute inset-x-0 bottom-0 z-20 hidden max-h-[60%] overflow-y-auto rounded-t-xl bg-white shadow-panel-up mobile:block"
           >
-            <div className="sticky top-0 z-1 hidden h-11 items-center justify-between border-b border-b-divider bg-white pr-2 pl-4 mobile:flex">
+            <div className="sticky top-0 z-1 flex h-11 items-center justify-between border-b border-b-divider bg-white pr-2 pl-4">
               <span className="text-15 font-semibold">節點樣式</span>
               <button
                 type="button"
@@ -213,15 +224,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
                 完成
               </button>
             </div>
-            {/* 不含工具列已有的對齊；桌面也不含常駐的文字色、字體大小 */}
-            <NodeStyleFields
-              store={store}
-              node={node}
-              optionClass={styleOptionClass}
-              items={STYLE_ITEMS.filter((item) => item !== 'align')}
-              mobileOnly={TEXT_STYLE_ITEMS}
-              keepEditing
-            />
+            <StyleGroupList>{(items) => styleRows(items.filter(inSheet))}</StyleGroupList>
           </div>
         )}
       </div>
@@ -314,7 +317,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       // 只結束編輯，不讓其他面板也收到 Esc
       e.preventDefault()
       e.stopPropagation()
-      actions.commit()
+      escapeEditing(actions.commit)
       return
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))

@@ -9,15 +9,20 @@ interface Props {
   /** 右邊的說明，例如「目前位置」 */
   note?: string
   disabled?: boolean
+  /** 目前的選項：以底色標示 */
+  active?: boolean
   onClick: () => void
 }
 
 /** 小視窗中的一列選項 */
-export function PopoverItem({ icon, iconColor, label, note, disabled, onClick }: Props) {
+export function PopoverItem({ icon, iconColor, label, note, disabled, active, onClick }: Props) {
   return (
     <button
       type="button"
-      className="flex min-h-10 w-full flex-none cursor-pointer items-center gap-2.75 rounded-lg border-none bg-transparent px-3 text-left font-family-inherit text-14 text-ink hover:enabled:bg-hover disabled:cursor-default disabled:text-subtle mobile:min-h-11"
+      className={`flex min-h-10 w-full flex-none cursor-pointer items-center gap-2.75 rounded-lg border-none px-3 text-left font-family-inherit text-14 ${
+        active ? 'bg-accent-soft text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'
+      } disabled:cursor-default disabled:text-subtle mobile:min-h-11`}
+      aria-current={active || undefined}
       disabled={disabled}
       onClick={onClick}
     >

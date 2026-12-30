@@ -71,7 +71,9 @@ export function ColorPicker({ value, presets, fallback, disabled, onPreview, onC
         </button>
       </div>
       {open && (
-        <ColorEditor value={value ?? fallback} disabled={disabled} onPreview={onPreview} onChange={onChange} />
+        <div className="mb-2">
+          <ColorEditor value={value ?? fallback} disabled={disabled} onPreview={onPreview} onChange={onChange} />
+        </div>
       )}
     </>
   )

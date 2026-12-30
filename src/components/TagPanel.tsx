@@ -7,14 +7,13 @@ import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
 import { sortedTagTypes, typeOfTag } from '../core/tagTypes'
-import { styleOptionClass } from './StylePanel'
 import { ColorPicker } from './ColorPicker'
 import { Icon } from './Icon'
 import { showToast } from './toast'
 import { usePalette } from './paletteContext'
 import { SidePanel } from './SidePanel'
 import { TagTypeSection } from './TagTypeSection'
-import { panelButton } from './ui'
+import { optionButton, panelButton } from './ui'
 import { useCoverHeight } from './useCoverHeight'
 
 interface Props {
@@ -338,7 +337,7 @@ function TagRow({ tag, store, colors, added, disabled, menuOpen, onAdd, onMenu }
                 key={type.id}
                 type="button"
                 aria-pressed={type.id === typeOfTag(file, tag).id}
-                className={styleOptionClass}
+                className={optionButton}
                 onClick={() => store.setTagType(tag.id, type.id)}
               >
                 {type.name}

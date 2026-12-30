@@ -28,6 +28,7 @@ import { useTitleDrag } from './components/useTitleDrag'
 import { useViewSize } from './components/useViewSize'
 import { FLOATING_DEFAULT, defaultFloatingRect, fitRect } from './core/floatingPanel'
 import type { EditPanelPosition } from './storage/editPanelDock'
+import type { StylePanelPosition } from './storage/stylePanelPosition'
 import type { DockSide } from './components/dockLayout'
 import { useEditPanelDock } from './components/useEditPanelDock'
 import { useSideWidth } from './components/useSideWidth'
@@ -36,7 +37,8 @@ import { NOTE_PANEL } from './core/features'
 import { mergeLabelNote, mergeNoteLines } from './core/noteLines'
 import { relationsOf } from './core/relations'
 import { useEditingRelation } from './components/relationEditing'
-import { StylePanel } from './components/StylePanel'
+import { StylePanel } from './components/style/StylePanel'
+import { useStylePanel } from './components/style/useStylePanel'
 import { TagPanel } from './components/TagPanel'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
 import { useShortcutCommand } from './components/shortcutCommands'
@@ -255,7 +257,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const mobileTabs = NOTE_PANEL ? <MobileSideTabs view={sideView} onChange={setSideView} /> : undefined
   const showEdit = editingNode !== undefined && sideView !== 'note'
   const showNote = NOTE_PANEL && noteOpen && (editingNode === undefined || sideView !== 'edit')
-  const sideOpen = showNote || panel === 'style' || panel === 'tag'
+  const styleView = useStylePanel()
+  const styleOpen = panel === 'style'
+  /** 電腦固定在右側，手機從底部展開 */
+  const styleVariant = isMobile() ? 'sheet' : styleView.position === 'right' ? 'docked' : 'beside'
+  const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || panel === 'tag'
   const editing = editingNode !== undefined || editingRelation !== undefined
   const view = useViewSize()
   const {
@@ -278,8 +284,19 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   useLayoutEffect(() => {
     if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
   })
+  const toggleStyle = { open: styleOpen, onToggle: () => setPanel(styleOpen ? null : 'style') }
   const dockSizes = { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight }
-  const dockProps = { dock: dock.position, onDockChange: (position: EditPanelPosition) => setDock({ position }), titleDrag }
+  const dockProps = { dock: dock.position, onDockChange: (position: EditPanelPosition) => setDock({ position }), titleDrag, stylePanel: toggleStyle }
+  /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
+  const styleShowAll = styleVariant === 'docked' && !(editing && (editDock === 'right' || editDock === 'bottom'))
+  const stylePanelProps = { store, view: styleView, onClose: closePanel, onCoverChange: setCover }
+  const placeStylePanel = (position: StylePanelPosition) => () => {
+    if (isMobile()) return false
+    styleView.setPosition(position)
+    if (editorState.selectedId !== null || editorState.selectedRelationId !== null) setPanel('style')
+  }
+  useShortcutCommand('styleBeside', placeStylePanel('beside'))
+  useShortcutCommand('styleRight', placeStylePanel('right'))
   const viewKey = `${fileId}:${canvasId}:${layout}`
   // 切換畫布或開啟其他檔案時清除搜尋條件
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
@@ -487,6 +504,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 initialView={restored?.view}
                 search={search}
                 onSearchChange={setSearch}
+                renderBeside={styleOpen && styleVariant === 'beside' ? (style) => <StylePanel {...stylePanelProps} variant="beside" style={style} /> : undefined}
               />
             </main>
             {editing && (
@@ -533,7 +551,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     tabs={editingNode && mobileTabs}
                   />
                 )}
-                {panel === 'style' && <StylePanel store={store} onClose={closePanel} onCoverChange={setCover} />}
+                {styleOpen && styleVariant !== 'beside' && <StylePanel {...stylePanelProps} variant={styleVariant} showAll={styleShowAll} />}
                 {panel === 'tag' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
               </div>
             )}
