@@ -403,7 +403,7 @@ B.insertAdjacentHTML('beforeend',[
 ['160. 樣式：按色票最右邊的「＋」','在色票下方多出一列，不蓋住色票；按色塊開啟瀏覽器的選色器',base()+cn2(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;${SW}">${vt('文字',b('dock')+b('x'))}<div style="padding-top:4px">${tc()}</div></div>`],
 ['161. 編輯「訪談」時按「關聯線」','編輯面板保留，輸入框的位置換成提示與「取消」。建立後留在「訪談」繼續編輯，游標在原處；要編輯線時再點那條線',base({nocmd:1})+map(360,350,.95,'訪談')+rl(1)+pkE+panel(EP,'訪談',nodeA,nodeB)]].map(x=>cell(...x,'')).join('')
 +`<div class="mob">${cell('163. 手機：按色票最右邊的「＋」','面板加高一列，全部看得到，不用捲動',mtop()+cn2(map(105,330,1,'需求',1))+`<div class="pan sheet nh">${vt('文字',b('','完成','pri'))}<div style="padding-top:4px">${tc(1)}</div></div>`,'m')}</div>`);}
-/** 標籤加不進去時的提示（#583）：在輸入框旁邊；目前的檔案被刪除（#577）：回到「所有檔案」，沒有返回箭頭 */
+/** 標籤加不進去時的提示（#583）：在輸入框旁邊；目前的檔案被刪除（#577）：回到「所有檔案」，返回箭頭改為齒輪（#576） */
 {const er=t=>`<div class="er">${t}</div>`,lnk=`<div style="border-top:1px solid var(--line);padding:4px">${row('set','整理標籤',k('nx'))}</div>`;
 const tin=t=>`<span class="ti" style="color:var(--ink);border-color:#c92a2a">${t}<span class="ca" style="margin:0 0 0 1px"></span></span>`,off='<span class="ti" style="background:#f3f1ec;border-color:var(--line);color:#a8a59c">輸入或點選</span>';
 const T10=[['待辦',1],['重要',2],['進行中',3],['完成',4],['訪談',5],['會議',6],['設計',5],['開發',3],['客戶',1],['急件',2]];
@@ -412,16 +412,20 @@ const c10=`<div class="gp">狀態</div><div class="tc">${T10.slice(0,4).map(([t,
 const mfoot=(t,d)=>`<div style="display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px"><span class="inp" style="${d?'background:#f3f1ec;color:#a8a59c':'color:var(--ink);border-color:#c92a2a'}">${t}</span>${b('set')}${b('','完成','pri')}</div>`;
 const mer=t=>`<div class="er" style="border-top:1px solid var(--line);padding:8px 14px 0">${t}</div>`;
 /** 拿掉返回箭頭與被刪除的檔案 */
-const gone=t=>t.replace(b('back'),'').replace(/<div class="row in ">(?:(?!<div class="row).)*?工作筆記.*?<\/div>/s,''),tst=y=>`<div class="tst" style="${y}">「工作筆記」已在其他裝置刪除</div>`;
+const gone=t=>t.replace(b('back'),b('gear')).replace(/<div class="row in ">(?:(?!<div class="row).)*?工作筆記.*?<\/div>/s,''),tst=y=>`<div class="tst" style="${y}">「工作筆記」已在其他裝置刪除</div>`;
 B.insertAdjacentHTML('beforeend',cell('164. 標籤：名稱有空白','輸入框下方顯示原因，不加入；刪掉空白後消失',base()+look(map(300,350,1,'需求'),tin('待 辦'))+tb('標籤')+`<div class="pan" style="left:330px;top:308px;width:290px">${er('標籤名稱不能有空白')}${cloud}${lnk}</div>`,'')
 +cell('165. 標籤：已有 10 個','輸入框停用，沒貼上的標籤變淡；點已貼上的標籤可以拿掉',base()+lk10(map(300,350,1,'需求'))+tb('標籤').replace('top:140px','top:112px')+`<div class="pan" style="left:320px;top:346px;width:400px">${er('最多 10 個標籤')}${c10}${lnk}</div>`,'')
-+cell('166. 目前的檔案在其他裝置被刪除','回到「所有檔案」並顯示通知；沒有返回箭頭，點檔案開啟',gone(all(tst('top:72px'))),'')
++cell('166. 目前的檔案在其他裝置被刪除','回到「所有檔案」並顯示通知；左上角的返回箭頭改為齒輪，點檔案開啟',gone(all(tst('top:72px'))),'')
 +`<div class="mob">${[cell('167. 手機：標籤名稱有空白','輸入框上方顯示原因',mtop()+look(map(105,272,.9,'需求',1),1)+`<div class="pan" style="left:0;right:0;bottom:290px;border-radius:14px 14px 0 0;padding-top:4px">${cloud}${mer('標籤名稱不能有空白')}${mfoot('待 辦<span class="ca" style="height:16px"></span>').replace('border-top:1px solid var(--line);','')}</div>`+kb,'m'),cell('168. 手機：已有 10 個標籤','輸入框停用，沒貼上的標籤變淡',mtop()+lk10(map(105,300,1,'需求',1),1)+`<div class="pan" style="left:12px;right:12px;bottom:18px;padding-top:4px">${c10}${mer('最多 10 個標籤')}${mfoot('輸入標籤名稱',1).replace('border-top:1px solid var(--line);','')}</div>`,'m'),cell('169. 手機：目前的檔案在其他裝置被刪除','和電腦相同；通知的位置待 #587 決定',gone(allm('')).replace(/$/,tst('bottom:100px')),'m')].join('')}</div>`);}
 /** 新增資料夾後直接取名（#575）：新的一列排在釘選的「工作」之後，名稱全選 */
 const nfr=`<div class="row"><span class="ck "></span>${k('dir')}<span class="inp" style="min-width:0;height:34px;padding:0 8px;color:var(--ink);font-weight:400;border:1.5px solid var(--g);margin-right:6px"><span style="background:#b9c8fa;border-radius:2px">未命名資料夾</span><span class="ca" style="height:18px"></span></span><span class="e" style="margin-left:0">今天${k('nx')}</span></div>`;
 const nfo=`<div class="row  "><span class="ck "></span>${k('dir')}舊資料`;
 const nfa=h=>{if(!h.includes(nfo))throw Error('找不到舊資料');return h.replace(nfo,nfr+nfo)};
 B.insertAdjacentHTML('beforeend',cell('172. 所有檔案：新增資料夾','按「新增資料夾」後，名稱已全選，直接輸入就會取代；按 Enter 或點其他地方完成，按 Esc 保留「未命名資料夾」',nfa(all('')),'')+`<div class="mob">${cell('173. 手機：新增資料夾','鍵盤自動跳出，直接輸入就會取代；按「換行」或點其他地方完成',nfa(allm(kb)),'m')}</div>`);
+/** 沒有任何檔案（#576）：中間兩個按鈕；左上角沒有返回箭頭，同一個位置是齒輪 */
+const efb=(i,t,c='')=>b(i,t,c).replace('class="b','style="height:44px;padding:0 18px;border:1px solid var(--line);background:'+(c?'var(--g);border-color:var(--g)':'#fff')+'" class="b');
+const efp=m=>`<div class="pg ${m?'mm':''}"><div class="top">${b('gear')}<b>所有檔案</b>${b('dirp','新增資料夾')}</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding-bottom:60px"><span style="font-size:18px;font-weight:600">還沒有檔案</span><div style="display:flex;gap:12px">${efb('plus','新增檔案','pri')}${efb('img','匯入檔案')}</div></div></div>`;
+B.insertAdjacentHTML('beforeend',cell('174. 所有檔案：沒有任何檔案','按「新增檔案」直接進入空白的心智圖；左上角沒有返回箭頭，改為齒輪，可以開啟設定與帳號',efp(),'')+`<div class="mob">${cell('175. 手機：沒有任何檔案','和電腦相同',efp(1),'m')}</div>`);
 </script><script>
 /** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
 const GROUPS=[
@@ -429,7 +433,7 @@ const GROUPS=[
 ['置中、縮放與點選節點',[79,80,81,161],[115,116,82,84]],
 ['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
-['所有檔案',[17,172,43,44,64,100,101,102,103,109,166],[20,173,21,105,106,107,108,111,169]],
+['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166],[20,173,21,105,106,107,108,111,175,169]],
 ['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
