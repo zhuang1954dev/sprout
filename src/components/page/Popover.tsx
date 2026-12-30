@@ -5,7 +5,7 @@ import { NO_SHORTCUTS, useOverlay } from './overlays'
 
 interface Props {
   label: string
-  /** 按下的按鈕：電腦在它旁邊展開 */
+  /** 按下的按鈕：電腦在它旁邊展開，placement 放不下時改放另一邊 */
   anchor: RefObject<HTMLElement | null>
   placement: 'above' | 'below'
   onClose: () => void
@@ -30,11 +30,15 @@ export function Popover({ label, anchor, placement, onClose, sheetTitle, classNa
     const place = () => {
       if (!anchor.current || !panel.current) return
       const rect = anchor.current.getBoundingClientRect()
+      const need = panel.current.scrollHeight
+      const room = { above: rect.top - GAP - MARGIN, below: window.innerHeight - rect.bottom - GAP - MARGIN }
+      const other = placement === 'above' ? 'below' : 'above'
+      const side = need > room[placement] && room[other] > room[placement] ? other : placement
       const left = Math.max(MARGIN, Math.min(rect.left - MARGIN, window.innerWidth - panel.current.offsetWidth - MARGIN))
       setPosition(
-        placement === 'above'
-          ? { left, bottom: window.innerHeight - rect.top + GAP, maxHeight: rect.top - GAP - MARGIN }
-          : { left, top: rect.bottom + GAP, maxHeight: window.innerHeight - rect.bottom - GAP - MARGIN },
+        side === 'above'
+          ? { left, bottom: window.innerHeight - rect.top + GAP, maxHeight: room.above }
+          : { left, top: rect.bottom + GAP, maxHeight: room.below },
       )
     }
     place()

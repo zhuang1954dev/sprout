@@ -53,6 +53,7 @@ export type ShortcutAction =
   | 'styleBeside'
   | 'styleRight'
   | 'tagNode'
+  | 'manageTags'
   | 'insertFormula'
   | 'insertImage'
   | 'toggleLayout'
@@ -152,6 +153,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'fileFilter', context: 'node', category: 'general', label: '篩選與排序檔案', defaults: [] },
   { action: 'currentFolderOnly', context: 'node', category: 'general', label: '只顯示目前資料夾', defaults: [] },
   { action: 'switchAccount', context: 'node', category: 'general', label: '切換帳號', defaults: [] },
+  { action: 'manageTags', context: 'node', category: 'general', label: '整理標籤', defaults: [] },
   { action: 'openSettings', context: 'node', category: 'general', label: '開啟設定', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },

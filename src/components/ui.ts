@@ -4,9 +4,6 @@ export const toolbarButtonBase =
 
 export const toolbarButton = `${toolbarButtonBase} px-2.5 py-1 text-13`
 
-/** 面板內可以選一個的文字選項 */
-export const optionButton = `${toolbarButton} aria-pressed:ring-1 aria-pressed:ring-accent mobile:min-h-9 mobile:min-w-0 mobile:flex-[1_0_auto] mobile:px-1 mobile:py-0 mobile:whitespace-nowrap`
-
 /** 面板內的一般按鈕 */
 export const panelButton = `${toolbarButton} mobile:min-h-10`
 

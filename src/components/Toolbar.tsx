@@ -22,7 +22,7 @@ const LAYOUT_NAMES: Record<Layout, string> = { mindmap: '心智圖', logic: '邏
 const LAYOUTS: Layout[] = ['mindmap', 'logic']
 
 /** 樣式、標籤在側欄，更多在手機底部 */
-export type Panel = 'style' | 'tag' | 'manageTags' | 'more'
+export type Panel = 'style' | 'tag' | 'more'
 
 interface ActionSpec {
   icon: IconName

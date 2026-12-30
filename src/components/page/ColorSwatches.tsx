@@ -13,6 +13,8 @@ interface Props {
   onPreview: (color: string) => void
   /** 選定顏色（undefined 為還原預設） */
   onChange: (color: string | undefined) => void
+  /** 一定要有顏色：不顯示「預設」 */
+  noDefault?: boolean
   /** 排列這一列顏色，例如前面加上名稱；省略時置於左右留白中 */
   layout?: (swatches: ReactNode) => ReactNode
 }
@@ -21,14 +23,16 @@ const cell = 'flex h-11 disabled:cursor-default disabled:opacity-40 min-w-0 curs
 const dot = 'box-border flex size-6.25 items-center justify-center rounded-full border border-line mobile:size-5.75'
 
 /** 一列圓形顏色：預設（紅斜線）、色票、自訂（＋） */
-export function ColorSwatches({ value, presets, fallback, onPreview, onChange, layout }: Props) {
+export function ColorSwatches({ value, presets, fallback, onPreview, onChange, noDefault, layout }: Props) {
   const custom = value !== undefined && !presets.includes(value)
   const [open, setOpen] = useState(custom)
   const swatches = (
     <>
+        {!noDefault && (
         <button type="button" title="預設" aria-label="預設" aria-pressed={value === undefined} className={cell} onClick={() => onChange(undefined)}>
           <span className={`${dot} bg-[linear-gradient(135deg,var(--color-white)_46%,var(--color-danger)_46%_54%,var(--color-white)_54%)]`} />
         </button>
+        )}
         {presets.map((color, index) => (
           <button key={index} type="button" title={color} aria-label={color} aria-pressed={value === color} className={cell} onClick={() => onChange(color)}>
             <span className={dot} style={{ background: color }} />

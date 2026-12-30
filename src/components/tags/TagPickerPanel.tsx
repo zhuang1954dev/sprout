@@ -9,6 +9,7 @@ import { useEditorState } from '../../store/useEditor'
 import { Icon } from '../Icon'
 import { ActionButton } from '../page/ActionButton'
 import { useCoverHeight } from '../useCoverHeight'
+import { solidTagStyle } from './solidTagStyle'
 import { TagNameInput } from './TagNameInput'
 import type { TagPicker } from './useTagPicker'
 
@@ -145,7 +146,7 @@ function TagGroup({ label, tags, picker }: { label: string; tags: readonly Tag[]
 function TagToggle({ tag, on, disabled, onClick }: { tag: Tag; on: boolean; disabled: boolean; onClick: () => void }) {
   const light = isLightColor(tag.color)
   const style: CSSProperties = on
-    ? { background: tag.color, color: light ? 'var(--color-ink)' : 'var(--color-white)', borderColor: light ? 'var(--color-line)' : tag.color }
+    ? solidTagStyle(tag.color)
     : { background: 'var(--color-white)', color: light ? 'var(--color-ink)' : tag.color, borderColor: light ? 'var(--color-line)' : tag.color }
   return (
     <button

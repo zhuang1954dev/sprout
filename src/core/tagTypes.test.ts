@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MindFile, Tag } from './model'
 import { createFile } from './operations'
 import {
+  tagTypeNameError,
   addTagType,
   clearMissingTagTypes,
   defaultTagTypeId,
@@ -29,6 +30,16 @@ function setup(): MindFile {
 function withType(file: MindFile, name: string, now = 10): { file: MindFile; id: string } {
   return addTagType(file, name, now)!
 }
+
+describe('tagTypeNameError', () => {
+  it('空白或和其他類型同名時不能使用，改名時可以和自己同名', () => {
+    const { file, id } = withType(setup(), '狀態')
+    expect(tagTypeNameError(file, ' ')).toBe('blank')
+    expect(tagTypeNameError(file, '狀態')).toBe('duplicate')
+    expect(tagTypeNameError(file, '狀態', id)).toBeNull()
+    expect(tagTypeNameError(file, '人員')).toBeNull()
+  })
+})
 
 describe('預設類型「一般」', () => {
   it('新檔案只有「一般」：節點內下方、靠左、圓角、無框線、填色', () => {

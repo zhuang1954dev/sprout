@@ -3,8 +3,11 @@ import { Icon } from '../Icon'
 import type { IconName } from '../Icon'
 
 interface Props {
-  icon: IconName
+  /** 省略時只有文字 */
+  icon?: IconName
   label: string
+  /** 手機顯示的較短文字 */
+  shortLabel?: string
   onClick: () => void
   ref?: Ref<HTMLButtonElement>
   /** 滑鼠停留時的說明；省略時同 label */
@@ -33,7 +36,7 @@ const LAYOUTS = {
 }
 
 /** 整頁與動作列的按鈕：圖示加文字 */
-export function ActionButton({ icon, label, onClick, ref, title = label, layout = 'row', active, pressed, dot, expanded, disabled }: Props) {
+export function ActionButton({ icon, label, shortLabel, onClick, ref, title = label, layout = 'row', active, pressed, dot, expanded, disabled }: Props) {
   const on = active || pressed
   return (
     <button
@@ -47,8 +50,9 @@ export function ActionButton({ icon, label, onClick, ref, title = label, layout 
       className={`${base} ${LAYOUTS[layout]} ${on ? 'bg-accent-soft font-semibold text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'}`}
       onClick={onClick}
     >
-      <Icon name={icon} size={18} />
-      {layout !== 'icon' && <span className={layout === 'iconOnMobile' ? 'mobile:hidden' : ''}>{label}</span>}
+      {icon && <Icon name={icon} size={18} />}
+      {layout !== 'icon' && <span className={layout === 'iconOnMobile' || shortLabel ? 'mobile:hidden' : ''}>{label}</span>}
+      {shortLabel && <span className="hidden mobile:inline">{shortLabel}</span>}
       {dot && <span className="absolute top-1.25 right-1.25 size-1.75 rounded-full bg-accent" />}
     </button>
   )

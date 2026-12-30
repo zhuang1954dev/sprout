@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Segmented } from '../page/Segmented'
 
 /** 設定頁的一組項目：小標題與有外框的清單 */
 export function SettingsCard({ heading, note, children }: { heading?: string; note?: string; children: ReactNode }) {
@@ -55,20 +56,7 @@ export function ChoiceRow<T extends string>({
 }) {
   return (
     <SettingRow label={label} className={className}>
-      <div role="radiogroup" aria-label={label} className="flex flex-none rounded-lg bg-segment p-0.75 mobile:hidden">
-        {options.map(([option, text]) => (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={value === option}
-            className="cursor-pointer rounded-md border-none bg-transparent px-2.25 py-0.75 font-family-inherit text-13 text-ink aria-checked:bg-white aria-checked:font-semibold aria-checked:shadow-segment"
-            onClick={() => onChange(option)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
+      <Segmented label={label} options={options} value={value} onChange={onChange} className="mobile:hidden" />
       <select
         aria-label={label}
         className="hidden min-h-10 max-w-45 rounded-lg border border-line bg-white px-2 font-family-inherit text-16 text-ink mobile:block"

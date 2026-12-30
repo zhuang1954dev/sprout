@@ -128,6 +128,8 @@ export interface EditorStore {
   /** 改名；新名稱已存在時合併成該標籤 */
   renameTag(tagId: string, name: string): void
   recolorTag(tagId: string, color: string): void
+  /** 新增屬於指定類型的標籤，不貼在節點上 */
+  createTag(name: string, typeId: string): void
   /** 刪除標籤，所有畫布中的節點一併撕下 */
   deleteTag(tagId: string): void
   /** 新增標籤類型（樣式同「一般」）；名稱不正確或重複時不新增並回傳 false。以下類型操作有改變才算一步 */
@@ -715,6 +717,9 @@ export function createEditorStore(
     },
     recolorTag(tagId, color) {
       applyFile(tags.recolorTag(live(), tagId, color))
+    },
+    createTag(name, typeId) {
+      applyFile(tags.createTag(live(), name, typeId, tags.nextTagColor(live(), tagColors())))
     },
     deleteTag(tagId) {
       applyFile(tags.deleteTag(live(), tagId))

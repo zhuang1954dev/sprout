@@ -40,9 +40,9 @@ import { relationsOf } from './core/relations'
 import { useEditingRelation } from './components/relationEditing'
 import { StylePanel } from './components/style/StylePanel'
 import { useStylePanel } from './components/style/useStylePanel'
-import { TagPanel } from './components/TagPanel'
 import { NodeTagInput } from './components/tags/NodeTagInput'
 import { TagPickerPanel } from './components/tags/TagPickerPanel'
+import { ManageTagsPage } from './components/tags/manage/ManageTagsPage'
 import { useTagPicker } from './components/tags/useTagPicker'
 import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
 import { useShortcutCommand } from './components/shortcutCommands'
@@ -147,6 +147,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   /** 從畫布開啟的「所有檔案」；沒有開啟中的檔案時一律顯示 */
   const [filesOpen, setFilesOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** 「整理標籤」整頁；沒有開啟中的檔案時關閉 */
+  const [manageOpen, setManageOpen] = useState(false)
+  if (manageOpen && status === 'closed') setManageOpen(false)
   const [panel, setPanelState] = useState<Panel | null>(null)
   const [noteOpen, setNoteOpenState] = useState(false)
   /** 手機一次只顯示一個面板：開啟備註時關閉其他面板，反之亦然 */
@@ -173,6 +176,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   useOverlayKeys(shortcuts)
   useShortcutCommand('openSettings', openSettings)
+  const openManageTags = () => {
+    if (status !== 'ready') return false
+    commitEditing()
+    setManageOpen(true)
+  }
+  useShortcutCommand('manageTags', openManageTags)
 
   const filesView = useFilesView()
   const [importedFolder, setImportedFolder] = useState('')
@@ -270,7 +279,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   if (panel === 'tag' && !taggedNode) setPanelState(null)
   const tagPicker = useTagPicker(store, taggedNode, () => newTagColors(palette.getState()))
   const tagOnNode = taggedNode !== undefined && !isMobile()
-  const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || (taggedNode !== undefined && !tagOnNode) || panel === 'manageTags'
+  const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || (taggedNode !== undefined && !tagOnNode)
   const editing = editingNode !== undefined || editingRelation !== undefined
   const view = useViewSize()
   const {
@@ -299,7 +308,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
   const styleShowAll = styleVariant === 'docked' && !(editing && (editDock === 'right' || editDock === 'bottom'))
   const stylePanelProps = { store, view: styleView, onClose: closePanel, onCoverChange: setCover }
-  const tagPanelProps = { store, picker: tagPicker, onManage: () => setPanel('manageTags'), onClose: closePanel, onCoverChange: setCover }
+  const tagPanelProps = { store, picker: tagPicker, onManage: openManageTags, onClose: closePanel, onCoverChange: setCover }
   const placeStylePanel = (position: StylePanelPosition) => () => {
     if (isMobile()) return false
     styleView.setPosition(position)
@@ -322,7 +331,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
-  const pageOpen = settingsOpen || filesShown
+  const pageOpen = settingsOpen || filesShown || manageOpen
   useNodeClipboard(store, imageIo, !pageOpen)
 
   /** 先確認可以使用本機儲存，再開始同步（免登入時不同步）；首次同步結束（完成、離線、失敗或逾時）後還原上次操作紀錄，沒有時選擇檔案 */
@@ -569,7 +578,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 )}
                 {styleOpen && styleVariant !== 'beside' && <StylePanel {...stylePanelProps} variant={styleVariant} showAll={styleShowAll} />}
                 {taggedNode && !tagOnNode && <TagPickerPanel {...tagPanelProps} variant="sheet" />}
-                {panel === 'manageTags' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
               </div>
             )}
             {drag?.edge && (
@@ -615,6 +623,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             />
           </div>
         )}
+        {manageOpen && <ManageTagsPage store={store} onBack={() => setManageOpen(false)} />}
         {fileImport.input}
         {settingsOpen && <SettingsPage onBack={closeSettings} />}
       </NoteTypeStoreContext>
