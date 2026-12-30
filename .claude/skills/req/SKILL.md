@@ -227,7 +227,7 @@ paths:
 
 ## 第七步：逐項執行
 
-一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批；使用者要求用子對話開發時，依 `issue-workflow.md` §8「子對話開發」。
+一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，建立、提問、檢查與批次順序依 `issue-workflow.md` §8「子對話開發」。
 
 開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論，不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task。
 
