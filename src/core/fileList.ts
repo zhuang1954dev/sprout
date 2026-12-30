@@ -163,3 +163,23 @@ export function onlyCurrentFolder<F extends ListedFile>(
     folders: folders.filter((folder) => folder.id === scope),
   }
 }
+
+/**
+ * 在已篩選的清單中補上 revealed 的資料夾（剛新增或匯入的），即使不符合篩選或不是目前資料夾；
+ * 位置與沒有篩選時的順序相同
+ */
+export function revealFolders<F extends ListedFile>(
+  shown: ArrangedFiles<F>,
+  files: F[],
+  folders: Folder[],
+  sort: FileSort,
+  revealed: ReadonlySet<string>,
+): ArrangedFiles<F> {
+  const visible = new Map(shown.folders.map((group) => [group.folder.id, group]))
+  if (![...revealed].some((id) => !visible.has(id))) return shown
+  const all = arrangeFiles(files, folders, sort).folders
+  return {
+    ...shown,
+    folders: all.flatMap((group) => visible.get(group.folder.id) ?? (revealed.has(group.folder.id) ? group : [])),
+  }
+}

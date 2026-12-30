@@ -371,7 +371,7 @@ describe('syncEngine', () => {
     expect([label(file(), file().canvases[0].rootId), label(file(), child)]).toEqual(['別台改', '本機改'])
   })
 
-  it('其他裝置刪除目前開啟的檔案：本機也刪除並改開其他檔案', async () => {
+  it('其他裝置刪除目前開啟的檔案：本機也刪除並關閉，不開啟其他檔案', async () => {
     const { remote, local, session, file, settle } = await setup()
     const first = file().id
     await session.create()
@@ -380,7 +380,7 @@ describe('syncEngine', () => {
     remote.otherDelete(first)
     await settle()
     expect(await local.getFile(first)).toBeUndefined()
-    expect(file().id).not.toBe(first)
+    expect(session.openFileId()).toBe('')
   })
 
   it('本機刪除檔案，雲端也刪除', async () => {

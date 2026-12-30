@@ -22,7 +22,7 @@ interface Props {
 }
 
 const base =
-  'relative flex cursor-pointer items-center whitespace-nowrap rounded-lg border-none font-family-inherit text-ink hover:enabled:bg-hover disabled:cursor-default disabled:text-faint'
+  'relative flex cursor-pointer items-center whitespace-nowrap rounded-lg border-none font-family-inherit disabled:cursor-default disabled:text-faint'
 const row = 'h-9 flex-none gap-1.75 px-2.75 text-14'
 const LAYOUTS = {
   row,
@@ -43,7 +43,7 @@ export function ActionButton({ icon, label, onClick, ref, title = label, layout 
       aria-expanded={expanded}
       title={title}
       disabled={disabled}
-      className={`${base} ${LAYOUTS[layout]} ${on ? 'bg-accent-soft font-semibold text-accent-strong!' : 'bg-transparent'}`}
+      className={`${base} ${LAYOUTS[layout]} ${on ? 'bg-accent-soft font-semibold text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'}`}
       onClick={onClick}
     >
       <Icon name={icon} size={18} />

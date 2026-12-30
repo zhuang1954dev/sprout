@@ -43,7 +43,7 @@ describe('folderSession', () => {
   })
 
   it('全部刪除：資料夾與其中的檔案（含目前開啟的檔案）一併刪除', async () => {
-    const { storage, store, files, folders } = setup()
+    const { storage, files, folders } = setup()
     const folder = await folders.create()
     const other = newFile(100)
     await storage.saveFile(other)
@@ -52,7 +52,8 @@ describe('folderSession', () => {
     await files.open(inside.id)
     await folders.remove(folder.id, true)
     expect(await storage.getFile(inside.id)).toBeUndefined()
-    expect(currentFile(store.getState()).id).toBe(other.id)
+    expect(files.openFileId()).toBe('')
+    expect((await storage.listFiles()).map((f) => f.id)).toEqual([other.id])
   })
 
   it('多個檔案一次移到資料夾與移出，更新時間不變；已在目標中的檔案不變', async () => {

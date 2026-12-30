@@ -84,15 +84,27 @@ export function parseFolderZip(entries: ZipEntry[]): FolderZipResult {
   return { ok: true, folder }
 }
 
-/**
- * 資料夾 Markdown zip：每個檔案一個子資料夾「檔名/」（同名時加編號），
- * 內容同單檔的 Markdown zip（每個畫布一個 .md＋images/）
- */
-export async function buildFolderMarkdownEntries(
-  files: MindFile[],
-  load: (assetId: string) => Promise<Blob | undefined>,
-): Promise<ZipEntry[]> {
+type LoadImage = (assetId: string) => Promise<Blob | undefined>
+
+/** 單檔 Markdown zip：每個畫布一個 .md，加上共用的 images/ */
+export async function buildFileMarkdownEntries(file: MindFile, load: LoadImage): Promise<ZipEntry[]> {
   const encoder = new TextEncoder()
+  const blobs = new Map<string, Blob>()
+  for (const id of imageAssetIds(file)) {
+    const blob = await load(id)
+    if (blob) blobs.set(id, blob)
+  }
+  const { docs, images } = toMarkdownExport(file, (id) => imageExtension(blobs.get(id)?.type ?? ''))
+  const entries: ZipEntry[] = docs.map((doc) => ({ name: doc.fileName, data: encoder.encode(doc.text) }))
+  for (const image of images) {
+    const blob = blobs.get(image.assetId)
+    if (blob) entries.push({ name: image.path, data: new Uint8Array(await blob.arrayBuffer()) })
+  }
+  return entries
+}
+
+/** 資料夾 Markdown zip：每個檔案一個子資料夾「檔名/」（同名時加編號），內容同單檔的 Markdown zip */
+export async function buildFolderMarkdownEntries(files: MindFile[], load: LoadImage): Promise<ZipEntry[]> {
   const entries: ZipEntry[] = []
   const used = new Set<string>()
   for (const file of files) {
@@ -100,17 +112,7 @@ export async function buildFolderMarkdownEntries(
     let dir = base
     for (let n = 2; used.has(dir); n++) dir = `${base} ${n}`
     used.add(dir)
-    const blobs = new Map<string, Blob>()
-    for (const id of imageAssetIds(file)) {
-      const blob = await load(id)
-      if (blob) blobs.set(id, blob)
-    }
-    const { docs, images } = toMarkdownExport(file, (id) => imageExtension(blobs.get(id)?.type ?? ''))
-    for (const doc of docs) entries.push({ name: `${dir}/${doc.fileName}`, data: encoder.encode(doc.text) })
-    for (const image of images) {
-      const blob = blobs.get(image.assetId)
-      if (blob) entries.push({ name: `${dir}/${image.path}`, data: new Uint8Array(await blob.arrayBuffer()) })
-    }
+    for (const entry of await buildFileMarkdownEntries(file, load)) entries.push({ ...entry, name: `${dir}/${entry.name}` })
   }
   return entries
 }

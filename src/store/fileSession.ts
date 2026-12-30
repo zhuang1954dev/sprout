@@ -9,7 +9,7 @@ export const NEW_FILE_TITLE = '未命名'
 export { NEW_ROOT_TEXT }
 const SAVE_DELAY = 500
 
-/** 建立時不開啟任何檔案（不存檔、不上傳），由 open 或 create 開啟 */
+/** 建立時不開啟任何檔案（不存檔、不上傳），由 open 或 create 開啟；目前的檔案被刪除後也回到沒有開啟檔案的狀態 */
 export interface FileSession {
   list(): Promise<FileSummary[]>
   open(id: string): Promise<void>
@@ -33,8 +33,14 @@ export interface FileSession {
   whenIdle(): Promise<void>
   /** 目前開啟的檔案被其他裝置修改：顯示合併後的版本（已存入本機快照） */
   applyRemote(file: MindFile): void
-  /** 檔案被其他裝置刪除（已從本機快照移除）：是目前開啟的檔案時改開最近的檔案 */
+  /** 檔案被其他裝置刪除（已從本機快照移除）：是目前開啟的檔案時關閉，不開啟其他檔案 */
   closeRemoved(id: string): Promise<void>
+}
+
+export interface FileSessionOptions {
+  delay?: number
+  /** 目前開啟的檔案被刪除而關閉時呼叫；elsewhere 為在其他裝置刪除 */
+  onClose?: (file: MindFile, elsewhere: boolean) => void
 }
 
 export function newFile(now: number = Date.now()): MindFile {
@@ -44,12 +50,13 @@ export function newFile(now: number = Date.now()): MindFile {
 export function createFileSession(
   store: EditorStore,
   storage: MindStorage,
-  { delay = SAVE_DELAY }: { delay?: number } = {},
+  { delay = SAVE_DELAY, onClose }: FileSessionOptions = {},
 ): FileSession {
   let saved: MindFile | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const present = () => currentFile(store.getState())
+  const isOpen = (id: string) => saved !== null && id === present().id
 
   const cancelPending = () => {
     clearTimeout(timer)
@@ -77,11 +84,12 @@ export function createFileSession(
     show(file)
   }
 
-  const openLatest = async () => {
-    const [latest] = await storage.listFiles()
-    const file = latest && (await storage.getFile(latest.id))
-    if (file) show(file)
-    else await create()
+  /** 關閉目前的檔案；之後的變更不再存檔 */
+  const close = (elsewhere: boolean) => {
+    cancelPending()
+    const file = present()
+    saved = null
+    onClose?.(file, elsewhere)
   }
 
   store.subscribe(() => {
@@ -93,14 +101,14 @@ export function createFileSession(
   return {
     list: () => storage.listFiles(),
     async open(id) {
-      if (id === present().id) return
+      if (isOpen(id)) return
       await flush()
       const file = await storage.getFile(id)
       if (file) show(file)
     },
     create,
     async rename(id, title) {
-      if (id === present().id) {
+      if (isOpen(id)) {
         store.setTitle(title)
         await flush()
         return
@@ -109,7 +117,7 @@ export function createFileSession(
       if (file) await storage.saveFile(renameFile(file, title))
     },
     async organize(id, change) {
-      if (id === present().id) {
+      if (isOpen(id)) {
         store.organize(change)
         await flush()
         return
@@ -118,14 +126,8 @@ export function createFileSession(
       if (file) await storage.saveFile(change(file))
     },
     async remove(id) {
-      if (id !== present().id) {
-        await storage.deleteFile(id)
-        return
-      }
-      cancelPending()
-      saved = null
+      if (isOpen(id)) close(false)
       await storage.deleteFile(id)
-      await openLatest()
     },
     flush,
     async importFile(file, assets, { open = true } = {}) {
@@ -160,16 +162,13 @@ export function createFileSession(
       })
     },
     applyRemote(file) {
-      if (file.id !== present().id) return
+      if (!isOpen(file.id)) return
       cancelPending()
       saved = file
       store.applyRemote(file)
     },
     async closeRemoved(id) {
-      if (id !== present().id) return
-      cancelPending()
-      saved = null
-      await openLatest()
+      if (isOpen(id)) close(true)
     },
   }
 }

@@ -64,7 +64,7 @@ export type ShortcutAction =
   | 'importFile'
   | 'fileFilter'
   | 'currentFolderOnly'
-  | 'selectMode'
+  | 'allFiles'
   | 'switchAccount'
   | 'openSettings'
   | 'bold'
@@ -141,12 +141,12 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
   { action: 'toggleSidebar', context: 'node', category: 'general', label: '收合／展開側欄', defaults: [] },
+  { action: 'allFiles', context: 'node', category: 'general', label: '所有檔案', defaults: [] },
   { action: 'newFile', context: 'node', category: 'general', label: '新增檔案', defaults: [] },
   { action: 'newCanvas', context: 'node', category: 'general', label: '新增畫布', defaults: [] },
   { action: 'importFile', context: 'node', category: 'general', label: '匯入檔案', defaults: [] },
   { action: 'fileFilter', context: 'node', category: 'general', label: '篩選與排序檔案', defaults: [] },
   { action: 'currentFolderOnly', context: 'node', category: 'general', label: '只顯示目前資料夾', defaults: [] },
-  { action: 'selectMode', context: 'node', category: 'general', label: '選取模式', defaults: [] },
   { action: 'switchAccount', context: 'node', category: 'general', label: '切換帳號', defaults: [] },
   { action: 'openSettings', context: 'node', category: 'general', label: '開啟設定', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },

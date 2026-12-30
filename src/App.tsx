@@ -5,7 +5,9 @@ import type { SearchState } from './components/searchState'
 import { CLOSED_SEARCH } from './components/searchState'
 import { useNodeClipboard } from './components/nodeClipboard'
 import { SignInScreen } from './components/SignInScreen'
-import { FilePicker } from './components/FilePicker'
+import { FilesPage } from './components/files/FilesPage'
+import { useFileImport } from './components/files/useFileImport'
+import { useFilesView } from './components/files/useFilesView'
 import { Icon } from './components/Icon'
 import { MarkdownPanel } from './components/MarkdownPanel'
 import { SettingsPage } from './components/settings/SettingsPage'
@@ -87,8 +89,8 @@ const EDIT_BORDER: Record<DockSide, string> = {
 /** 桌面浮動的編輯面板：疊在畫布上 */
 const EDIT_FLOATING = 'fixed z-15 box-border rounded-lg border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-lg mobile:border-0'
 
-/** syncing：首次同步中，禁止操作；picking：選擇檔案；ready：已開啟檔案 */
-type Status = 'syncing' | 'picking' | 'ready' | 'error'
+/** syncing：首次同步中，禁止操作；closed：沒有開啟中的檔案（顯示「所有檔案」）；ready：已開啟檔案 */
+type Status = 'syncing' | 'closed' | 'ready' | 'error'
 
 const guestMode = createGuestModeStorage()
 
@@ -115,18 +117,29 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       : null,
   )
   const [folderSync] = useState(() => (uid ? createFolderSync(local, createFirestoreFolderRemote(firestore, uid)) : null))
-  const [session] = useState(() => createFileSession(store, engine?.storage ?? local))
+  const [status, setStatus] = useState<Status>('syncing')
+  const [markdownOpen, setMarkdownOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [session] = useState(() =>
+    createFileSession(store, engine?.storage ?? local, {
+      onClose: (file, elsewhere) => {
+        setMarkdownOpen(false)
+        setDrawerOpen(false)
+        setStatus('closed')
+        if (elsewhere) showToast(`「${file.title}」已在其他裝置刪除`)
+      },
+    }),
+  )
   const [folders] = useState(() => createFolderSession(folderSync?.storage ?? local, session))
   const [recorder] = useState(() => createLastSessionRecorder(store, local))
   const [shortcuts] = useState(() => createShortcutStore(local))
-  const [status, setStatus] = useState<Status>('syncing')
   /** 還原的畫面位置，只用於還原時的畫布 */
   const [restored, setRestored] = useState<{ key: string; view: ViewCenter } | null>(null)
   const noticeRef = useRef<RestoreNotice | null>(null)
   const [cover, setCover] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [markdownOpen, setMarkdownOpen] = useState(false)
+  /** 從畫布開啟的「所有檔案」；沒有開啟中的檔案時一律顯示 */
+  const [filesOpen, setFilesOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [panel, setPanelState] = useState<Panel | null>(null)
   const [noteOpen, setNoteOpenState] = useState(false)
@@ -154,6 +167,65 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   useOverlayKeys(shortcuts)
   useShortcutCommand('openSettings', openSettings)
+
+  const filesView = useFilesView()
+  const [importedFolder, setImportedFolder] = useState('')
+  const filesShown = filesOpen || status === 'closed'
+  const openFiles = () => {
+    commitEditing()
+    setFilesOpen(true)
+  }
+  const closeFiles = () => {
+    setFilesOpen(false)
+    filesView.leave()
+  }
+  /** 開啟或新增檔案後進入畫布 */
+  const showCanvas = () => {
+    closeFiles()
+    setDrawerOpen(false)
+    setStatus('ready')
+  }
+  const openInCanvas = async (action: () => Promise<void>) => {
+    commitEditing()
+    try {
+      await action()
+      if (session.openFileId()) showCanvas()
+    } catch {
+      showToast('開啟失敗，請再試一次。')
+    }
+  }
+  const createFile = () => openInCanvas(session.create)
+  const openFile = (id: string) =>
+    openInCanvas(async () => {
+      await session.open(id)
+      // 檔案可能剛在其他裝置刪除
+      if (session.openFileId() !== id) throw new Error('檔案不存在')
+    })
+  const fileImport = useFileImport({
+    session,
+    folders,
+    noteTypes,
+    onFile: showCanvas,
+    onFolder: (folder) => {
+      filesView.showFolder(folder.id)
+      setImportedFolder(folder.id)
+      setDrawerOpen(false)
+      setFilesOpen(true)
+    },
+  })
+  useShortcutCommand('allFiles', openFiles)
+  useShortcutCommand('newFile', () => void createFile())
+  useShortcutCommand('importFile', fileImport.pick)
+  useShortcutCommand('fileFilter', () => {
+    openFiles()
+    filesView.setFilterOpen(true)
+  })
+  // 從畫布開啟時一律為開啟；已經在「所有檔案」時切換
+  useShortcutCommand('currentFolderOnly', () => {
+    if (status === 'closed') return false
+    openFiles()
+    filesView.setCurrentOnly(filesShown ? !filesView.currentOnly : true)
+  })
   const editorState = useEditorState(store)
   const fileId = currentFile(editorState).id
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
@@ -218,7 +290,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
-  useNodeClipboard(store, imageIo, !settingsOpen)
+  const pageOpen = settingsOpen || filesShown
+  useNodeClipboard(store, imageIo, !pageOpen)
 
   /** 先確認可以使用本機儲存，再開始同步（免登入時不同步）；首次同步結束（完成、離線、失敗或逾時）後還原上次操作紀錄，沒有時選擇檔案 */
   useEffect(() => {
@@ -234,7 +307,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           .then((result) => {
             if (!active) return
             if (!result) {
-              setStatus('picking')
+              setStatus('closed')
               return
             }
             const state = store.getState()
@@ -360,12 +433,16 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         },
       ]
 
-  return status === 'ready' ? (
+  /** 帳號選單：設定，以及切換帳號、登出或使用 Google 登入 */
+  const accountMenu = [{ label: '設定', run: openSettings }, ...accountActions]
+
+  return status === 'ready' || status === 'closed' ? (
     <ShortcutStoreContext value={shortcuts}>
       <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
       <NoteTypeStoreContext value={noteTypes}>
-        <div className="contents" inert={settingsOpen}>
+        {status === 'ready' && (
+        <div className="contents" inert={pageOpen}>
         <Sidebar
           store={store}
           session={session}
@@ -373,15 +450,14 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           account={account}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed((value) => !value)}
-          onReveal={() => {
-            setCollapsed(false)
-            if (isMobile()) setDrawerOpen(true)
-          }}
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
           onOpenMarkdown={() => setMarkdownOpen(true)}
-          onOpenSettings={openSettings}
-          accountActions={accountActions}
+          onCreateFile={createFile}
+          onImport={fileImport.pick}
+          onOpenAllFiles={openFiles}
+          accountMenu={accountMenu}
+          listKey={String(filesShown)}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
           <Toolbar store={store} session={session} panel={panel} onPanelChange={setPanel} noteOpen={noteOpen} onNoteOpenChange={setNoteOpen} />
@@ -488,16 +564,28 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         </div>
         {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
         </div>
+        )}
+        {filesShown && (
+          <div className="contents" inert={settingsOpen}>
+            <FilesPage
+              session={session}
+              folders={folders}
+              view={filesView}
+              listKey={`${status}:${importedFolder}`}
+              onBack={status === 'ready' ? closeFiles : undefined}
+              onOpenFile={(id) => void openFile(id)}
+              onCreateFile={() => void createFile()}
+              onImport={fileImport.pick}
+              accountMenu={accountMenu}
+            />
+          </div>
+        )}
+        {fileImport.input}
         {settingsOpen && <SettingsPage onBack={closeSettings} />}
       </NoteTypeStoreContext>
       </PaletteStoreContext>
       </AnimationStoreContext>
     </ShortcutStoreContext>
-  ) : status === 'picking' ? (
-    <>
-      <ToastHost />
-      <FilePicker session={session} folders={folders} onOpened={() => setStatus('ready')} />
-    </>
   ) : (
     <p className="m-auto p-4 text-center text-muted">
       {status === 'syncing' ? (uid ? '正在同步雲端檔案…' : '載入中…') : '無法開啟瀏覽器儲存空間，請確認瀏覽器允許網站儲存資料後重新整理。'}

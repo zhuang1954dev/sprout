@@ -12,14 +12,16 @@ interface Props {
   /** 手機底部面板的標題列；省略時由 children 自己提供 */
   sheetTitle?: string
   className?: string
+  /** 內容為選項清單時，四周留白 */
+  list?: boolean
   children: ReactNode
 }
 
-const GAP = 10
+const GAP = 16
 const MARGIN = 8
 
 /** 展開的小視窗：電腦在按鈕旁邊、手機從底部展開；點其他地方或按 Esc 關閉 */
-export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', children }: Props) {
+export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', list, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
   useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS })
@@ -57,7 +59,7 @@ export function Popover({ label, anchor, placement, onClose, sheetTitle, classNa
             </PopoverHeader>
           </div>
         )}
-        {children}
+        {list ? <div className="p-2">{children}</div> : children}
       </div>
     </>
   )
