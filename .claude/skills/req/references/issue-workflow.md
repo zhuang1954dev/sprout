@@ -1,17 +1,17 @@
 # Issue workflow
 
-Tasks and bugs are all tracked in GitHub Issues (repo = git remote of the current directory). Project settings (scope labels etc.) are in `## Issue 設定` of the project `CLAUDE.md`. `/req`, `/bugfix` and manual development all follow this file. Issue titles and bodies are Traditional Chinese.
+Tasks and bugs are tracked in GitHub Issues (repo = git remote of the current directory). Project settings (scope labels etc.) are in `## Issue 設定` of the project `CLAUDE.md`. `/req`, `/bugfix` and manual development all follow this file. Issue titles and bodies are Traditional Chinese.
 
 ## 1. Issue types and bodies
 
 | Type | Purpose | Labels |
 |---|---|---|
-| Requirement issue | one requirement, the parent | `enhancement` + `scope:*` |
-| Task issue | one piece of a requirement, a sub-issue of it | `enhancement` or `documentation` + `scope:*` |
-| Bug issue | one bug, format in `/bugfix` | `bug` + `scope:*` |
-| Discussion issue | one topic to decide, a sub-issue of a requirement or bug issue; rules in §4 | `question` + `scope:*` |
+| Requirement issue | one requirement, including its tasks and decisions | `enhancement` or `documentation` + `scope:*` |
+| Bug issue | one bug, format in `/bugfix`'s `issue-body.md` | `bug` + `scope:*` |
+| Review issue | the results of one review, format in `subsession.md` | see `subsession.md` |
 
-- The title says what to do, without Tn numbering; the issue number is the only identifier.
+- The title says what to do. No sub-issues and no milestones: tasks are checkboxes in the requirement issue.
+- The body must be complete enough for a new conversation to continue from it alone.
 
 Requirement issue body:
 
@@ -27,100 +27,97 @@ Requirement issue body:
   - 修改：<原條目> → <新條目>
   - 移除：<條目>
 
+## 決定
+
+- <議題>：<決定>。理由：<理由>（沒選的選項之後可能再被提出時，補一句為什麼不選）
+
+## 待決定
+
+- <要決定的事，附一個具體例子>（沒有則省略此段）
+
+## 第一批：<目標>
+
+- [ ] <task>（需確認）
+  - 驗收：<可驗證的結果>
+- [ ] <task>
+  - 驗收：<可驗證的結果>
+
 ## 本次不包含
 
 - <這次不做、之後可能做的事>（沒有則省略此段）
 ```
 
-- 「規格變更」 lists this requirement's differences to the feature specs (`docs/specs/<功能>.md`). The spec itself is updated in the same commit as the code; format in `/req`'s `spec.md`.
-
-Task issue body:
-
-```markdown
-## 內容
-
-<要做的事>
-
-## 驗收條件
-
-- [ ] <可驗證的完成條件>
-- [ ] <專案 `CLAUDE.md`「專案專屬（不同步）」的 `### UI 驗收條件`，一條一行>（涉及 UI 且有此段落時）
-- [ ] 畫面配置與操作依原型 [<頁面>.html](docs/prototype/<頁面>.html)（涉及 UI 且專案有 `docs/prototype/` 時）
-
-## 依賴
-
-- #<編號>（沒有則省略此段）
-```
-
-Discussion issue, titled 「討論：<議題>」, body:
-
-```markdown
-## 問題
-
-<要決定的事，附一個具體例子>
-
-## 選項
-
-- A（推薦）：<做法、結果、推薦理由>
-- B：<做法、結果>
-
-## 影響
-
-- <會受影響的 task、步驟或功能規格>
-
-## 結論
-
-未決定
-```
+- 「規格變更」 lists the differences to the feature specs (`docs/specs/<功能>.md`). The spec itself is updated in the same commit as the code; format in `/req`'s `spec.md`.
+- `### UI 驗收條件` in the project `CLAUDE.md` and matching `docs/prototype/` (if it exists) apply to every UI task; don't copy them into each task. Name the prototype page in 「驗收」.
+- Older issues with task or discussion sub-issues and milestones are not converted: finish them using their sub-issues as the task list, and close those as they are done.
 
 ## 2. Labels
 
 - Type: before creating an issue, read the repo's labels and pick the one whose description fits best.
 - Scope: `scope:*` from `## Issue 設定`, by the directories changed; several allowed.
-- `needs-confirmation`: the output needs the user's review.
+- `needs-confirmation`: finished output is waiting for the user's review.
 - `wontfix`: decided not to handle.
 - `watching`: partly fixed, watching for recurrence. `/req` and `/bugfix` only list the numbers at the start; don't check completion, don't ask to run it, and don't count it as in progress. Handle it only after the user removes the label or names the number.
 - `on-hold`: paused. Don't discuss, change, run or mention it until the user removes the label or names the number.
-- If no existing label fits the nature of an issue, propose a new one before creating the issue (name, purpose, which issues) and create it only once confirmed; never fall back to the closest label. E.g. a new kind of issue with no matching label: propose one rather than using `enhancement`.
+- If no existing label fits the nature of an issue, propose a new one before creating the issue (name, purpose, which issues) and create it only once confirmed; never fall back to the closest label.
 
 ## 3. Progress and confirmation
 
-- Open = not done; closed as completed = done.
-- Requirement progress is its completed task issues; discussion issues (sub-issues labelled `question`) don't count.
-- Tick checkboxes only after the user confirms.
-- Add `needs-confirmation` to issues the user must review; remove it after they confirm.
-- Problem found in review: reopen the issue and fix it there.
-- If an issue needs splitting, adjusting or adding during execution, propose it first and change it only once confirmed.
+- A ticked task means it is done, not that the user confirmed it. Tick all finished tasks of a batch in one edit when its PR is opened. If interrupted mid-batch, find finished tasks from the commit subjects on the branch.
+- If the batch has 需確認 tasks, add `needs-confirmation` when opening the PR; remove it after the user confirms.
+- Problem found in review: untick the task, reopen the issue if closed, and fix it there.
+- If tasks need splitting, adjusting or adding during execution, propose it first and change the issue only once confirmed.
 - When the user raises something new during execution, first say which kind it is and wait for their decision:
   - New feature (e.g. a new button or window), or a change to existing entries of the requirement issue: recommend `/req`.
-  - Fixing a problem the current batch introduced, or adjusting visual details of the current task (e.g. column width, colour): change it on the batch branch (by the sub-session if one develops the batch, see `subsession.md`). If the project has `docs/prototype/`, the same commit also updates the prototype.
-  - E.g. during #19, 「明細在獨立視窗開啟」 is a new feature: say so and recommend `/req`; 「左側欄位加寬」 is a visual detail: change it on the batch branch without `/req`.
+  - Fixing a problem the current batch introduced, or adjusting visual details of the current task (e.g. column width, colour): change it on the batch branch. If the project has `docs/prototype/`, the same commit also updates the prototype.
+  - E.g. 「明細在獨立視窗開啟」 is a new feature: say so and recommend `/req`; 「左側欄位加寬」 is a visual detail: change it on the batch branch without `/req`.
 
 ## 4. Discussion
 
-- When there are topics to discuss, first create a discussion issue for every one found so far, then start discussing. One issue per topic; no confirmation before creating, list numbers and titles afterwards.
-- A topic is something the user must decide that changes features, screens, data or scope. Not topics: technical approaches (Claude decides) and fixed confirmations in the flow (e.g. confirming the issue list or a push).
-- Discuss one issue at a time. Once decided, write the conclusion in its 「結論」, update affected issue bodies, close it as completed, then go to the next.
-- If the requirement has a discussion sub-session, discuss there; otherwise in the current conversation (`subsession.md` "Discussion sub-session").
-- While a requirement or bug has open discussion issues, don't execute: no tasks for a requirement, no next step for a bug. Exceptions: tasks or steps the user says can go first (only those), and discussion issues created by reviews (`subsession.md`), which don't pause development.
-- New topic during execution: create the discussion issue, pause the following tasks or steps, and continue after it is settled. Sub-sessions may do unaffected tasks meanwhile (`subsession.md`).
-- E.g. requirement #105 has two topics, 「IDENTITY 數值不同時怎麼處理」 and 「sequence 的執行順序」: create both discussion issues and run the first task only after both close; if the user says 「#106 可以先做」, run only #106.
+- A topic is something the user must decide that changes features, screens, data or scope. Technical approaches are not topics (Claude decides).
+- Find all topics first, then discuss in the current conversation, one topic at a time; related questions of the same topic go together.
+- When there are topics, create the requirement issue first with all of them under 「待決定」, so nothing is lost if the conversation ends. After each topic is settled, move it to 「決定」 with the reason and update affected sections. For a bug, record them in the bug issue the same way.
+- While 「待決定」 has items, don't execute, except tasks the user says can go first (only those).
+- New topic during execution: add it to 「待決定」, ask, and meanwhile do only unaffected tasks.
+- E.g. a requirement has two topics, 「IDENTITY 數值不同時怎麼處理」 and 「sequence 的執行順序」: list both, settle the first, then ask the second. If the user says 「第 1 個 task 可以先做」, run only that one.
 
 ## 5. Development flow
 
-- Requirement: one batch (milestone) = one branch = one PR; the PR body has one `Closes #<number>` line per task, so merging closes them.
-- Bug: one bug issue = one branch = one PR with `Closes #<number>`. A problem introduced by a batch whose branch isn't merged yet is fixed on that branch without a bug issue; problems found by reviews are the exception: create issues per `subsession.md`, still fixing on the batch branch.
-- Branch names: `claude/milestone-<number>-<english-topic>` for a requirement batch, `claude/issue-<number>-<english-topic>` for a bug or single issue. One session may switch between branches, each with its own PR.
-- Commit subjects end with `(#<number>)`, 72 characters at most in total.
-- Requirements are always split into milestones named `<需求標題>：<批次目標>`; splitting rules in `/req`'s `issue-plan.md`. Exception: a `/req` simple-flow requirement has one issue, handled as a single issue.
+- Develop and fix in the current conversation. Create sub-sessions only as described in `subsession.md`.
+- Requirement: one batch = one branch = one PR. The last batch's PR starts with `Closes #<number>`, earlier ones with `Refs #<number>`.
+- Bug: one bug issue = one branch = one PR with `Closes #<number>`. A problem introduced by a batch whose branch isn't merged yet is fixed on that branch without a bug issue.
+- Branch names: `claude/issue-<number>-<english-topic>`; with several batches `claude/issue-<number>-batch-<n>-<english-topic>`.
+- Commit subjects end with `(#<number>)`, 72 characters at most in total, and name the task clearly enough to tell which one it is.
+- Batches run in order, normally starting the next only after the previous PR is merged. When the user says 「全部批次完成後才合併」, branch each batch from the previous batch's branch and use that branch as the PR base; when all are done the user merges in order, and after each merge change the next PR's base to `main`.
+- With several batches, use one conversation per batch: after the issue is created and after each batch is closed, ask the user to open a new conversation and type `/req`. With a single batch, continue in the same conversation.
 - Use REST only (`gh api`), no other `gh` subcommands and no GraphQL, so it works in every environment.
 - Never push to `main` or force push. If a push is rejected, fetch and merge the remote commits; don't rebase.
 - `.claude/hooks/guard-github.mjs` enforces the two rules above.
-- Don't open a PR unless the user explicitly asks.
+- Don't open a PR unless the user explicitly asks; confirming a `/req` list or a `/bugfix` plan includes opening its PR.
 - After opening a PR, if `subscribe_pr_activity` exists, subscribe at once without asking; otherwise skip. Events are still handled by these rules (confirm before pushing, never merge). Unsubscribe once the PR is merged or closed.
 - If commits pushed after opening the PR make its body outdated, include the PR body update in the push to-do; 「確認」 does both.
 - The user manages the Project board on GitHub; Claude doesn't touch it. Auto-add puts issues on it.
-- Adding a sub-issue: `gh api -X POST repos/{owner}/{repo}/issues/<requirement number>/sub_issues -F sub_issue_id=<task id>` (`gh` fills `{owner}/{repo}` from the git remote; the id is the issue's `.id`, not its number).
+
+PR body (`Closes` or `Refs` on the first line):
+
+```markdown
+Closes #<編號>
+
+## 改了什麼
+- <使用者看得到的改變>
+
+## 為什麼
+- <原因；issue 已寫明時只寫一句>
+
+## 驗證
+- <測試、建置、實際操作的結果；沒驗證的寫「未驗證」和原因>
+
+## 請核對
+- <操作什麼、預期看到什麼>
+
+## 已知限制
+- <沒有則省略此段>
+```
 
 ## 6. Handover
 
@@ -129,7 +126,7 @@ When the user types 「交接」, comment on the requirement or bug issue:
 ```markdown
 ### 交接備註（YYYY-MM-DD）
 
-- 進行中：<目前在哪個 issue、做到哪裡>
+- 進行中：<目前做到哪個 task、哪裡>
 - 待處理：<使用者已指示但尚未完成的事>
 - 注意：<接手時需要留意的事>
 ```
@@ -140,7 +137,7 @@ When the user types 「交接」, comment on the requirement or bug issue:
 
 ## 7. Closing
 
-- Done: when all sub-issues are closed, close the requirement issue as completed.
-- Aborted: close unfinished sub-issues and the requirement issue as not planned, and comment the reason on the requirement issue.
+- Done: the last PR's merge closes the issue. If all tasks are ticked and confirmed but it is still open, close it as completed.
+- Aborted: close as not planned, remove `needs-confirmation`, and comment the reason.
 - Won't fix: add `wontfix` to the bug issue, close as not planned, comment the reason.
 - Cleanup: once a merged PR closes the issue, delete its local worktree and local branch without asking; keep the remote branch.
