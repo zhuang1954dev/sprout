@@ -122,6 +122,18 @@ describe('insertFormulaAt', () => {
     expect(insert('$a$‸$b$')).toBe('$a$ $‸$ $b$')
   })
 
+  it('前面有金額的錢號時，錢號加上跳脫，不和新的公式配成一組', () => {
+    expect(insert('價格 $5，‸')).toBe('價格 \\$5，$‸$')
+    expect(insert('折扣 $5 ‸')).toBe('折扣 \\$5 $‸$')
+    expect(insert('$5 和 $6，‸x+1‸')).toBe('\\$5 和 \\$6，$x+1‸$')
+    expect(insert('$a$ 價格 $5，‸')).toBe('$a$ 價格 \\$5，$‸$')
+  })
+
+  it('不影響新公式的錢號維持原樣', () => {
+    expect(insert('價格 $5\n‸')).toBe('價格 $5\n$‸$')
+    expect(insert('價格 \\$5，‸')).toBe('價格 \\$5，$‸$')
+  })
+
   it('已經在公式裡時不插入', () => {
     expect(insert('$a‸$')).toBeNull()
   })
