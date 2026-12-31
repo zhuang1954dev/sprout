@@ -1,6 +1,6 @@
-# req 設定：模組規範
+# req settings: 模組規範
 
-設定存放在專案根目錄 `CLAUDE.md`，固定格式：
+Stored in the project root `CLAUDE.md` in this fixed format:
 
 ```markdown
 ## req 設定
@@ -8,23 +8,23 @@
 - 模組規範：停用
 ```
 
-值只有「啟用」或「停用」。使用者之後要變更，直接修改 CLAUDE.md 這一行；skill 不提供切換指令。
+The value is only 「啟用」 or 「停用」. To change it later the user edits that line; the skill has no switch command.
 
-| 值 | 行為 |
+| Value | Behaviour |
 |---|---|
-| 啟用 | 單一模組的長期規範寫入 `<模組目錄>/CLAUDE.md` |
-| 停用 | 不建立新的模組 CLAUDE.md，長期規範只寫入根目錄 CLAUDE.md 或 `.claude/rules/`；已存在的模組 CLAUDE.md 保留不動 |
+| 啟用 | long-term rules of a single module go in `<module dir>/CLAUDE.md` |
+| 停用 | don't create module CLAUDE.md files; long-term rules go only in the root CLAUDE.md or `.claude/rules/`; leave existing module CLAUDE.md files alone |
 
 ---
 
-## 一、沒有設定時：詢問
+## 1. No setting: ask
 
-依第三步的掃描結果給出建議值：
+Suggest a value from the step 3 scan:
 
-- 建議「啟用」：有明確的模組目錄劃分（例如 `src/<模組>/`、`packages/<模組>/`），且各模組有不同的規範需求。
-- 建議「停用」：單一用途專案、模組劃分不明顯、或專案規模小。
+- 「啟用」: clear module directories (e.g. `src/<module>/`, `packages/<module>/`) whose rules differ.
+- 「停用」: single-purpose project, unclear module boundaries, or small project.
 
-詢問格式：
+Ask with:
 
 ```
 這個專案還沒有 req 設定。
@@ -38,19 +38,19 @@
 輸入「確認」採用建議，或輸入「啟用」/「停用」。
 ```
 
-🛑 等使用者回覆後，把 `## req 設定` 段落寫入根目錄 CLAUDE.md，再繼續第四步。
+🛑 After the reply, write the `## req 設定` section into the root CLAUDE.md and continue step 4.
 
-根目錄 CLAUDE.md 不存在時（第四步情況 A），不單獨詢問，改為把設定列入 CLAUDE.md 大綱一併確認。
+If there is no root CLAUDE.md (step 4, case A), don't ask separately; include the setting in the CLAUDE.md outline.
 
 ---
 
-## 二、設定為啟用時：搬移檢查
+## 2. Enabled: move check
 
-每次執行第四步都檢查一次（不需要知道設定何時被改成啟用）。
+Run on every step 4 (no need to know when it was enabled).
 
-1. 檢查根目錄 CLAUDE.md，找出只適用於單一模組的規範。
-2. 沒有 → 直接繼續第四步，不需回報。
-3. 有 → 列出搬移建議：
+1. Find rules in the root CLAUDE.md that apply to a single module only.
+2. None → continue step 4 without reporting.
+3. Some → list the suggested moves:
 
 ```
 以下規範只適用於單一模組，建議搬到模組 CLAUDE.md：
@@ -65,7 +65,7 @@
 輸入「確認」搬移，或告知要調整的地方。
 ```
 
-4. 🛑 確認後搬移：從根目錄 CLAUDE.md 移除，寫入對應的模組 CLAUDE.md（不存在就建立）。
-5. 繼續第四步，分類這次需求的規範。
+4. 🛑 Once confirmed, remove them from the root CLAUDE.md and write them into the module's CLAUDE.md (create if missing).
+5. Continue step 4 with this requirement's rules.
 
-`.claude/rules/` 不在檢查範圍內：帶 `paths:` 的 rules 本來就按需載入，不需要搬。
+`.claude/rules/` is not checked: rules with `paths:` already load on demand.
