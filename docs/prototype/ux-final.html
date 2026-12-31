@@ -472,11 +472,16 @@ const bd='<b style="-webkit-text-stroke:.6px">重點</b>',sR=`${bd}：單手<br>
 const real=h=>h.replace(sa,sS+caret).replace(sz,`<p>${sR}</p>`),sml=(h,W,H,z)=>`<div style="position:relative;width:${W}px;height:${H}px;transform:scale(${z});transform-origin:0 0">${h}</div>`;
 /** 編輯方式的卡片，一張就是一種完整的方式：[名稱, 顯示模式, 「訪談」的 x, y, 面板的 x, y, 寬, 高]；節點旁邊的兩種，節點顯示渲染結果 */
 const WS=[['節點右邊','原始碼',110,34,272,20,440,280],['節點下方','原始碼',150,12,150,80,440,230],['下方','左右',300,30,10,126,700,184],['右側，左右','左右',150,60,390,10,320,300],['右側，上下','上下',150,60,390,10,320,300],['左側，左右','左右',470,60,10,10,320,300],['左側，上下','上下',470,60,10,10,320,300],['浮動，左右','左右',120,60,340,36,320,250],['浮動，上下','上下',120,60,340,18,320,284]];
-const pick1=(name,on,img,h)=>`<div style="background:#fff;border-radius:12px;overflow:hidden;border:${on?'2.5px solid var(--g)':'1px solid var(--line)'}"><div style="height:${h}px;background:#f3f1ec;position:relative;overflow:hidden">${img}</div><div style="height:36px;display:flex;align-items:center;padding:0 12px;font-size:14px;border-top:1px solid var(--line);${on?'color:#2b44a8;font-weight:600':''}">${name}${on?`<span style="margin-left:auto;display:flex">${k('ok')}</span>`:''}</div></div>`;
-const wimg=([,md,x,y,X,Y,W,H],q)=>{const nd=(cx,cy,s)=>`<div class="n" style="left:${cx}px;top:${cy}px;border-color:#dedcd6">${s}</div>`,ln=(a,c,d,e)=>`<path d="M${a} ${c}C${(a+d)/2} ${c} ${(a+d)/2} ${e} ${d} ${e}" stroke="#a8a59c" stroke-width="2.2" fill="none"/>`;return sml(`<svg class="w">${ln(x-60,y+88,x,y+30)+ln(x-60,y+88,x+10,y+165)}</svg>${nd(x-70,y+88,'需求')+nd(x+40,y+165,'規格')}<div style="position:absolute;z-index:1;left:${x}px;top:${y}px;width:146px;height:58px;border:2px solid var(--g);border-radius:9px;background:#fff;display:grid;place-content:center;line-height:1.6"><div>${q<2?sR:sS}</div></div>${real(ep(`left:${X}px;top:${Y}px;width:${W}px;height:${H}px`,md,{ed:1}))}`,720,320,.5)};
-const ways=w=>ptop('編輯方式')+`<div style="display:grid;grid-template-columns:repeat(3,360px);gap:13px 20px;justify-content:center;padding:14px 0">${WS.map((c,q)=>pick1(c[0],c[0]===w,wimg(c,q),160)).join('')}</div></div>`;
-/** 手機的面板固定全螢幕，卡片只有顯示方式不同 */
-const waysm=w=>ptop('編輯方式','',1)+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px">${['原始碼','上下','左右'].map(md=>pick1(md,md===w,sml(real(mob(md)),372,640,.4515),288)).join('')}</div></div>`;
+const pick1=(name,on,img,h)=>`<div style="background:#fff;border-radius:12px;overflow:hidden;border:${on?'2.5px solid var(--g)':'1px solid var(--line)'}"><div style="height:${h}px;background:#f3f1ec;position:relative;overflow:hidden">${img}</div><div style="height:32px;display:flex;align-items:center;padding:0 10px;font-size:13.5px;border-top:1px solid var(--line);${on?'color:#2b44a8;font-weight:600':''}">${name}${on?`<span style="margin-left:auto;display:flex">${k('ok')}</span>`:''}</div></div>`;
+const wimg=([,md,x,y,X,Y,W,H],q)=>{const nd=(cx,cy,s)=>`<div class="n" style="left:${cx}px;top:${cy}px;border-color:#dedcd6">${s}</div>`,ln=(a,c,d,e)=>`<path d="M${a} ${c}C${(a+d)/2} ${c} ${(a+d)/2} ${e} ${d} ${e}" stroke="#a8a59c" stroke-width="2.2" fill="none"/>`;return sml(`<svg class="w">${ln(x-60,y+88,x,y+30)+ln(x-60,y+88,x+10,y+165)}</svg>${nd(x-70,y+88,'需求')+nd(x+40,y+165,'規格')}<div style="position:absolute;z-index:1;left:${x}px;top:${y}px;width:146px;height:58px;border:2px solid var(--g);border-radius:9px;background:#fff;display:grid;place-content:center;line-height:1.6"><div>${q<2?sR:sS}</div></div>${real(ep(`left:${X}px;top:${Y}px;width:${W}px;height:${H}px`,md,{ed:1}))}`,720,320,.236)};
+const smap=nd=>{const n=(x,y,s,c='')=>`<div style="position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,-50%);padding:4px 9px;border:1.2px solid #dedcd6;border-radius:7px;background:#fff;font-size:12px;white-space:nowrap;${c}">${s}</div>`,l=(x,y,X,Y)=>`<path d="M${x} ${y}C${(x+X)/2} ${y} ${(x+X)/2} ${Y} ${X} ${Y}" stroke="#a8a59c" stroke-width="1.5" fill="none"/>`;
+return `<svg class="w">${l(110,250,180,180)+l(110,250,180,340)+l(180,180,215,140)+l(180,180,270,262)+l(180,340,270,310)+l(180,340,270,372)}</svg>`+n(100,250,'專案規劃','background:#2b2a27;color:#fff;border:0;font-weight:700;padding:7px 11px')+n(180,180,'需求')+n(180,340,'設計')+n(270,262,'規格')+n(270,310,'原型')+n(270,372,'配色')+`<div style="position:absolute;left:215px;top:110px;width:130px;height:60px;border:2px solid var(--g);border-radius:9px;background:#fff;display:grid;place-content:center;font-size:13px;line-height:1.6;z-index:1"><div>${nd==='渲染結果'?sR:sS}</div></div>`};
+/** 左邊大範例中面板的位置：[x, y, 寬, 高]（縮小成 0.7 倍），mx 為心智圖往右移的距離 */
+const BG={節點右邊:[357,104,380,300],節點下方:[215,184,380,300],下方:[12,368,1022,300],右側:[462,12,380,808],左側:[12,12,380,808,290],浮動:[404,80,380,460]};
+const big=w=>{const c=WS.find(x=>x[0]===w),[x,y,W,H,mx=0]=BG[w.split('，')[0]];return `<div class="stg" style="width:740px;height:590px;flex:none;overflow:hidden"><div style="position:absolute;inset:0;left:${mx}px">${smap(w.startsWith('節點')?'渲染結果':'原始碼')}</div><div style="position:absolute;z-index:2;left:${x}px;top:${y}px">${sml(real(ep(`left:0;top:0;width:${W}px;height:${H}px`,c[1],{ed:1})),W,H,.7)}</div></div>`};
+const ways=w=>ptop('編輯方式')+`<div style="display:flex;gap:24px;padding:28px 32px">${big(w)}<div style="flex:1;display:grid;grid-template-columns:repeat(2,1fr);gap:9px 12px;align-content:start">${WS.map((c,q)=>pick1(c[0],c[0]===w,wimg(c,q),75)).join('')}</div></div></div>`;
+/** 手機的面板固定全螢幕，卡片只有顯示方式不同；範例在上方，卡片在下方 */
+const waysm=w=>ptop('編輯方式','',1)+`<div class="stg" style="margin:12px;height:440px;flex:none"><div style="position:absolute;left:50%;top:14px;margin-left:-115px;width:231px;height:412px;border:2px solid var(--g);border-radius:16px;background:#fff;overflow:hidden">${sml(real(mob(w)),372,664,.614)}</div></div><div style="background:#fff;border-top:1px solid var(--line);flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px;align-content:start">${['原始碼','上下','左右'].map(md=>pick1(md,md===w,sml(real(mob(md)),372,664,.295),108)).join('')}</div></div>`;
 const edge=st=>ep(st,'原始碼',{ed:1});
 const DS=[
 
@@ -497,8 +502,10 @@ const DS=[
 ['203. 靠近下緣：編輯前','位置選「節點下方」，「訪談」下面放不下面板',bg()+tree(568,430)+abar(683,366)],
 ['204. 靠近下緣：編輯後','畫布自動往上移，節點和面板都看得到；節點之間的位置不變',bg()+tree(568,132)+abar(683,76,'編輯')+edge('left:568px;top:320px;width:600px;height:320px')],
 ['210. 設定：編輯方式的入口','在「畫面」裡按「編輯方式」，開啟畫面 205；右邊寫出目前的選擇',spg(0,sv().replace(/(<div style="display:flex;align-items:center;min-height:46px[^>]*><span style="flex:none">進入編輯時縮放)/,li('編輯方式',`<span class="mu" style="display:flex;align-items:center;gap:6px">右側，左右${k('nx')}</span>`)+'$1')+sk)],
-['205. 編輯方式','一張卡片就是一種完整的編輯方式，點一下就選好，沒有其他條件要設定；修改立即生效（預設值待確認）',ways('右側，左右')]];
-const MS=[['192. 手機：原始碼','功能按鈕在標題列下方，不再貼著鍵盤（待確認）',mob('原始碼')],['193. 手機：上下','上面原始碼、下面渲染結果',mob('上下')],['194. 手機：左右','每一邊約 186px（待確認要不要提供）',mob('左右')],['211. 手機：編輯方式','面板固定佔滿畫面，三張卡片只有顯示方式不同',waysm('原始碼')]];
+['205. 編輯方式：選「右側，左右」','右邊一張卡片就是一種完整的編輯方式，點一下就選好；左邊的範例跟著改變，顯示實際的樣子（預設值待確認）',ways('右側，左右')],
+['208. 編輯方式：選「節點右邊」','左邊的範例換成面板在節點右邊，節點顯示渲染結果',ways('節點右邊')],
+['209. 編輯方式：選「左側，上下」','左邊的範例換成面板在左側，上面原始碼、下面渲染結果',ways('左側，上下')]];
+const MS=[['192. 手機：原始碼','功能按鈕在標題列下方，不再貼著鍵盤（待確認）',mob('原始碼')],['193. 手機：上下','上面原始碼、下面渲染結果',mob('上下')],['194. 手機：左右','每一邊約 186px（待確認要不要提供）',mob('左右')],['211. 手機：編輯方式','面板固定佔滿畫面，卡片只有顯示方式不同；點卡片時上面的範例跟著改變',waysm('上下')]];
 B.insertAdjacentHTML('beforeend',DS.map(([c,u,h])=>cell(c,u,h,'')).join('')+`<div class="mob">${MS.map(([c,u,h])=>cell(c,u,h,'m')).join('')}</div>`);}
 </script><script>
 /** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
@@ -509,7 +516,7 @@ const GROUPS=[
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
 ['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
 ['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
-['選擇編輯方式（評估中）',[184,185,187,188,189,190,191,195,196,197,198,199,200,201,202,203,204,210,205],[192,193,194,211]],
+['選擇編輯方式（評估中）',[184,185,187,188,189,190,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209],[192,193,194,211]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
 ['樣式與關聯線',[26,32,33,34,42,170,171,159,160,35],[28,163,57,41]],
