@@ -1,6 +1,6 @@
 ---
 name: batch-code-review
-description: 對一個批次 PR 的程式差異做 code review，找出 bug、重複程式、分層與規範問題，驗證後建立 issue 等待使用者指示。只審查、不修改程式。批次 PR 開好後由 code review 子對話執行，或使用者要求審查某個批次 PR 時使用。
+description: 對一個批次 PR 的程式差異做 code review，找出 bug、重複程式、分層與規範問題，驗證後建立 issue 等待使用者指示。只審查、不修改程式。只在使用者要求對批次 PR 做 code review 時使用，不主動執行。
 argument-hint: <PR 編號>
 ---
 
