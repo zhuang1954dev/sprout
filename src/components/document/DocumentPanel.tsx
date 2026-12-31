@@ -72,7 +72,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
   /** 以目前的文字更新心智圖；不能更新時回傳原因 */
   const preview = (): string | null => {
     clearTimeout(timer.current)
-    const parse = (markdown: string) => parseMarkdownDoc(restoreCanvasLinks(markdown, savedFile(store.getState())), images.current)
+    const parse = (markdown: string) => parseMarkdownDoc(restoreCanvasLinks(markdown, savedFile(store.getState())), images.current, { keepBlankLines: true })
     const tree = parse(text.current)
     if (!tree) return EMPTY_TEXT
     source.current ??= doc && parse(doc.text)

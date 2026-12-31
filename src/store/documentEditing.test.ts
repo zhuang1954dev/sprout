@@ -132,15 +132,16 @@ describe('修改整張 Markdown', () => {
     expect(await titles()).toEqual(['根', '甲'])
   })
 
-  it('沒有改到的節點維持原樣，包含 Markdown 寫不出來的空行與行首空白（#669）', () => {
+  it('沒有改到的節點維持原樣，包含 Markdown 寫不出來的行首空白；有改到的也保留空行（#669、#676）', () => {
     const { store, canvas, idOf } = setup('# 根\n\n## 甲\n\n## 乙\n')
+    const keep = { keepBlankLines: true }
     const id = idOf('甲')!
     store.updateContent(id, [{ type: 'text', text: ' 前端\n\n下段' }])
     const { text, images } = toCanvasMarkdown(currentFile(store.getState()), canvas())
-    const source = parseMarkdownDoc(text, images)!
+    const source = parseMarkdownDoc(text, images, keep)!
     const edit = (next: string) => {
       store.startDocument()
-      store.previewDocument(parseMarkdownDoc(next, images)!, source)
+      store.previewDocument(parseMarkdownDoc(next, images, keep)!, source)
       store.commitDocument()
     }
     const before = canvas().nodes[id]
@@ -149,6 +150,6 @@ describe('修改整張 Markdown', () => {
     expect(canvas().nodes[id]).toEqual(before)
     store.undo()
     edit(text.replace('下段', '下段改'))
-    expect(plainText(canvas().nodes[id].content)).toBe('前端\n下段改')
+    expect(plainText(canvas().nodes[id].content)).toBe('前端\n\n下段改')
   })
 })

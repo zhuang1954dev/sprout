@@ -443,3 +443,73 @@ describe('外部 Markdown 的其他寫法', () => {
     expect(parseMarkdownDoc('# \\$a![圖片 40x20](images/1.png)b\\$', images)!.content).toEqual([text('$a'), image('a'), text('b$')])
   })
 })
+
+describe('節點內容中的空行（#676）', () => {
+  const keep = { keepBlankLines: true }
+  const contents = (markdown: string) => {
+    const tree = parseMarkdownDoc(markdown, [], keep)!
+    return [tree.content, ...tree.children.map((child) => child.content)]
+  }
+  const roundTrip = (content: string) => {
+    const doc = toMarkdownDoc(build([[text('根')], [[[text(content)], [[[text('子')], []]]], [[text('後')], []]]]))
+    const tree = parseMarkdownDoc(doc.text, doc.images, keep)!
+    expect(tree.children).toHaveLength(2)
+    expect(tree.children[0].children).toHaveLength(1)
+    return tree.children[0].content
+  }
+
+  it('照樣寫出空行，修改其他行後空行仍在', () => {
+    const doc = toMarkdownDoc(build([[text('根')], [[[text('前端\n第一段\n\n第二段')], []]]]))
+    expect(doc.text).toBe('# 根\n\n## 前端\n第一段\n\n第二段\n')
+    expect(contents(doc.text.replace('第一段', '第一段A'))[1]).toEqual([text('前端\n第一段A\n\n第二段')])
+  })
+
+  it.each([
+    '前端\n\n下段',
+    '甲\n\n\n\n乙\n\n丙',
+    '甲\n\n```\na\n\n\nb\n\n```\n\n乙',
+    '甲\n```\na\n```\n\n```\nb\n```',
+    '甲\n1. 一\n\n2. 二',
+    '甲\n\n- 項目\n\n# 井字',
+  ])('轉成 Markdown 再轉回來內容不變：%j', (content) => {
+    expect(roundTrip(content)).toEqual([text(content)])
+  })
+
+  it('第 6 層以下的清單項目也保留', () => {
+    const spec = chain(7)
+    let level = spec
+    while (level[1].length > 0) level = level[1][0]
+    level[0] = [text('底\n一\n\n二\n```\na\n\nb\n```\n\n三')]
+    const doc = toMarkdownDoc(build(spec))
+    expect(doc.text).toContain('  - 底\n    一\n\n    二\n')
+    let node = parseMarkdownDoc(doc.text, [], keep)!
+    while (node.children.length > 0) node = node.children[0]
+    expect(node.content).toEqual(level[0])
+  })
+
+  it('節點之間、內容最後與備註前後的空行不算內容', () => {
+    expect(contents('\n\n# 根\n\n\n## 甲\n\n\n## 乙\n\n')).toEqual([[text('根')], [text('甲')], [text('乙')]])
+    const noted = parseMarkdownDoc('# 根\n一\n\n> 備\n>\n> 註\n\n二\n\n三', [], keep)!
+    expect([noted.content, noted.note]).toEqual([[text('根\n一\n二\n\n三')], [text('備\n\n註')]])
+    const listed = parseMarkdownDoc('# 根\n\n- 甲\n\n- 乙\n\n  - 丙\n\n    段落\n\n- 丁', [], keep)!
+    expect(listed.children.map((child) => child.content)).toEqual([[text('甲')], [text('乙')], [text('丁')]])
+    expect(listed.children[1].children[0].content).toEqual([text('丙\n\n段落')])
+    const afterNote = parseMarkdownDoc('# 根\n- 甲\n  > 備註\n- 乙\n\n  段落', [], keep)!
+    expect(afterNote.children[1].content).toEqual([text('乙\n\n段落')])
+    const canvas = build([[text('根\n一\n\n')], [[[text('甲')], []]]])
+    expect(toMarkdownDoc(canvas).text).toBe('# 根\n一\n\n## 甲\n')
+  })
+
+  it('空標題、空一行再接程式碼區塊：第一行就是程式碼區塊', () => {
+    expect(contents('#\n\n```\na\n```')).toEqual([[text('```\na\n```')]])
+  })
+
+  it('公式不跨過空行', () => {
+    expect(contents('# 根\n$$\na\n\nb\n$$\n')).toEqual([[text('根\n$$\na\n\nb\n$$')]])
+    expect(contents('# 根\n\\$\\$\na\n\nb\n\\$\\$\n')).toEqual([[text('根\n$$\na\n\nb\n$$')]])
+  })
+
+  it('沒有啟用時略過空行，與原本相同', () => {
+    expect(parseMarkdownDoc('# 根\n\n一\n\n\n二\n\n```\na\n\nb\n```\n\n三', [])!.content).toEqual([text('根\n一\n二\n```\na\n\nb\n```\n三')])
+  })
+})
