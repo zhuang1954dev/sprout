@@ -25,7 +25,7 @@ const navItem =
 export function SettingsPage({ onBack }: { onBack: () => void }) {
   const scroller = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<SettingsSection, HTMLElement>())
-  const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const saving = useRef<{ timer: ReturnType<typeof setTimeout>; id: SettingsSection } | null>(null)
   const [current, setCurrent] = useState(() => positionStorage.get())
   const group = SETTINGS_GROUPS.find(({ sections }) => sections.some(({ id }) => id === current))!
 
@@ -39,15 +39,25 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   useLayoutEffect(() => {
     const section = sections.current.get(positionStorage.get())
     if (section) scroller.current!.scrollTop = section.offsetTop
-    return () => clearTimeout(saving.current)
+    return () => {
+      // 捲動後馬上離開時，立即寫入還沒儲存的段落
+      if (!saving.current) return
+      clearTimeout(saving.current.timer)
+      positionStorage.set(saving.current.id)
+      saving.current = null
+    }
   }, [])
 
   const onScroll = () => {
     const tops = SETTINGS_SECTIONS.map((id) => ({ id, top: sections.current.get(id)!.offsetTop }))
     const next = sectionAt(tops, scroller.current!.scrollTop + REACHED)!
     setCurrent(next)
-    clearTimeout(saving.current)
-    saving.current = setTimeout(() => positionStorage.set(next), SAVE_DELAY)
+    if (saving.current) clearTimeout(saving.current.timer)
+    const save = () => {
+      positionStorage.set(next)
+      saving.current = null
+    }
+    saving.current = { timer: setTimeout(save, SAVE_DELAY), id: next }
   }
 
   /** 最後一段至少佔滿一個畫面，點最後的分類時也能捲到最上面 */

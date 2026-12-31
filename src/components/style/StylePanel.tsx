@@ -36,7 +36,8 @@ interface Props {
 }
 
 const VARIANTS: Record<Props['variant'], string> = {
-  beside: 'absolute z-5 cursor-default touch-auto rounded-xl border border-line shadow-panel',
+  // 位置選單展開時，要在面板寬度的拖曳線（z-10）上面
+  beside: 'absolute z-5 has-[[role=dialog]]:z-12 cursor-default touch-auto rounded-xl border border-line shadow-panel',
   docked: 'min-h-0 flex-2 not-first:border-t not-first:border-t-line-soft',
   sheet: 'absolute inset-x-0 bottom-0 z-21 max-h-[calc(var(--app-height,100vh)*0.6)] rounded-t-xl border-t border-t-line pb-3 shadow-panel-up',
 }
@@ -91,7 +92,7 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
       // 編輯中按面板的按鈕時，焦點留在編輯區
       onMouseDown={(e) => !(e.target as Element).closest(NATIVE_CONTROL) && e.preventDefault()}
     >
-      <div className="flex h-11.5 flex-none items-center gap-0.5 border-b border-b-line px-1.5">
+      <div className="@container flex h-11.5 flex-none items-center gap-0.5 border-b border-b-line px-1.5">
         {grouped && !showAll ? (
           STYLE_GROUPS.map(({ group, label, icon }) => (
             <ActionButton key={group} icon={icon} label={label} layout="tab" pressed={view.group === group} onClick={() => view.setGroup(group)} />
@@ -115,7 +116,7 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
           </>
         )}
       </div>
-      <div className={`min-h-0 overflow-y-auto pt-1 pb-1.5 ${variant === 'sheet' ? 'box-border min-h-37 pb-0' : ''}`}>
+      <div className="min-h-0 overflow-y-auto pt-1 pb-1.5">
         {item?.note !== undefined && <TargetSwitch itemLabel={relation ? '關聯線' : '節點'} value={note ? 'note' : 'item'} onChange={view.setTarget} />}
         {!item && <p className="m-0 px-3.5 pt-2 text-13 text-subtle">請先選取節點</p>}
         <fieldset disabled={!item} className="contents">
@@ -124,7 +125,8 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
           ) : showAll ? (
             <StyleGroupList>{(_, group) => rows(group)}</StyleGroupList>
           ) : (
-            rows(view.group)
+            // 手機四組的高度相同（以最多的三列為準），切換時面板不跳動
+            <div className={variant === 'sheet' ? 'min-h-34.5' : ''}>{rows(view.group)}</div>
           )}
         </fieldset>
         {note && <p className="m-0 px-3.5 pt-1 text-12 text-muted">「預設」沿用備註類型的樣式（在「設定」的「備註類型」調整）。</p>}

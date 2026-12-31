@@ -12,7 +12,7 @@ interface Props {
   ref?: Ref<HTMLButtonElement>
   /** 滑鼠停留時的說明；省略時同 label */
   title?: string
-  /** icon：只有圖示；iconNarrow：只有圖示，手機較窄；iconOnMobile：手機只有圖示；iconOnMedium：視窗較窄時只有圖示，手機照常顯示文字；iconOnSmall：視窗較窄與手機都只有圖示；stack：圖示在文字上方（手機底部的動作列）；tab：面板標題列的分組 */
+  /** icon：只有圖示；iconNarrow：只有圖示，手機較窄；iconOnMobile：手機只有圖示；iconOnMedium：視窗較窄時只有圖示，手機照常顯示文字；iconOnSmall：視窗較窄與手機都只有圖示；stack：圖示在文字上方（手機底部的動作列）；tab：面板標題列的分組，標題列（@container）較窄時只有圖示 */
   layout?: 'row' | 'icon' | 'iconNarrow' | 'iconOnMobile' | 'iconOnMedium' | 'iconOnSmall' | 'stack' | 'tab'
   /** 目前開啟或套用中：以底色標示 */
   active?: boolean
@@ -44,6 +44,7 @@ const HIDE_LABEL: Partial<Record<NonNullable<Props['layout']>, string>> = {
   iconOnMobile: 'mobile:hidden',
   iconOnMedium: 'min-[641px]:max-[900px]:hidden',
   iconOnSmall: 'max-[900px]:hidden',
+  tab: 'min-[641px]:@max-[378px]:hidden',
 }
 
 /** 整頁與動作列的按鈕：圖示加文字 */

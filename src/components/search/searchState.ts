@@ -44,6 +44,11 @@ export const CLOSED_SEARCH: SearchState = {
   link: null,
 }
 
+/** 結束搜尋；保留 focusRequest，游標不會再移到輸入框 */
+export function withClosed(state: SearchState): SearchState {
+  return { ...CLOSED_SEARCH, focusRequest: state.focusRequest }
+}
+
 /** 修改關鍵字或標籤：展開清單，從第一個符合的項目重新開始 */
 export function withQuery(state: SearchState, query: SearchQuery): SearchState {
   return { ...state, open: true, query, expanded: true, activeRow: null, visitedId: null }
@@ -57,5 +62,5 @@ export function withLinkPick(state: SearchState, link: LinkPick): SearchState {
 /** 切換畫布（sameFile）或開啟其他檔案後：保留關鍵字並馬上列出結果；標籤屬於檔案，開啟其他檔案時取消勾選 */
 export function searchInOtherCanvas(state: SearchState, sameFile: boolean): SearchState {
   const query = sameFile ? state.query : { ...state.query, tagIds: [] }
-  return state.open && !state.link && isSearchActive(query) ? { ...withQuery(state, query), tagMenu: false } : CLOSED_SEARCH
+  return state.open && !state.link && isSearchActive(query) ? { ...withQuery(state, query), tagMenu: false } : withClosed(state)
 }

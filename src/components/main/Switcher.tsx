@@ -23,6 +23,8 @@ interface Props {
   folders: FolderSession
   anchor: RefObject<HTMLElement | null>
   onOpenFile: (id: string) => void
+  /** 改完畫布名稱，清單仍開著 */
+  onRenamed: () => void
   onClose: () => void
 }
 
@@ -63,7 +65,7 @@ function Row({ icon, name, current, renaming, onSelect, children }: { icon: Icon
 }
 
 /** 按名稱旁的箭頭展開：切換最近的檔案，切換、新增、改名與刪除畫布 */
-export function Switcher({ store, session, folders, anchor, onOpenFile, onClose }: Props) {
+export function Switcher({ store, session, folders, anchor, onOpenFile, onRenamed, onClose }: Props) {
   const state = useEditorState(store)
   const file = currentFile(state)
   const canvas = currentCanvas(state)
@@ -78,8 +80,9 @@ export function Switcher({ store, session, folders, anchor, onOpenFile, onClose 
   return (
     <>
       <DropMenu label="檔案與畫布" anchor={anchor} onClose={onClose} className="w-125 mobile:right-3 mobile:w-auto">
-        <div className="flex min-h-0 mobile:flex-col-reverse mobile:overflow-y-auto">
-          <section aria-label="最近的檔案" className="min-h-0 min-w-0 flex-1 overflow-y-auto border-r border-r-line p-2 mobile:flex-none mobile:overflow-visible mobile:border-r-0 mobile:pt-0">
+        {/* 手機畫布在上、檔案在下；以 order 調整順序，打開時從最上面開始 */}
+        <div className="flex min-h-0 mobile:flex-col mobile:overflow-y-auto">
+          <section aria-label="最近的檔案" className="min-h-0 min-w-0 flex-1 overflow-y-auto border-r border-r-line p-2 mobile:order-last mobile:flex-none mobile:overflow-visible mobile:border-r-0 mobile:pt-0">
             <h2 className="m-0 flex h-9 items-center px-3 text-12 font-normal text-subtle mobile:border-t mobile:border-t-line">最近的檔案</h2>
             <ul className="m-0 list-none p-0">
               {recent.map((item) => (
@@ -125,6 +128,7 @@ export function Switcher({ store, session, folders, anchor, onOpenFile, onClose 
                         onDone={(title) => {
                           setRenaming(null)
                           if (title) renameCanvas(store, item.id, title)
+                          onRenamed()
                         }}
                       />
                     ) : undefined

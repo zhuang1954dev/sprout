@@ -1,6 +1,6 @@
 import { DEFAULT_PALETTE } from '../core/palette'
-import { IDBFactory } from 'fake-indexeddb'
-import { describe, expect, it } from 'vitest'
+import { IDBFactory, IDBObjectStore, IDBTransaction } from 'fake-indexeddb'
+import { describe, expect, it, vi } from 'vitest'
 import { addChild, createFile, replaceCanvas, updateContent } from '../core/operations'
 import { createFolder, moveFileToFolder, setFilePinned } from '../core/folders'
 import { createIndexedDbStorage } from './indexedDbStorage'
@@ -257,5 +257,42 @@ describe('同步紀錄', () => {
     const file = setFilePinned(moveFileToFolder(sampleFile('主題', 100), 'f1', 500), true, 600)
     await storage.saveFile(file)
     expect(await storage.listFiles()).toEqual([{ id: file.id, title: '主題', updatedAt: 100, folderId: 'f1', pinned: true }])
+  })
+})
+
+describe('離開頁面時存檔（#644）', () => {
+  /** 離開頁面後不會再收到讀取的結果，寫入必須在當下就全部送出 */
+  const saveOnLeave = async (storage: ReturnType<typeof setup>['storage'], file: ReturnType<typeof sampleFile>) => {
+    const get = vi.spyOn(IDBObjectStore.prototype, 'get')
+    const commit = vi.spyOn(IDBTransaction.prototype, 'commit')
+    await storage.saveFile(file)
+    const calls = [get.mock.calls.length, commit.mock.calls.length]
+    vi.restoreAllMocks()
+    return calls
+  }
+
+  it('讀取過的檔案存檔時不必先讀取，並立即送出；同步紀錄的上次同步版本不變', async () => {
+    const { factory, storage } = setup()
+    const file = sampleFile('主題', 100)
+    await storage.saveFile(file)
+    await storage.markSynced(file)
+    const reopened = createIndexedDbStorage(factory, 'test')
+    await reopened.getFile(file.id)
+    const edited = { ...file, title: '改名', updatedAt: 200 }
+    expect(await saveOnLeave(reopened, edited)).toEqual([0, 1])
+    expect(await reopened.getFile(file.id)).toEqual(edited)
+    expect(await reopened.listSyncRecords()).toEqual([{ fileId: file.id, base: file, pending: true, deleted: false }])
+  })
+
+  it('存檔、上傳完成後再存檔時，使用最新的上次同步版本', async () => {
+    const { storage } = setup()
+    const file = sampleFile('主題', 100)
+    await storage.saveFile(file)
+    const synced = { ...file, updatedAt: 200 }
+    await Promise.all([storage.markSynced(synced), storage.saveFile({ ...file, updatedAt: 300 })])
+    expect(await storage.listSyncRecords()).toEqual([{ fileId: file.id, base: synced, pending: true, deleted: false }])
+    await storage.forget(file.id)
+    await storage.saveFile(file)
+    expect(await storage.listSyncRecords()).toEqual([{ fileId: file.id, base: undefined, pending: true, deleted: false }])
   })
 })

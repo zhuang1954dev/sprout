@@ -31,6 +31,8 @@ interface Props {
   tags: readonly StyledTag[]
   /** 電腦放不下輸入框：沒有使用時縮成「搜尋」按鈕 */
   compact: boolean
+  /** 縮成的按鈕只有圖示 */
+  iconOnly?: boolean
   onVisit: (hit: SearchHit) => void
   /** 收合時換到上一個、下一個 */
   onStep: (offset: 1 | -1) => void
@@ -48,7 +50,7 @@ const scrolling = 'overflow-y-auto p-2'
 
 /** 下方的輸入框：找節點、關聯線、檔案，或執行動作；清單往上展開 */
 export function SearchBox(props: Props) {
-  const { store, search, onSearchChange, rows, activeRow, count, index, tags, compact, onVisit, onStep, onClose, link, listRef, className, style } = props
+  const { store, search, onSearchChange, rows, activeRow, count, index, tags, compact, iconOnly, onVisit, onStep, onClose, link, listRef, className, style } = props
   const { open, query, expanded, tagMenu, focusRequest } = search
   const shortcuts = useShortcutKeys()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -145,6 +147,7 @@ export function SearchBox(props: Props) {
           icon="search"
           label="搜尋"
           title={withKey('搜尋', shortcuts, 'search')}
+          layout={iconOnly ? 'icon' : 'row'}
           onClick={() => onSearchChange((prev) => ({ ...prev, open: true, focusRequest: prev.focusRequest + 1 }))}
         />
       </div>

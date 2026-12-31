@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
 import type { Segment, TextAlign } from '../core/model'
@@ -19,7 +19,9 @@ import {
   currentDraft,
   escapeEditing,
   focusEditor,
+  focusEditing,
   focusNodeEditor,
+  keepCaretInNode,
   publishDraft,
   registerEscapeLayer,
   registerFocusTarget,
@@ -88,8 +90,11 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
   const setMode = (next: EditPanelMode) => {
-    // 原始碼區要隱藏時，焦點先回到節點，不結束編輯（手機的節點在面板下方，不取得焦點）
-    if (next === 'render' && !isMobile()) focusNodeEditor(ref.current)
+    // 原始碼區要隱藏時，游標先回到節點的相同位置，不結束編輯（手機的節點在面板下方，不取得焦點）
+    if (next === 'render') {
+      if (isMobile()) keepCaretInNode()
+      else focusNodeEditor(ref.current)
+    }
     saveMode(next)
   }
 
@@ -212,19 +217,28 @@ function useImageTools(content: Segment[], visible: boolean) {
   const segment = at === null || !visible ? undefined : content[at]
   const picked = segment?.type === 'image' ? segment : undefined
   const open = picked !== undefined
+  const close = useCallback(() => {
+    setAt(null)
+    // 電腦拖過寬度滑桿後，游標回到編輯區
+    if (!isMobile()) focusEditing()
+  }, [])
   useEffect(() => {
     const order = imageOrder(content)
     pane.current?.querySelectorAll('.mind-image').forEach((element, n) => element.toggleAttribute('data-picked', open && order[n] === at))
   })
-  useEffect(() => (open ? registerEscapeLayer(() => setAt(null)) : undefined), [open])
+  useEffect(() => (open ? registerEscapeLayer(close) : undefined), [open, close])
   return {
     pane,
     at,
     picked,
     preview,
     setPreview,
-    onClick: (e: MouseEvent<HTMLElement>) => setAt(clickedImage(e.currentTarget, e.target, content, imageOrder(content))),
-    close: () => setAt(null),
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      const clicked = clickedImage(e.currentTarget, e.target, content, imageOrder(content))
+      if (clicked === null && open) close()
+      else setAt(clicked)
+    },
+    close,
   }
 }
 

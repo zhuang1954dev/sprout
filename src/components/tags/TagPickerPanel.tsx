@@ -99,9 +99,9 @@ export function TagPickerPanel({ store, picker, variant, style, onManage, onClos
             <TagNameInput
               value={picker.input}
               placeholder="輸入標籤名稱"
-              disabled={picker.full}
+              full={picker.full}
               aria-invalid={picker.error !== null}
-              className="box-border h-11 min-w-0 flex-1 rounded-lg border border-line bg-white px-3 font-family-inherit text-16 text-ink outline-none placeholder:text-subtle focus:border-accent disabled:bg-tile disabled:placeholder:text-faint enabled:aria-invalid:border-danger"
+              className="box-border h-11 min-w-0 flex-1 rounded-lg border border-line bg-white px-3 font-family-inherit text-16 text-ink outline-none placeholder:text-subtle focus:border-accent read-only:bg-tile read-only:placeholder:text-faint not-read-only:aria-invalid:border-danger"
               onChange={picker.setInput}
               onSubmit={picker.submit}
             />

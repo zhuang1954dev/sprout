@@ -69,6 +69,8 @@ let focused: InputEditor | null = null
 export interface FocusTarget {
   selection(): [number, number]
   focusAt(start: number, end: number): void
+  /** 只記下選取範圍，不取得焦點 */
+  keepSelection?(start: number, end: number): void
 }
 
 export type FocusSide = 'node' | 'panel'
@@ -309,7 +311,13 @@ export function currentDraft(): Segment[] | null {
   return active ? draft : null
 }
 
-/** 焦點在 container 內時移回節點編輯器（例如要隱藏面板的輸入區時），不結束編輯 */
+/** 手機要隱藏面板的輸入區時：節點編輯器記下相同的游標位置，不取得焦點（不跳出鍵盤），之後的插入在這個位置 */
+export function keepCaretInNode() {
+  const selection = inputEditor()?.selection?.()
+  if (selection) focusTargets.node?.keepSelection?.(...selection)
+}
+
+/** 焦點在 container 內時移回節點編輯器（例如要隱藏面板的輸入區時），游標位置不變，不結束編輯 */
 export function focusNodeEditor(container: Element | null) {
-  if (container?.contains(document.activeElement)) document.querySelector<HTMLElement>('.mind-editor')?.focus({ preventScroll: true })
+  if (container?.contains(document.activeElement) && !moveFocus('panel', 'node')) document.querySelector<HTMLElement>('.mind-editor')?.focus({ preventScroll: true })
 }

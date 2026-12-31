@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Edit } from '../editTracker'
 import type { EditState } from '../../core/editStep'
 import { plainText } from '../../core/content'
+import type { ClipNode } from '../../core/clipboardTree'
 import type { ImageSegment } from '../../core/model'
 import { NODE_LIMIT_TEXT } from '../../core/nodeLimit'
 import { EMPTY_TEXT_HISTORY, moveText, recordText } from '../../core/textHistory'
@@ -54,6 +55,8 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
   const editor = useRef<DocumentEditorHandle>(null)
   const text = useRef('')
   const images = useRef<DocImage[]>([])
+  /** 修改前的 Markdown 轉成的節點樹，用來判斷哪些節點沒有改到 */
+  const source = useRef<ClipNode | null>(null)
   const history = useRef(EMPTY_TEXT_HISTORY)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [problem, setProblem] = useState<string | null>(null)
@@ -62,15 +65,18 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
     if (!doc) return
     text.current = doc.text
     images.current = doc.images
+    source.current = null
     history.current = EMPTY_TEXT_HISTORY
   }, [doc])
 
   /** 以目前的文字更新心智圖；不能更新時回傳原因 */
   const preview = (): string | null => {
     clearTimeout(timer.current)
-    const tree = parseMarkdownDoc(restoreCanvasLinks(text.current, savedFile(store.getState())), images.current)
+    const parse = (markdown: string) => parseMarkdownDoc(restoreCanvasLinks(markdown, savedFile(store.getState())), images.current)
+    const tree = parse(text.current)
     if (!tree) return EMPTY_TEXT
-    return store.previewDocument(tree) ? null : LIMIT_TEXT
+    source.current ??= doc && parse(doc.text)
+    return store.previewDocument(tree, source.current ?? undefined) ? null : LIMIT_TEXT
   }
   const schedule = () => {
     clearTimeout(timer.current)

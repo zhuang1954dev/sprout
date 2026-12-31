@@ -200,6 +200,13 @@ export function createActions(
     unitsAt(root(), range.endContainer, range.endOffset),
   ]
 
+  const rangeOf = (start: number, end: number): Range => {
+    const range = rangeAtUnits(root(), start)
+    const until = rangeAtUnits(root(), end)
+    range.setEnd(until.startContainer, until.startOffset)
+    return range
+  }
+
   /** 套用文字修改（以「\n」開頭的插入用換行指令，維持換行的 DOM），游標移到 caret */
   const apply = (result: AutoNumberResult) => {
     for (const { at, remove, insert } of [...result.edits].reverse()) {
@@ -233,7 +240,10 @@ export function createActions(
   /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */
   const applyEdit = ({ from, to, insert, caret }: TextEdit, kind: EditKind) => {
     if (done) return
+    // 取得焦點時瀏覽器會把游標放到最前面；先放回原本的位置，復原時才會回到這裡
+    const range = currentRange()
     root().focus({ preventScroll: true })
+    placeCaretAt(range)
     if (from === to && insert === '') placeCaretAt(rangeAtUnits(root(), caret))
     else tracker.operate(kind, () => apply({ edits: [{ at: from, remove: to - from, insert }], caret }))
     revealRange(root(), currentRange())
@@ -257,9 +267,15 @@ export function createActions(
       if (once) done = true
       onCommit(textToFormula(read()))
     },
-    /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
+    /** 以新內容取代編輯器的內容（例如在渲染結果調整圖片之後），游標留在相同的位置 */
     reset(content: Segment[]) {
+      const [start, end] = units(currentRange())
+      const selection = window.getSelection()
+      const selected = selection?.rangeCount && root().contains(selection.getRangeAt(0).startContainer)
       replace(content)
+      // 沒有焦點時瀏覽器的選取範圍會落在最前面，清除後改用記下的位置
+      if (selected && document.activeElement !== root()) selection.removeAllRanges()
+      placeCaretAt(rangeOf(start, end))
       tracker.reset()
       show(read())
     },
@@ -379,10 +395,11 @@ export function createActions(
     /** 取得焦點並選取指定範圍（編輯器單位） */
     focusAt(start: number, end: number) {
       root().focus({ preventScroll: true })
-      const range = rangeAtUnits(root(), start)
-      const until = rangeAtUnits(root(), end)
-      range.setEnd(until.startContainer, until.startOffset)
-      placeCaretAt(range)
+      placeCaretAt(rangeOf(start, end))
+    },
+    /** 只記下選取範圍（編輯器單位），下次取得焦點或插入時使用 */
+    keepSelection(start: number, end: number) {
+      placeCaretAt(rangeOf(start, end))
     },
     /** 在游標位置插入內容（例如工具列加入的圖片）；焦點先回到編輯器 */
     insertContent(content: Segment[]) {

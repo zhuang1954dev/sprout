@@ -28,7 +28,7 @@ import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
 import { defaultTagTypeId, tagTypesOf, typeOfTag } from '../core/tagTypes'
 import type { CanvasTarget } from '../core/linkSyntax'
-import { canvasLinkUrl, formatLink, parseCanvasLink } from '../core/linkSyntax'
+import { canvasLinkUrl, formatLink, parseCanvasLink, sourceLinkLabel } from '../core/linkSyntax'
 import type { HitDescription, SearchHit } from '../core/search'
 import { describeNode, isSearchActive, searchCanvas } from '../core/search'
 import { canvasSearchActions } from './search/searchActions'
@@ -38,7 +38,7 @@ import { SearchBox } from './search/SearchBox'
 import { linkRows, rowIdOf, searchRows } from './search/searchRows'
 import { useSearchFiles } from './search/useSearchFiles'
 import type { SearchState } from './search/searchState'
-import { CLOSED_SEARCH, withLinkPick } from './search/searchState'
+import { withClosed, withLinkPick } from './search/searchState'
 import { TagChips } from './TagChips'
 import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
@@ -58,7 +58,7 @@ import {
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
 import type { LinkTarget } from './contentEditor'
-import { contentPosAt } from './contentDom'
+import { contentPosAt, rangeFromPoint } from './contentDom'
 import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
@@ -128,6 +128,8 @@ const BOX_MIN_WIDTH = 340
 /** 畫布比這個窄時，置中按鈕只有圖示，讓輸入框的按鈕放得下 */
 const NARROW_CANVAS = 440
 const BOX_OPEN_WIDTH = 520
+/** 縮成「搜尋」按鈕時的寬度；放不下時只有圖示 */
+const BOX_BUTTON_WIDTH = 86
 const BOX_MARGIN = 16
 const BOX_GAP = 12
 /** 下方的輸入框與點選提示、手機底部的動作列；電腦的左右位置另外計算 */
@@ -408,24 +410,37 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return unregister
   }, [labelEditId, labelSession, store])
 
+  /** 點線上的標籤進入編輯時，游標在標籤文字中的位置；用按鍵進入或點在線上時為 null，放在最後 */
+  const [labelCaret, setLabelCaret] = useState<number | null>(null)
+  const labelCaretAt = (id: string, e: { clientX: number; clientY: number }): number | null => {
+    const text = containerRef.current?.querySelector(`.mind-relation-label[data-relation-id="${id}"] .mind-label-text`)?.firstChild
+    const range = rangeFromPoint(e.clientX, e.clientY)
+    return text && range?.startContainer === text ? range.startOffset : null
+  }
+
   const startLabelEditing = useCallback(
-    (id: string) => {
+    (id: string, caret: number | null = null) => {
       // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
       const current = store.getState().session
       if (current?.target.kind === 'relation' && current.target.id === id) return
       if (linking) return
       commitEditing()
+      setLabelCaret(caret)
       store.startEditingRelation(id)
     },
     [store, linking],
   )
 
   /** 點關聯線或標籤：選取，編輯中時直接換成編輯這條線；手機在同一條線上點兩下進入編輯標籤 */
-  const tapRelation = (id: string, touch: boolean, timeStamp: number) => {
+  const tapRelation = (id: string, touch: boolean, e: { clientX: number; clientY: number; timeStamp: number }) => {
+    const { timeStamp } = e
     if (store.getState().connecting || linking) return
-    if (store.getState().session) {
+    const editing = store.getState().session
+    if (editing) {
+      // 已在編輯這條線時沒有換項目，不用記下位置
+      if (editing.target.id === id) return
       holdItem(id)
-      startLabelEditing(id)
+      startLabelEditing(id, labelCaretAt(id, e))
       return
     }
     const last = lastRelationTapRef.current
@@ -443,12 +458,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     [onSearchChange],
   )
   /** 手機的編輯面板在選節點時隱藏；先顯示回來，才能把游標放回去 */
-  const closeLinkPick = () => flushSync(() => onSearchChange(CLOSED_SEARCH))
+  const closeLinkPick = () => flushSync(() => onSearchChange(withClosed))
   // 回到編輯區輸入時結束選節點
   useEffect(() => {
     if (!linking) return
     const onFocusIn = (e: FocusEvent) => {
-      if ((e.target as Element).closest('.mind-editor, [contenteditable="true"]')) onSearchChange(CLOSED_SEARCH)
+      if ((e.target as Element).closest('.mind-editor, [contenteditable="true"]')) onSearchChange(withClosed)
     }
     document.addEventListener('focusin', onFocusIn)
     return () => document.removeEventListener('focusin', onFocusIn)
@@ -483,7 +498,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return
     }
     const found = hits.find((hit) => hit.id === search.visitedId)
-    onSearchChange(CLOSED_SEARCH)
+    onSearchChange(withClosed)
     const editing = store.getState().session
     if (!editing) return
     if (!found || found.id === editing.target.id) {
@@ -575,7 +590,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       text: link.text,
       defaultText,
       onTextChange: (text) => onSearchChange((prev) => ({ ...prev, link: prev.link && { ...prev.link, text } })),
-      onSubmit: target ? () => replaceLink(() => formatLink(link.text.trim() || defaultText, canvasLinkUrl(target)).replaceAll('$', '\\$')) : undefined,
+      onSubmit: target
+        ? () =>
+            replaceLink(({ label, rawLabel }) => {
+              const url = canvasLinkUrl(target)
+              // 顯示文字沒有改過時沿用原文，保留粗體等格式
+              if (link.text.trim() && link.text === label) return `[${sourceLinkLabel(rawLabel)}](${url})`
+              return formatLink(link.text.trim() || defaultText, url).replaceAll('$', '\\$')
+            })
+        : undefined,
       onRemove: () => replaceLink(({ rawLabel }) => rawLabel),
     }
   }
@@ -950,7 +973,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       const moved = gesture.kind === 'handle' || gesture.moved
       if (e.type === 'pointerup') {
         if (moved && draft?.id === gesture.relationId) store.updateRelation(gesture.relationId, draft.patch)
-        else if (!moved) tapRelation(gesture.relationId, gesture.touch, e.timeStamp)
+        else if (!moved) tapRelation(gesture.relationId, gesture.touch, e)
       }
       gestureRef.current = null
       setDraft(null)
@@ -1194,7 +1217,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onPointerDown={(e) => {
                 relationPointerRef.current = e.pointerType
               }}
-              onClick={(e) => tapRelation(relation.id, relationPointerRef.current === 'touch', e.timeStamp)}
+              onClick={(e) => tapRelation(relation.id, relationPointerRef.current === 'touch', e)}
               onDoubleClick={() => {
                 if (!store.getState().connecting) startLabelEditing(relation.id)
               }}
@@ -1324,7 +1347,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   )
   const [measureZoom, zoomSize] = useElementSize()
   /** 電腦下方的位置：在畫布中間，不蓋住左下角的縮放按鈕；放不下時縮成按鈕，使用中則蓋住縮放按鈕 */
-  const slotPlace = (): { compact: boolean; style?: CSSProperties } => {
+  const slotPlace = (): { compact: boolean; iconOnly?: boolean; style?: CSSProperties } => {
     if (isMobile()) return { compact: false }
     const start = BOX_MARGIN + (zoomSize?.width ?? 0) + BOX_GAP
     const room = size.width - BOX_MARGIN - start
@@ -1334,7 +1357,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return { compact: false, style: { width, left: Math.min(Math.max(start, (size.width - width) / 2), size.width - BOX_MARGIN - width) } }
     }
     if (search.open || picking) return { compact: true, style: { left: BOX_MARGIN, width: Math.min(want, size.width - BOX_MARGIN * 2) } }
-    return { compact: true, style: { left: start } }
+    return { compact: true, iconOnly: start + BOX_BUTTON_WIDTH > size.width - BOX_MARGIN, style: { left: start } }
   }
   const slot = slotPlace()
   /** 手機底部依序為點選提示、面板、動作列、輸入框，一次只顯示一種 */
@@ -1364,12 +1387,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               relation.id === selectedRelationId ? 'text-accent-strong' : 'text-muted'
             }${dimmed(relation.id) ? ' opacity-30' : ''}`}
             style={{ left: at.x, top: at.y - RELATION_LABEL_HEIGHT / 2 }}
-            onDoubleClick={() => {
-              if (!store.getState().connecting) startLabelEditing(relation.id)
+            onDoubleClick={(e) => {
+              if (!store.getState().connecting) startLabelEditing(relation.id, labelCaretAt(relation.id, e))
             }}
           >
             {(relation.label || !noteShown) && (
-              <div className="text-center whitespace-pre">
+              <div className="mind-label-text text-center whitespace-pre">
                 {relation.label}
                 {relation.note && !noteShown && (
                   <NoteIcon
@@ -1424,6 +1447,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             <RelationLabelEditor
               key={labelSession}
               label={shape.relation.label}
+              caret={labelCaret}
               at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
               onFinish={commitEditing}
             />
@@ -1599,6 +1623,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           index={hitIndex}
           tags={sortedTags(currentFile(state)).map((tag) => ({ tag, style: typeOfTag(tagSource, tag).style }))}
           compact={slot.compact}
+          iconOnly={slot.iconOnly}
           onVisit={visitHit}
           onStep={stepHit}
           onClose={closeSearch}

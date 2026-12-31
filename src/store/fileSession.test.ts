@@ -1,5 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { describe, expect, it } from 'vitest'
+import { textContent } from '../core/content'
 import { createFile } from '../core/operations'
 import { createIndexedDbStorage } from '../storage/indexedDbStorage'
 import { createEditorStore, currentFile } from './editorStore'
@@ -169,5 +170,39 @@ describe('fileSession', () => {
     expect(await storage.getFile(imported.id)).toEqual(imported)
     expect((await storage.getAsset('img'))?.fileId).toBe(imported.id)
     expect(await session.loadImage('img')).toBeDefined()
+  })
+
+  it('匯入期間繼續輸入的內容也存進原本的檔案，再切換（#637）', async () => {
+    const { storage, store, session, file } = setup()
+    await session.create()
+    const { id, canvases } = file()
+    const { rootId } = canvases[0]
+    const type = (before: string, after: string) =>
+      store.recordEdit({ kind: 'node', id: rootId }, textContent(after), {
+        kind: 'insert',
+        before: { content: textContent(before), selection: [before.length, before.length] },
+        after: { content: textContent(after), selection: [after.length, after.length] },
+      })
+    store.startEditing(rootId)
+    type(NEW_ROOT_TEXT, '第一段')
+    store.saveEditing()
+    const imported = newFile(300)
+    const importing = session.importFile(imported, [{ id: 'img', blob: new Blob(['A']) }])
+    type('第一段', '第一段第二段')
+    await importing
+    expect(file().id).toBe(imported.id)
+    expect((await storage.getFile(id))?.canvases[0].nodes[rootId].content).toEqual(textContent('第一段第二段'))
+  })
+
+  it('編輯中切換檔案前呼叫 onLeave，讓編輯區先送出還沒記錄的輸入', async () => {
+    const storage = createIndexedDbStorage(new IDBFactory(), 'test')
+    const store = createEditorStore(createFile('暫存'))
+    const left: string[] = []
+    const session = createFileSession(store, storage, { delay: DELAY, onLeave: () => left.push(session.openFileId()) })
+    await session.create()
+    const first = session.openFileId()
+    store.startEditing(store.getState().selectedId!)
+    await session.importFile(newFile(300), [])
+    expect(left).toContain(first)
   })
 })

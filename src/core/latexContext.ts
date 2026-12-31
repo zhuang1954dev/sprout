@@ -111,6 +111,15 @@ export function withEditingFormula(content: Segment[], { latex, display }: Editi
 const spaceAfter = (next: string | undefined) => (/[\d$]/.test(next ?? '') ? ' ' : '')
 const spaceBefore = (previous: string | undefined) => (previous === '$' || previous === '\\' ? ' ' : '')
 
+/** 文字中不屬於公式與程式碼區塊、也沒有跳脫的 $ 的位置，由後往前 */
+function strayDollars(text: string): number[] {
+  const formulas = formulaRanges(text)
+  return [...text.matchAll(/\$/g)]
+    .map(({ index }) => index)
+    .filter((at) => !isEscaped(text, at) && !insideCode(text, at, at + 1) && !formulas.some(([start, end]) => at >= start && at < end))
+    .reverse()
+}
+
 /** 在游標處插入空的行內公式，游標在中間；選取一行內的文字時以它作為公式的內容。已經在公式內時為 null */
 export function insertFormulaAt(text: string, from: number, to: number): TextEdit | null {
   if (formulaAt(text, from, to)) return null
@@ -119,7 +128,19 @@ export function insertFormulaAt(text: string, from: number, to: number): TextEdi
   const start = latex ? from + selected.indexOf(latex) : to
   const end = start + latex.length
   const before = spaceBefore(text[start - 1])
-  return { from: start, to: end, insert: `${before}$${latex}$${spaceAfter(text[end])}`, caret: start + before.length + 1 + latex.length }
+  const after = spaceAfter(text[end])
+  const plain: TextEdit = { from: start, to: end, insert: `${before}$${latex}$${after}`, caret: start + before.length + 1 + latex.length }
+  /** 插入在 previous 後面的公式是否成立；還沒填內容時以 x 代表 */
+  const holds = (previous: string) =>
+    formulasIn(`${previous}${before}$${latex || 'x'}$${after}${text.slice(end)}`).some((formula) => formula.start === previous.length + before.length && !formula.display)
+  // 前面單獨的 $（例如「$5」）會和新的 $ 配成一組時，由近到遠加上跳脫，直到新的公式成立
+  let previous = text.slice(0, start)
+  if (holds(previous)) return plain
+  for (const at of strayDollars(previous)) {
+    previous = `${previous.slice(0, at)}\\${previous.slice(at)}`
+    if (holds(previous)) return { ...plain, from: at, insert: previous.slice(at) + plain.insert, caret: plain.caret + previous.length - start }
+  }
+  return plain
 }
 
 /** 換成行內（$...$）或區塊（$$...$$）公式，游標留在公式裡原本的地方；行內公式不能換行，換行改為空白 */
