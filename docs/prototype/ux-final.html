@@ -450,12 +450,12 @@ const mn=c=>`<div style="position:absolute;top:calc(100% + 6px);left:50%;transfo
 /** 編輯面板的按鈕都是圖示加文字；tl 為「功能列」開關，v 為目前是否顯示 */
 Object.assign(P,{tbar:'M3 4h18v16H3zM3 10h18M6.500 7h2M11 7h2M15.500 7h2'});
 const tl=v=>b('tbar','功能列',v?'on':'');
-const [sa,sz]=edit('type'),top=(m,q='type')=>(q==='fx'?fbar():abr(q,0,m)).replace('class="mt"','class="mt" style="border-top:0;border-bottom:1px solid var(--line)"');
+const [sa,sz]=edit('type'),top=(m,q='type')=>(q==='fx'?fbar(m):abr(q,m,0)).replace('class="mt"','class="mt" style="border-top:0;border-bottom:1px solid var(--line)"');
 /** 面板不到 600px 時功能列固定兩列，換內容時高度不變 */
 const rows2=h=>h.replace('class="mt" style="','class="mt" style="height:76px;align-items:flex-start;padding:4px;').replace('class="sc"','class="sc" style="flex-wrap:wrap;row-gap:4px"');
 const body=(md,fs='')=>{const v=md==='上下';return `<div class="two" style="${v?'flex-direction:column':''}">${md==='渲染結果'?'':`<div class="src" style="${v?'border-right:0;border-bottom:1px solid var(--line);':md==='原始碼'?'border:0;':''}${fs}">${sa}</div>`}${md==='原始碼'?'':`<div>${sz}</div>`}</div>`};
 /** ed 為在節點右邊或節點下方，外框用主色；menu 為展開中的選項 */
-const ep=(st,md,o={})=>`<div class="pan" style="${st};${o.ed?'border:2px solid var(--g);':''}"><div class="hd eh"><b>訪談</b>${tl(!o.hide)}${dd('編輯方式')}${b(o.full?'sml':'big',o.full?'縮回':'放大')}${b('x')}</div>${o.hide?'':/width:(320|368|380|440|520)px/.test(st)?rows2(top(0,o.q)):top(0,o.q)}${body(md)}</div>`;
+const ep=(st,md,o={})=>`<div class="pan" style="${st};${o.ed?'border:2px solid var(--g);':''}"><div class="hd eh"><b>訪談</b>${tl(!o.hide)}${dd('編輯方式')}${b(o.full?'sml':'big',o.full?'縮回':'放大')}${b('x')}</div>${o.hide?'':/width:(320|368|380|440|520)px/.test(st)?rows2(top(o.on,o.q)):top(o.on,o.q)}${o.ex||''}${body(md)}</div>`;
 /** 原節點留在原處顯示渲染結果：「訪談」變高，「規格」與「設計」分支往下移；l、tp 為「訪談」的左上角 */
 const tree=(l,tp)=>{const ox=l-268,oy=tp+240,E=[],N=[],nd=(n,x,y,c='')=>N.push(`<div class="n ${c}" style="left:${x}px;top:${y}px;${c==='r'?'':'border-color:#dedcd6'}">${n}</div>`),ln2=(x,y,X,Y)=>{const m=(x+X)/2;E.push(`<path d="M${x} ${y}C${m} ${y} ${m} ${Y} ${X} ${Y}" stroke="#a8a59c" stroke-width="2.2" fill="none"/>`)};
 [['需求',1,-95,[-155,-20]],['設計',1,120,[82,158]],['開發',-1,-95,[-133,-57]],['上線',-1,95,[95]]].forEach(([n,d,y,c],g)=>{const x=ox+d*165;ln2(ox,oy,x,oy+y);nd(n,x,oy+y);N.push(hb(x+d*42,oy+y,n));
@@ -465,9 +465,9 @@ const bg=()=>base();
 const dk=(md,o={},st='right:16px')=>ep(st+';top:74px;bottom:16px;width:440px',md,o);
 const rs=()=>base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯');
 const un=(md)=>bg()+tree(568,132)+abar(683,76,'編輯')+ep('left:568px;top:350px;width:600px;height:290px',md,{ed:1});
-const mob=(md,o={})=>`<div class="pan" style="inset:0 0 290px;border:0;border-radius:0"><div class="hd eh"><b>訪談</b>${tx('上一步','下一步')}${dd('編輯方式')}${tl(!o.hide)}${b('','完成','pri')}</div>${o.hide||o.low?'':top(1,o.q)}${o.q?mbq(o.q):body(md,'font-size:16px')}${o.low?top(1).replace('border-top:0;border-bottom:1px','border-top:1px'):''}</div>${kb}`;
+const mob=(md,o={})=>`<div class="pan" style="inset:0 0 ${md==='渲染結果'?0:290}px;border:0;border-radius:0"><div class="hd eh"><b>訪談</b>${tx('上一步','下一步')}${dd('編輯方式')}${tl(!o.hide)}${b('','完成','pri')}</div>${o.q?mbq(o.q):body(md,'font-size:16px')}${o.ex||''}${o.hide?'':o.q==='fx'?fbar(o.on):abr(o.q||'type',o.ex&&'to',1)}</div>${md==='渲染結果'?'':kb}`;
 const mbq=q=>`<div class="two"><div class="src" style="border:0;font-size:16px">${q==='fx'?'平均時間：$\\frac{總時間}{'+caret+'}$':edit(q)[0]}</div></div>`;
-const two=(w,q)=>{const [x,z]=q==='fx'?['平均時間：$\\frac{總時間}{'+caret+'}$','平均時間：'+frc('總時間',fbx)]:edit(q);return rs()+ep(`right:16px;top:74px;bottom:16px;width:${w}px`,'上下',{q}).replace(sa,x).replace(sz,z)};
+const two=(w,q,o={})=>{const [x,z]=q==='fx'?['平均時間：$\\frac{總時間}{'+caret+'}$','平均時間：'+frc('總時間',fbx)]:edit(q);return rs()+ep(`right:16px;top:74px;bottom:16px;width:${w}px`,'上下',{q,...o}).replace(sa,x).replace(sz,z)};
 const bd='<b style="-webkit-text-stroke:.6px">重點</b>',sR=`${bd}：單手<br>五位使用者`,sS='**重點**：單手<br>五位使用者';
 /** 真正的編輯面板（標題列、功能按鈕列、內容）縮小成 z 倍 */
 const real=h=>h.replace(sa,sS+caret).replace(sz,`<p>${sR}</p>`),sml=(h,W,H,z)=>`<div style="position:relative;width:${W}px;height:${H}px;transform:scale(${z});transform-origin:0 0">${h}</div>`;
@@ -513,9 +513,12 @@ const DS=[
 ['209. 編輯方式：面板在畫面左側，打字區在上','左邊的範例換成面板在左側，打字區在上、結果在下',ways('左側，上下')],
 ['213. 編輯中換方式：按「編輯方式」','點一張卡片就換好，共按兩下；卡片和設定頁的相同',rs()+dk('左右').replace('style="','style="overflow:visible;').replace(dd('編輯方式'),dd('編輯方式',1).replace('class="b','style="position:relative" class="b').replace(/<\/span>$/,`<div style="position:absolute;top:calc(100% + 6px);right:-98px;width:372px;z-index:9;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #1f1e1c33;padding:8px;white-space:normal;font-weight:400">${cards('右側，左右',40)}</div></span>`))]];
 DS.push(['218. 隱藏功能列','按標題列的「功能列」切換顯示與隱藏，記住上次的選擇；預設顯示',rs()+dk('左右',{hide:1})]);
-const MS=[['192. 手機：只有打字區','功能按鈕在標題列下方，不再貼著鍵盤（待確認）',mob('原始碼')],['193. 手機：打字區在上，結果在下','同時看到兩邊，打字區剩一半高',mob('上下')],['194. 手機：打字區在左，結果在右','每一邊約 186px',mob('左右')],['216. 手機：只有結果','不能打字，所以沒有鍵盤；用來檢查完成後的樣子',mob('渲染結果').replace('inset:0 0 290px','inset:0').replace(kb,'')],['211. 手機：編輯方式','點卡片時上面的範例跟著改變。圖為預設值',waysm('原始碼')],
+/** 功能列的選單：選一個就收起，直接在按鈕下方 */
+const drop=(x,y,a)=>`<div style="position:absolute;left:${x}px;top:${y}px;z-index:9;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #1f1e1c33;padding:6px;display:grid;min-width:210px">${a.map(([n,d])=>`<div style="padding:7px 10px;line-height:1.35;border-radius:8px">${n}${d?`<div style="font-size:12px;color:var(--mut)">${d}</div>`:''}</div>`).join('')}</div>`;
+DS.push(['227. 展開「轉為…」（待確認）','選單直接在按鈕下方，暫時蓋住一部分內容，選一個就收起；備註類型相同',two(440,'sel',{on:'to',ex:drop(8,120,[['表格'],['程式碼區塊'],['以下轉為備註','到內容最後'],['段落轉為備註','到空行為止'],['該行轉為備註','只有選取的行']])}).replace('class="pan" style="right','class="pan" style="overflow:visible;right')],['228. 展開公式符號（待確認）','在功能列下方展開，內容往下移，不蓋住正在打的公式；可以連續點，再按一次分類收起',two(440,'fx',{on:'希臘字母',ex:fsy('sym').replace('ex u sy','ex t sy')})]);
+const MS=[['192. 手機：只有打字區','功能列貼著鍵盤，打字時拇指就按得到',mob('原始碼')],['193. 手機：打字區在上，結果在下','同時看到兩邊，打字區剩一半高',mob('上下')],['194. 手機：打字區在左，結果在右','每一邊約 186px',mob('左右')],['216. 手機：只有結果','不能打字，所以沒有鍵盤，功能列在畫面最下方；用來檢查完成後的樣子',mob('渲染結果')],['211. 手機：編輯方式','點卡片時上面的範例跟著改變。圖為預設值',waysm('原始碼')],
 ['214. 手機：編輯中換方式','點一張卡片就換好；比設定頁多「只有結果」',mob('上下').replace('style="','style="overflow:visible;z-index:9;').replace(dd('編輯方式'),dd('編輯方式',1).replace('class="b','style="position:relative" class="b').replace(/<\/span>$/,`<div style="position:absolute;top:calc(100% + 6px);right:-96px;width:348px;z-index:9;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #1f1e1c33;padding:8px;white-space:normal;font-weight:400;text-align:left;display:grid;gap:8px">${['原始碼','上下','左右','渲染結果'].map(md=>pick1(md,md==='上下',sml(real(mob(md)),372,664,.242),90,76)).join('')}</div></span>`))]
-,['221. 手機：隱藏功能列','按標題列的「功能列」切換，記住上次的選擇',mob('原始碼',{hide:1})],['223. 手機：選取文字','超出的按鈕左右滑動',mob('',{q:'sel'})],['224. 手機：游標在備註裡','超出的按鈕左右滑動',mob('',{q:'note'})],['225. 手機：游標在公式裡','一列放得下全部按鈕',mob('',{q:'fx'})],['226. 手機比較：功能列貼著鍵盤','和現在的位置相同，按鈕離打字的手指比較近',mob('原始碼',{low:1})]];
+,['221. 手機：隱藏功能列','按標題列的「功能列」切換，記住上次的選擇',mob('原始碼',{hide:1})],['223. 手機：選取文字','超出的按鈕左右滑動',mob('',{q:'sel'})],['224. 手機：游標在備註裡','超出的按鈕左右滑動',mob('',{q:'note'})],['225. 手機：游標在公式裡','一列放得下全部按鈕',mob('',{q:'fx'})],['229. 手機：展開「轉為…」（待確認）','在功能列上方展開，打字區讓出空間，不蓋住內容',mob('',{q:'sel',ex:`<div class="ex u">${exp('to')}</div>`})],['230. 手機：展開公式符號（待確認）','在功能列上方展開一列，左右滑動；可以連續點，再按一次分類收起',mob('',{q:'fx',on:'希臘字母',ex:fsy('sym').replace('class="ex u sy"','class="ex u sy" style="flex-wrap:nowrap;overflow:hidden"')})]];
 B.insertAdjacentHTML('beforeend',DS.map(([c,u,h])=>cell(c,u,h,'')).join('')+`<div class="mob">${MS.map(([c,u,h])=>cell(c,u,h,'m')).join('')}</div>`);}
 </script><script>
 /** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
@@ -526,7 +529,7 @@ const GROUPS=[
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
 ['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
 ['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
-['選擇編輯方式（評估中）',[184,185,187,188,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209,213,218],[192,193,194,216,211,214,221,223,224,225,226]],
+['選擇編輯方式（評估中）',[184,185,187,188,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209,213,218,227,228],[192,193,194,216,211,214,221,223,224,225,229,230]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
 ['樣式與關聯線',[26,32,33,34,42,170,171,159,160,35],[28,163,57,41]],
