@@ -16,6 +16,8 @@ interface Props {
   list?: boolean
   /** 與按鈕的距離 */
   gap?: number
+  /** 按鈕所在的一整列：左右對齊按鈕，上下避開整列 */
+  bar?: RefObject<HTMLElement | null>
   children: ReactNode
 }
 
@@ -23,7 +25,7 @@ const GAP = 16
 const MARGIN = 8
 
 /** 展開的小視窗：電腦在按鈕旁邊、手機從底部展開；點其他地方或按 Esc 關閉 */
-export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', list, gap = GAP, children }: Props) {
+export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', list, gap = GAP, bar, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
   useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS })
@@ -31,12 +33,13 @@ export function Popover({ label, anchor, placement, onClose, sheetTitle, classNa
   useLayoutEffect(() => {
     const place = () => {
       if (!anchor.current || !panel.current) return
-      const rect = anchor.current.getBoundingClientRect()
+      const { left: start } = anchor.current.getBoundingClientRect()
+      const rect = (bar?.current ?? anchor.current).getBoundingClientRect()
       const need = panel.current.scrollHeight
       const room = { above: rect.top - gap - MARGIN, below: window.innerHeight - rect.bottom - gap - MARGIN }
       const other = placement === 'above' ? 'below' : 'above'
       const side = need > room[placement] && room[other] > room[placement] ? other : placement
-      const left = Math.max(MARGIN, Math.min(rect.left - MARGIN, window.innerWidth - panel.current.offsetWidth - MARGIN))
+      const left = Math.max(MARGIN, Math.min(start - MARGIN, window.innerWidth - panel.current.offsetWidth - MARGIN))
       setPosition(
         side === 'above'
           ? { left, bottom: window.innerHeight - rect.top + gap, maxHeight: room.above }
@@ -46,7 +49,7 @@ export function Popover({ label, anchor, placement, onClose, sheetTitle, classNa
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [anchor, placement, gap])
+  }, [anchor, bar, placement, gap])
 
   return (
     <>

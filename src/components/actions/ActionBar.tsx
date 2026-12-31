@@ -58,6 +58,7 @@ export function MobileRow({ children, fixed, ref }: { children: ReactNode; fixed
 /** 選取節點的動作列：依排列顯示，其他動作在最右邊的「⋯」（手機為「更多」） */
 export function NodeActionBar({ actions }: { actions: ItemActions }) {
   const bar = useRef<HTMLDivElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const mobile = isMobile()
@@ -66,7 +67,7 @@ export function NodeActionBar({ actions }: { actions: ItemActions }) {
   const marked = actions.node.style.pressed || actions.node.tag.pressed || (mobile && open)
   const buttons = ids.map((id) => <BarButton key={id} action={actions.node[id]} primary={id === 'edit' && !marked} onRun={close} />)
   const more = (
-    <ActionButton icon="more" label={mobile ? '更多' : '更多動作'} layout={mobile ? 'stack' : 'icon'} active={open} expanded={open} onClick={() => setOpen(!open)} />
+    <ActionButton ref={moreButton} icon="more" label={mobile ? '更多' : '更多動作'} layout={mobile ? 'stack' : 'icon'} active={open} expanded={open} onClick={() => setOpen(!open)} />
   )
   const moreProps = { groups: moreGroups(ids), actions: actions.node, editToolbar: actions.toolbar.edit, onClose: close }
   return (
@@ -82,7 +83,7 @@ export function NodeActionBar({ actions }: { actions: ItemActions }) {
           </>
         )}
       </div>
-      {open && !mobile && <DesktopMore {...moreProps} anchor={bar} />}
+      {open && !mobile && <DesktopMore {...moreProps} anchor={moreButton} bar={bar} />}
     </>
   )
 }

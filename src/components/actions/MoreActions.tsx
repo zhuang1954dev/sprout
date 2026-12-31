@@ -16,9 +16,9 @@ interface Props {
 }
 
 /** 電腦的「⋯」：兩欄的動作清單，右邊顯示快捷鍵 */
-export function DesktopMore({ groups, actions, editToolbar, onClose, anchor }: Props & { anchor: RefObject<HTMLElement | null> }) {
+export function DesktopMore({ groups, actions, editToolbar, onClose, anchor, bar }: Props & { anchor: RefObject<HTMLElement | null>; bar: RefObject<HTMLElement | null> }) {
   return (
-    <Popover label="更多動作" anchor={anchor} placement="below" gap={8} className="w-120" list onClose={onClose}>
+    <Popover label="更多動作" anchor={anchor} bar={bar} placement="below" gap={8} className="w-120" list onClose={onClose}>
       <div data-panel="more" className="grid grid-cols-2 gap-x-1">
         {groupColumns(groups).map((column, index) => (
           <div key={index}>
