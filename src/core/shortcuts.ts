@@ -1,5 +1,5 @@
-/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、公式小視窗、LaTeX 自動完成清單出現時、游標在插入的公式範本內、選擇目標（搬到…、統一寬度之後） */
-export type ShortcutContext = 'node' | 'editing' | 'formula' | 'completion' | 'template' | 'target'
+/** 快捷鍵作用的情境：未編輯（已選取節點）、編輯中、編輯面板的選項展開時、LaTeX 自動完成清單出現時、游標在插入的公式範本內、選擇目標（搬到…、統一寬度之後） */
+export type ShortcutContext = 'node' | 'editing' | 'editMenu' | 'completion' | 'template' | 'target'
 
 export type ShortcutAction =
   | 'startEditing'
@@ -33,6 +33,7 @@ export type ShortcutAction =
   | 'indent'
   | 'outdent'
   | 'insertLink'
+  | 'linkNode'
   | 'convertNoteBelow'
   | 'convertNoteParagraph'
   | 'convertNoteLine'
@@ -43,14 +44,17 @@ export type ShortcutAction =
   | 'editMoveDown'
   | 'editDeleteNode'
   | 'toggleEditFocus'
-  | 'addFormula'
   | 'toggleFormulaDisplay'
   | 'acceptCompletion'
   | 'previousCompletion'
   | 'nextCompletion'
   | 'nextSlot'
   | 'toggleStylePanel'
-  | 'toggleTagPanel'
+  | 'styleBeside'
+  | 'styleRight'
+  | 'tagNode'
+  | 'editToolbar'
+  | 'manageTags'
   | 'insertFormula'
   | 'insertImage'
   | 'toggleLayout'
@@ -58,14 +62,18 @@ export type ShortcutAction =
   | 'zoomIn'
   | 'zoomOut'
   | 'tagFilter'
-  | 'toggleSidebar'
+  | 'openFileList'
+  | 'renameFile'
+  | 'renameCanvas'
+  | 'centerNode'
   | 'newFile'
   | 'newCanvas'
   | 'importFile'
   | 'fileFilter'
   | 'currentFolderOnly'
-  | 'selectMode'
+  | 'allFiles'
   | 'switchAccount'
+  | 'openSettings'
   | 'bold'
   | 'italic'
   | 'strike'
@@ -83,12 +91,24 @@ export type ShortcutAction =
   | 'dockEditBottom'
   | 'floatEdit'
   | 'toggleEditingNoteShown'
+  | 'insertNote'
+  | 'openConvertMenu'
+  | 'openNoteTypeMenu'
+  | 'openModeMenu'
+  | 'openPositionMenu'
+  | 'toggleMaximized'
+  | 'maximizePanel'
+  | 'toggleMarkdown'
+  | 'editToggleMarkdown'
+  | 'previousOption'
+  | 'nextOption'
+  | 'runOption'
   | 'confirmTarget'
 
-/** 快捷鍵設定頁的類別頁籤 */
+/** 快捷鍵設定的類別（設定頁的小分類） */
 export type ShortcutCategory = 'node' | 'view' | 'notes' | 'text' | 'general'
 
-/** 類別頁籤的順序 */
+/** 類別的順序 */
 export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = ['node', 'view', 'notes', 'text', 'general']
 
 export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
@@ -129,7 +149,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleAllCollapsed', context: 'node', category: 'notes', label: '全部展開／全部收合', defaults: ['Mod+Alt+Slash'] },
   { action: 'addRelation', context: 'node', category: 'node', label: '新增關聯線', defaults: ['Alt+L'] },
   { action: 'toggleStylePanel', context: 'node', category: 'node', label: '開啟／關閉樣式面板', defaults: [] },
-  { action: 'toggleTagPanel', context: 'node', category: 'node', label: '開啟／關閉標籤面板', defaults: [] },
+  { action: 'styleBeside', context: 'node', category: 'node', label: '樣式面板顯示在節點旁邊', defaults: [] },
+  { action: 'styleRight', context: 'node', category: 'node', label: '樣式面板固定在右側', defaults: [] },
+  { action: 'tagNode', context: 'node', category: 'node', label: '貼標籤', defaults: [] },
+  { action: 'editToolbar', context: 'node', category: 'node', label: '編輯工具列', defaults: [] },
   { action: 'insertFormula', context: 'node', category: 'node', label: '插入公式', defaults: [] },
   { action: 'insertImage', context: 'node', category: 'node', label: '插入圖片', defaults: [] },
   { action: 'toggleSubtreeExpanded', context: 'node', category: 'notes', label: '展開／收合子節點及其備註', defaults: [] },
@@ -139,25 +162,33 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'hideAllNotes', context: 'node', category: 'notes', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
-  { action: 'toggleSidebar', context: 'node', category: 'general', label: '收合／展開側欄', defaults: [] },
+  { action: 'allFiles', context: 'node', category: 'general', label: '所有檔案', defaults: [] },
+  { action: 'openFileList', context: 'node', category: 'general', label: '展開檔案與畫布清單', defaults: [] },
+  { action: 'renameFile', context: 'node', category: 'general', label: '修改檔名', defaults: [] },
+  { action: 'renameCanvas', context: 'node', category: 'general', label: '修改畫布名稱', defaults: [] },
   { action: 'newFile', context: 'node', category: 'general', label: '新增檔案', defaults: [] },
   { action: 'newCanvas', context: 'node', category: 'general', label: '新增畫布', defaults: [] },
   { action: 'importFile', context: 'node', category: 'general', label: '匯入檔案', defaults: [] },
   { action: 'fileFilter', context: 'node', category: 'general', label: '篩選與排序檔案', defaults: [] },
   { action: 'currentFolderOnly', context: 'node', category: 'general', label: '只顯示目前資料夾', defaults: [] },
-  { action: 'selectMode', context: 'node', category: 'general', label: '選取模式', defaults: [] },
   { action: 'switchAccount', context: 'node', category: 'general', label: '切換帳號', defaults: [] },
+  { action: 'manageTags', context: 'node', category: 'general', label: '整理標籤', defaults: [] },
+  { action: 'openSettings', context: 'node', category: 'general', label: '開啟設定', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
-  { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
+  { action: 'centerView', context: 'node', category: 'view', label: '畫面置中', defaults: [] },
+  { action: 'centerNode', context: 'node', category: 'view', label: '節點置中', defaults: [] },
   { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
   { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
   { action: 'tagFilter', context: 'node', category: 'view', label: '依標籤篩選', defaults: [] },
+  { action: 'toggleMarkdown', context: 'node', category: 'view', label: '開啟／關閉 Markdown', defaults: [] },
+  { action: 'maximizePanel', context: 'node', category: 'view', label: '放大／縮回', defaults: [] },
   { action: 'finishEditing', context: 'editing', category: 'text', label: '結束編輯', defaults: ['Mod+Enter'] },
   { action: 'newLine', context: 'editing', category: 'text', label: '換行', defaults: ['Enter'] },
   { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },
   { action: 'outdent', context: 'editing', category: 'text', label: '減少縮排', defaults: ['Shift+Tab'] },
-  { action: 'insertLink', context: 'editing', category: 'text', label: '插入連結', defaults: ['Mod+K'] },
+  { action: 'insertLink', context: 'editing', category: 'text', label: '插入網址', defaults: ['Mod+K'] },
+  { action: 'linkNode', context: 'editing', category: 'text', label: '連結節點', defaults: [] },
   { action: 'convertNoteBelow', context: 'editing', category: 'text', label: '以下轉為備註', defaults: [] },
   { action: 'convertNoteParagraph', context: 'editing', category: 'text', label: '段落轉為備註', defaults: [] },
   { action: 'convertNoteLine', context: 'editing', category: 'text', label: '該行轉為備註', defaults: [] },
@@ -176,7 +207,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'alignLeft', context: 'editing', category: 'text', label: '靠左對齊', defaults: [] },
   { action: 'alignCenter', context: 'editing', category: 'text', label: '置中對齊', defaults: [] },
   { action: 'alignRight', context: 'editing', category: 'text', label: '靠右對齊', defaults: [] },
-  { action: 'toggleNodeStyle', context: 'editing', category: 'text', label: '展開／收合節點樣式', defaults: [] },
+  { action: 'toggleNodeStyle', context: 'editing', category: 'text', label: '開啟／關閉樣式面板', defaults: [] },
   { action: 'showSource', context: 'editing', category: 'text', label: '顯示原始碼', defaults: [] },
   { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
   { action: 'showBoth', context: 'editing', category: 'text', label: '顯示原始碼與渲染結果', defaults: [] },
@@ -184,11 +215,20 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'dockEditLeft', context: 'editing', category: 'text', label: '編輯面板固定在左側', defaults: [] },
   { action: 'dockEditBottom', context: 'editing', category: 'text', label: '編輯面板固定在下方', defaults: [] },
   { action: 'floatEdit', context: 'editing', category: 'text', label: '編輯面板浮動', defaults: [] },
+  { action: 'toggleMaximized', context: 'editing', category: 'text', label: '放大／縮回', defaults: [] },
+  { action: 'editToggleMarkdown', context: 'editing', category: 'text', label: '開啟／關閉 Markdown', defaults: [] },
+  { action: 'insertNote', context: 'editing', category: 'text', label: '插入備註', defaults: [] },
+  { action: 'openConvertMenu', context: 'editing', category: 'text', label: '開啟轉為選單', defaults: [] },
+  { action: 'openNoteTypeMenu', context: 'editing', category: 'text', label: '開啟備註類型選單', defaults: [] },
+  { action: 'openModeMenu', context: 'editing', category: 'text', label: '開啟顯示模式選單', defaults: [] },
+  { action: 'openPositionMenu', context: 'editing', category: 'text', label: '開啟面板位置選單', defaults: [] },
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
-  { action: 'addFormula', context: 'formula', category: 'text', label: '插入公式', defaults: ['Mod+Enter'] },
-  { action: 'toggleFormulaDisplay', context: 'formula', category: 'text', label: '切換行內／區塊', defaults: [] },
+  { action: 'toggleFormulaDisplay', context: 'editing', category: 'text', label: '切換行內／區塊', defaults: [] },
+  { action: 'previousOption', context: 'editMenu', category: 'text', label: '上一項', defaults: ['ArrowUp'] },
+  { action: 'nextOption', context: 'editMenu', category: 'text', label: '下一項', defaults: ['ArrowDown'] },
+  { action: 'runOption', context: 'editMenu', category: 'text', label: '執行', defaults: ['Enter'] },
   { action: 'acceptCompletion', context: 'completion', category: 'text', label: '選取指令', defaults: ['Enter', 'Tab'] },
   { action: 'previousCompletion', context: 'completion', category: 'text', label: '上一個', defaults: ['ArrowUp'] },
   { action: 'nextCompletion', context: 'completion', category: 'text', label: '下一個', defaults: ['ArrowDown'] },
@@ -199,7 +239,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
 export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
-  formula: '公式小視窗',
+  editMenu: '編輯選單',
   completion: '自動完成清單',
   template: '公式範本',
   target: '選擇目標（搬到…、統一寬度之後）',
@@ -252,7 +292,7 @@ const MODIFIER_CODES = new Set([
 const RESERVED = new Set(['Mod+C', 'Mod+X', 'Mod+V'])
 
 /** 打字時作用的情境：不接受會輸入字元的按鍵 */
-const TYPING_CONTEXTS: ReadonlySet<ShortcutContext> = new Set(['editing', 'formula', 'completion', 'template'])
+const TYPING_CONTEXTS: ReadonlySet<ShortcutContext> = new Set(['editing', 'editMenu', 'completion', 'template'])
 
 /** 不會輸入字元的按鍵：打字時作用的情境可以不加修飾鍵 */
 const NON_CHARACTER = /^(Enter|Tab|Backspace|Delete|Escape|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Insert|F\d{1,2})$/

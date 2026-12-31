@@ -41,6 +41,7 @@
 - 所有功能須同時支援滑鼠鍵盤與觸控
 - 任何功能都不以空白鍵表示新增（新增一律用 Enter 或按鈕）
 - 所有功能都要能設定快捷鍵：新增功能時，在 `src/core/shortcuts.ts` 的 `SHORTCUTS` 登記動作（情境、名稱、預設按鍵），並同步更新 `docs/specs/shortcuts.md` 的預設按鍵表（測試會比對兩者，不一致即失敗）；使用者可在快捷鍵設定自訂；預設按鍵可以是「無」。預設按鍵只在有通用軟體慣例、且不撞瀏覽器保留鍵時才給，其餘為「無」。固定按鍵的例外見 `docs/specs/shortcuts.md`「不包含」
+- 快捷鍵可由使用者自訂，對話、規格與設計提到快捷鍵時，一律寫快捷鍵的動作名稱（同 `docs/specs/shortcuts.md` 預設按鍵表），不寫按鍵名稱；預設按鍵只寫在該表。例：寫「按『增加縮排』快捷鍵」，不寫「按 Tab」。不能自訂的固定按鍵（例如 Esc）直接寫按鍵名稱
 - 顏色、圓角、間距統一用 `src/index.css` 的 `@theme` token，元件不寫死數值（[ADR 0001](docs/adr/0001-tailwind-css.md)）
 - 圖示以內嵌 SVG 繪製，不引入圖示套件
 - 可給其他工具重用的功能以模組開發，規則見 [.claude/rules/module-workflow.md](.claude/rules/module-workflow.md)（[ADR 0016](docs/adr/0016-markdown-module.md)）

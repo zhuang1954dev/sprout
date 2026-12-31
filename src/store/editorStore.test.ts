@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { addChild, createFile, replaceCanvas } from '../core/operations'
 import type { ClipNode } from '../core/clipboardTree'
+import { replaceAll } from './documentTestUtils'
 import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 import { relationsOf } from '../core/relations'
 import { defaultTagTypeId, GENERAL_TAG_TYPE_ID, tagTypesOf } from '../core/tagTypes'
@@ -407,7 +408,7 @@ describe('editorStore', () => {
     expect(file(store).nodes[b].style.color).toBe('#3182ce')
   })
 
-  it('replaceTree 取代整個節點樹，可以一步復原；沒有變化時不新增復原紀錄', () => {
+  it('整張 Markdown 取代整個節點樹，可以一步復原；沒有變化時不新增復原紀錄', () => {
     const store = createEditorStore(createFile('根'))
     const before = file(store)
     const tree = (t: string, children: ClipNode[] = []): ClipNode => ({
@@ -416,13 +417,13 @@ describe('editorStore', () => {
       collapsed: false,
       children,
     })
-    store.replaceTree(tree('新根', [tree('甲'), tree('乙')]))
+    replaceAll(store, tree('新根', [tree('甲'), tree('乙')]))
     expect(file(store).nodes[before.rootId].children).toHaveLength(2)
     expect(store.getState().selectedId).toBe(before.rootId)
     store.undo()
     const undone = file(store)
     expect(contentOf(undone)).toEqual(contentOf(before))
-    store.replaceTree(tree('根'))
+    replaceAll(store, tree('根'))
     expect(file(store)).toBe(undone)
     expect(store.getState().history.past).toHaveLength(0)
   })
@@ -715,7 +716,7 @@ describe('editorStore', () => {
       const base = setup()
       const store = createEditorStore(currentFile(base.store.getState()), { tagColors: () => ['#805ad5'] })
       const root: ClipNode = { content: [{ type: 'text', text: '根' }], style: {}, collapsed: false, children: [], tags: [{ name: '甲' }] }
-      expect(store.replaceTree(root)).toBe(true)
+      expect(replaceAll(store, root)).toBe(true)
       const all = currentFile(store.getState()).tags!
       const id = file(store).nodes[file(store).rootId].tags![0]
       expect(all[id]).toMatchObject({ name: '甲', color: '#805ad5' })
@@ -1003,6 +1004,21 @@ describe('reveal', () => {
   })
 })
 
+describe('expandTo', () => {
+  it('展開上層算一步，選取與編輯狀態不變；已經看得到時不新增紀錄', () => {
+    const { store, a, a1, b } = setup()
+    store.setCollapsed(a, true)
+    store.startEditing(b)
+    const past = store.getState().history.past.length
+    store.expandTo({ kind: 'node', id: a1 })
+    expect(file(store).nodes[a].collapsed).toBe(false)
+    expect(store.getState()).toMatchObject({ selectedId: b, editingId: b })
+    expect(store.getState().history.past).toHaveLength(past + 1)
+    store.expandTo({ kind: 'node', id: a1 })
+    expect(store.getState().history.past).toHaveLength(past + 1)
+  })
+})
+
 describe('節點上限（#150）', () => {
   const tree = (children: ClipNode[] = []): ClipNode => ({
     content: [{ type: 'text', text: '節點' }],
@@ -1044,12 +1060,11 @@ describe('節點上限（#150）', () => {
     expect(size()).toBe(1500)
   })
 
-  it('套用 Markdown 的節點樹超過 1500 個節點：不套用、回傳 false 並通知', () => {
-    const { store, onNodeLimit, size } = sized(10)
-    expect(store.replaceTree(tree(Array.from({ length: 1500 }, () => tree())))).toBe(false)
+  it('套用 Markdown 的節點樹超過 1500 個節點：不套用、回傳 false', () => {
+    const { store, size } = sized(10)
+    expect(replaceAll(store, tree(Array.from({ length: 1500 }, () => tree())))).toBe(false)
     expect(size()).toBe(10)
-    expect(onNodeLimit).toHaveBeenCalledTimes(1)
-    expect(store.replaceTree(tree(Array.from({ length: 1499 }, () => tree())))).toBe(true)
+    expect(replaceAll(store, tree(Array.from({ length: 1499 }, () => tree())))).toBe(true)
     expect(size()).toBe(1500)
   })
 })

@@ -4,16 +4,13 @@ import { contentEquals, normalizeContent } from '../core/content'
 import type { Segment } from '../core/model'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
-import { currentCanvas, currentFile } from '../store/editorStore'
 import { contentToHtml } from './contentDom'
-import type { ContentEditorActions, LinkTarget, SaveImage } from './contentEditor'
+import type { ContentEditorActions, SaveImage } from './contentEditor'
 import { createActions, hydrateImages, padImages, skipPadding } from './contentEditor'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { LoadImage } from './imageUrl'
-import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
 import { useAnimationStore } from './animationContext'
-import { formatLink } from '../core/linkSyntax'
 
 interface Props {
   /** 目前保存的備註；在編輯器以外改變時（例如面板在最後加入公式）重新載入 */
@@ -37,7 +34,6 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const initial = useRef({ note, loadImage })
-  const [link, setLink] = useState<LinkTarget | null>(null)
   const [actions] = useState(() =>
     createActions(
       onSave,
@@ -46,7 +42,6 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
       loadImage,
       saveImage,
       (draft) => onDraft(textToFormula(draft)),
-      setLink,
     ),
   )
 
@@ -74,7 +69,7 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
   }, [note, actions])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.nativeEvent.isComposing || link) return
+    if (e.nativeEvent.isComposing) return
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       // 只關閉備註面板，不讓其他面板也收到 Esc
@@ -88,7 +83,8 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
     switch (action) {
       case 'finishEditing':
-        if (actions.commit()) ref.current?.blur()
+        actions.commit()
+        ref.current?.blur()
         break
       case 'newLine':
         actions.newLine(animation.getState().autoNumber.note)
@@ -96,9 +92,6 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
       case 'indent':
       case 'outdent':
         actions.indent(action)
-        break
-      case 'insertLink':
-        actions.openLink()
         break
     }
   }
@@ -131,18 +124,6 @@ export function NoteEditor({ note, store, loadImage, saveImage, onSave, onDraft,
         onDrop={(e) => e.preventDefault()}
         onBlur={() => actions.commit()}
       />
-      {link && (
-        <LinkDialog
-          label={link.label}
-          url={link.url}
-          editing={link.editing}
-          canvases={currentFile(store.getState()).canvases}
-          currentCanvasId={currentCanvas(store.getState()).id}
-          onSubmit={(label, url) => actions.closeLink(link, formatLink(label, url))}
-          onRemove={() => actions.closeLink(link, link.rawLabel, true)}
-          onCancel={() => actions.closeLink(link)}
-        />
-      )}
     </>
   )
 }

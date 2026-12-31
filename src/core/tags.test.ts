@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MindFile } from './model'
 import { addCanvas, addChild, createFile, replaceCanvas } from './operations'
 import {
+  createTag,
   addTagByName,
   clipTagIds,
   DEFAULT_TAG_COLOR,
@@ -116,6 +117,27 @@ describe('setNodeTag', () => {
     const tagged = addTagByName(file, canvasId, rootId, '待辦', RED)
     const id = findTagByName(tagged, '待辦')!.id
     expect(setNodeTag(tagged, canvasId, rootId, id, true)).toBe(tagged)
+  })
+})
+
+describe('createTag', () => {
+  it('新增屬於指定類型的標籤，不貼在節點上', () => {
+    const { file: base } = setup()
+    const { file, id } = addTagType(base, '狀態')!
+    const next = createTag(file, '進行中', id, RED)
+    const tag = findTagByName(next, '進行中')!
+    expect(tag).toMatchObject({ name: '進行中', color: RED })
+    expect(typeOfTag(next, tag).id).toBe(id)
+    expect(next.canvases).toBe(file.canvases)
+  })
+
+  it('名稱有空白、已有同名標籤或類型不存在時不變', () => {
+    const { file } = setup()
+    const added = createTag(file, '新標籤', GENERAL_TAG_TYPE_ID, RED)
+    expect(added).not.toBe(file)
+    expect(createTag(added, '新 標籤', GENERAL_TAG_TYPE_ID, RED)).toBe(added)
+    expect(createTag(added, '新標籤', GENERAL_TAG_TYPE_ID, BLUE)).toBe(added)
+    expect(createTag(added, '其他', 'missing', RED)).toBe(added)
   })
 })
 

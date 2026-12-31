@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { MindMapCanvas } from './components/MindMapCanvas'
-import type { SearchState } from './components/searchState'
-import { CLOSED_SEARCH } from './components/searchState'
+import type { BesidePanel, SearchSources } from './components/MindMapCanvas'
+import { commandAction } from './components/search/searchActions'
+import type { SearchState } from './components/search/searchState'
+import { CLOSED_SEARCH, searchInOtherCanvas } from './components/search/searchState'
 import { useNodeClipboard } from './components/nodeClipboard'
 import { SignInScreen } from './components/SignInScreen'
-import { FilePicker } from './components/FilePicker'
-import { Icon } from './components/Icon'
-import { MarkdownPanel } from './components/MarkdownPanel'
-import { SettingsDialog } from './components/SettingsDialog'
+import { FilesPage } from './components/files/FilesPage'
+import { useFileImport } from './components/files/useFileImport'
+import { useFilesView } from './components/files/useFilesView'
+import { DocumentPanel } from './components/document/DocumentPanel'
+import { useDocumentView } from './components/document/useDocumentView'
+import { SettingsPage } from './components/settings/SettingsPage'
+import { useOverlayKeys } from './components/page/overlays'
 import { AnimationStoreContext } from './components/animationContext'
 import { PaletteStoreContext } from './components/paletteContext'
 import { NoteTypeStoreContext } from './components/noteTypeContext'
-import { Sidebar } from './components/Sidebar'
+import { MainBars } from './components/main/MainBars'
+import { ConfirmDialog } from './components/page/ConfirmDialog'
 import { EditPanel } from './components/EditPanel'
-import { commitEditing, focusNodeEditor } from './components/editorBridge'
+import { commitEditing, focusEditing, focusNodeEditor, saveEditing } from './components/editorBridge'
 import type { SideView } from './components/SideSwitch'
 import { MobileSideTabs, SideSwitch } from './components/SideSwitch'
 import { isMobile } from './components/mobile'
@@ -25,6 +31,7 @@ import { useTitleDrag } from './components/useTitleDrag'
 import { useViewSize } from './components/useViewSize'
 import { FLOATING_DEFAULT, defaultFloatingRect, fitRect } from './core/floatingPanel'
 import type { EditPanelPosition } from './storage/editPanelDock'
+import type { StylePanelPosition } from './storage/stylePanelPosition'
 import type { DockSide } from './components/dockLayout'
 import { useEditPanelDock } from './components/useEditPanelDock'
 import { useSideWidth } from './components/useSideWidth'
@@ -32,10 +39,15 @@ import { NotePanel } from './components/NotePanel'
 import { NOTE_PANEL } from './core/features'
 import { mergeLabelNote, mergeNoteLines } from './core/noteLines'
 import { relationsOf } from './core/relations'
-import { useEditingRelation } from './components/relationEditing'
-import { StylePanel } from './components/StylePanel'
-import { TagPanel } from './components/TagPanel'
-import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
+import { StylePanel } from './components/style/StylePanel'
+import { useStylePanel } from './components/style/useStylePanel'
+import { NodeTagInput } from './components/tags/NodeTagInput'
+import { TagPickerPanel } from './components/tags/TagPickerPanel'
+import { ManageTagsPage } from './components/tags/manage/ManageTagsPage'
+import { useTagPicker } from './components/tags/useTagPicker'
+import type { Panel } from './components/actions/useItemActions'
+import { useItemActions } from './components/actions/useItemActions'
+import { ToolbarStoreContext } from './components/actions/toolbarContext'
 import { useShortcutCommand } from './components/shortcutCommands'
 import { ToastHost } from './components/ToastHost'
 import { showToast } from './components/toast'
@@ -59,6 +71,7 @@ import {
   createFirestorePaletteRemote,
   createFirestoreRemote,
   createFirestoreShortcutRemote,
+  createFirestoreToolbarRemote,
 } from './sync/firestoreRemote'
 import { createFolderSync } from './sync/folderSync'
 import { createFolderSession } from './store/folderSession'
@@ -69,25 +82,28 @@ import { parseNoteTypeSettings } from './core/noteTypes'
 import { createNoteTypeStore } from './store/noteTypeStore'
 import { createAnimationStore } from './store/animationStore'
 import { createPaletteStore } from './store/paletteStore'
+import { createToolbarStore } from './store/toolbarStore'
 import { newTagColors } from './core/tags'
 import { connectShortcutSync } from './sync/shortcutSync'
+import { connectToolbarSync } from './sync/toolbarSync'
 import { createSyncEngine } from './sync/syncEngine'
 import { FONT_FAMILY } from './components/nodeAppearance'
 import { useVisualViewport } from './components/useVisualViewport'
 
 /** 沒有開啟畫布時的瀏覽器分頁標題 */
 const APP_TITLE = 'Sprout'
-/** 桌面編輯面板與畫布相鄰的邊 */
-const EDIT_BORDER: Record<DockSide, string> = {
-  right: 'border-l border-l-line-soft',
-  left: 'border-r border-r-line-soft',
-  bottom: 'border-t border-t-line-soft',
-}
-/** 桌面浮動的編輯面板：疊在畫布上 */
-const EDIT_FLOATING = 'fixed z-15 box-border rounded-lg border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-lg mobile:border-0'
+/** 桌面的面板：浮在畫布上的卡片，和畫面邊緣留 16px、上方留給固定的按鈕（間距與 dockLayout 相同） */
+const PANEL_CARD = 'box-border overflow-hidden rounded-xl border border-line bg-white shadow-panel'
+/** 固定的編輯面板 */
+const EDIT_DOCKED: Record<DockSide, string> = { right: 'mt-18.5', left: 'mt-18.5 mb-4', bottom: 'ml-4' }
+/** 桌面浮動的編輯面板；調整大小的範圍在框線外，由裡面的面板裁切圓角 */
+const EDIT_FLOATING = 'fixed z-15 box-border rounded-xl border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-xl mobile:border-0'
 
-/** syncing：首次同步中，禁止操作；picking：選擇檔案；ready：已開啟檔案 */
-type Status = 'syncing' | 'picking' | 'ready' | 'error'
+/** 桌面放大的編輯面板：蓋住畫布，上方固定的按鈕與右側的樣式面板保留 */
+const EDIT_MAXIMIZED = `relative z-15 mt-18.5 mb-4 ml-4 [grid-area:canvas] ${PANEL_CARD}`
+
+/** syncing：首次同步中，禁止操作；closed：沒有開啟中的檔案（顯示「所有檔案」）；ready：已開啟檔案 */
+type Status = 'syncing' | 'closed' | 'ready' | 'error'
 
 const guestMode = createGuestModeStorage()
 
@@ -99,6 +115,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [palette] = useState(() => createPaletteStore(local))
   const [noteTypes] = useState(() => createNoteTypeStore(local))
   const [animation] = useState(() => createAnimationStore(local))
+  const [toolbar] = useState(() => createToolbarStore(local))
   const [store] = useState(() =>
     createEditorStore(newFile(), {
       onNodeLimit: () => showToast(NODE_LIMIT_TEXT),
@@ -114,24 +131,35 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       : null,
   )
   const [folderSync] = useState(() => (uid ? createFolderSync(local, createFirestoreFolderRemote(firestore, uid)) : null))
-  const [session] = useState(() => createFileSession(store, engine?.storage ?? local))
+  const [status, setStatus] = useState<Status>('syncing')
+  const [session] = useState(() =>
+    createFileSession(store, engine?.storage ?? local, {
+      onClose: (file, elsewhere) => {
+        setStatus('closed')
+        if (elsewhere) showToast(`「${file.title}」已在其他裝置刪除`)
+      },
+    }),
+  )
   const [folders] = useState(() => createFolderSession(folderSync?.storage ?? local, session))
   const [recorder] = useState(() => createLastSessionRecorder(store, local))
   const [shortcuts] = useState(() => createShortcutStore(local))
-  const [status, setStatus] = useState<Status>('syncing')
   /** 還原的畫面位置，只用於還原時的畫布 */
   const [restored, setRestored] = useState<{ key: string; view: ViewCenter } | null>(null)
   const noticeRef = useRef<RestoreNotice | null>(null)
   const [cover, setCover] = useState(0)
-  const [collapsed, setCollapsed] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [markdownOpen, setMarkdownOpen] = useState(false)
+  /** 從畫布開啟的「所有檔案」；沒有開啟中的檔案時一律顯示 */
+  const [filesOpen, setFilesOpen] = useState(false)
+  /** 開啟「所有檔案」時直接修改名稱的檔案 */
+  const [renamingFile, setRenamingFile] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** 「整理標籤」整頁；沒有開啟中的檔案時關閉 */
+  const [manageOpen, setManageOpen] = useState(false)
+  if (manageOpen && status === 'closed') setManageOpen(false)
   const [panel, setPanelState] = useState<Panel | null>(null)
   const [noteOpen, setNoteOpenState] = useState(false)
   /** 手機一次只顯示一個面板：開啟備註時關閉其他面板，反之亦然 */
   const setPanel = useCallback((next: Panel | null) => {
-    if (next !== null && next !== 'more' && isMobile()) setNoteOpenState(false)
+    if (next !== null && isMobile()) setNoteOpenState(false)
     setPanelState(next)
   }, [])
   const setNoteOpen = useCallback((open: boolean) => {
@@ -140,19 +168,95 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [])
   const closePanel = useCallback(() => setPanelState(null), [])
   const closeNote = useCallback(() => setNoteOpenState(false), [])
-  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
-  useShortcutCommand('toggleSidebar', () => {
-    if (isMobile()) setDrawerOpen((open) => !open)
-    else setCollapsed((value) => !value)
-  })
-  const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
+  const openSettings = () => {
+    saveEditing()
+    setSettingsOpen(true)
+  }
+  useOverlayKeys(shortcuts)
+  useShortcutCommand('openSettings', openSettings)
+  const openManageTags = () => {
+    if (status !== 'ready') return false
+    saveEditing()
+    store.commitDocument()
+    setManageOpen(true)
+  }
+  useShortcutCommand('manageTags', openManageTags)
+
+  const filesView = useFilesView()
+  const [importedFolder, setImportedFolder] = useState('')
+  const filesShown = filesOpen || status === 'closed'
+  const openFiles = () => {
+    saveEditing()
+    store.commitDocument()
+    setFilesOpen(true)
+  }
+  const closeFiles = () => {
+    setFilesOpen(false)
+    setRenamingFile(null)
+    filesView.leave()
+  }
+  /** 開啟或新增檔案後進入畫布 */
+  const showCanvas = () => {
+    closeFiles()
+    setStatus('ready')
+  }
+  const openInCanvas = async (action: () => Promise<void>) => {
+    try {
+      await action()
+      if (session.openFileId()) showCanvas()
+    } catch {
+      showToast('開啟失敗，請再試一次。')
+    }
+  }
+  const createFile = () =>
+    openInCanvas(async () => {
+      commitEditing()
+      await session.create()
+    })
+  const openFile = (id: string) =>
+    openInCanvas(async () => {
+      if (session.openFileId() !== id) commitEditing()
+      await session.open(id)
+      // 檔案可能剛在其他裝置刪除
+      if (session.openFileId() !== id) throw new Error('檔案不存在')
+    })
+  const fileImport = useFileImport({
+    session,
+    folders,
+    noteTypes,
+    onFile: showCanvas,
+    onFolder: (folder) => {
+      filesView.showFolder(folder.id)
+      setImportedFolder(folder.id)
+      setFilesOpen(true)
+    },
+  })
+  useShortcutCommand('allFiles', openFiles)
+  useShortcutCommand('newFile', () => void createFile())
+  useShortcutCommand('importFile', fileImport.pick)
+  useShortcutCommand('fileFilter', () => {
+    openFiles()
+    filesView.setFilterOpen(true)
+  })
+  // 從畫布開啟時一律為開啟；已經在「所有檔案」時切換
+  useShortcutCommand('currentFolderOnly', () => {
+    if (status === 'closed') return false
+    openFiles()
+    filesView.setCurrentOnly(filesShown ? !filesView.currentOnly : true)
+  })
   const editorState = useEditorState(store)
-  const fileId = currentFile(editorState).id
+  const { id: fileId, folderId } = currentFile(editorState)
+  /** 手機的畫布沒有顯示檔名，改在「所有檔案」修改 */
+  const renameInFiles = () => {
+    if (folderId) filesView.showFolder(folderId)
+    setRenamingFile(fileId)
+    openFiles()
+  }
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
   const editingNode = editorState.editingId ? nodes[editorState.editingId] : undefined
-  const editingRelationId = useEditingRelation()
-  const editingRelation = editingRelationId ? relationsOf(currentCanvas(editorState))[editingRelationId] : undefined
+  const editTarget = editorState.session?.target
+  const editingRelation = editTarget?.kind === 'relation' ? relationsOf(currentCanvas(editorState))[editTarget.id] : undefined
   const [sideWidth, setSideWidth] = useSideWidth()
   const [dock, setDock] = useEditPanelDock()
   const canvasArea = useRef<HTMLElement>(null)
@@ -173,10 +277,28 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     commitEditing()
     closeNote()
   }
+  const itemActions = useItemActions({ store, session, shortcuts, panel, onPanelChange: setPanel })
+  /** 點選節點中（關聯線、搬到…、統一寬度） */
+  const picking = editorState.connecting || editorState.moving || editorState.widthPicks !== null
   const mobileTabs = NOTE_PANEL ? <MobileSideTabs view={sideView} onChange={setSideView} /> : undefined
   const showEdit = editingNode !== undefined && sideView !== 'note'
   const showNote = NOTE_PANEL && noteOpen && (editingNode === undefined || sideView !== 'edit')
-  const sideOpen = showNote || panel === 'style' || panel === 'tag'
+  const styleView = useStylePanel()
+  /** 手機點選節點時暫時不顯示，露出畫布與提示 */
+  const styleOpen = panel === 'style' && !(picking && isMobile())
+  /** 電腦固定在右側，手機從底部展開 */
+  const styleVariant = isMobile() ? 'sheet' : styleView.position === 'right' ? 'docked' : 'beside'
+  // 開始編輯或換成編輯其他項目時結束貼標籤；編輯中再開啟時兩個面板同時顯示
+  const editSession = editorState.session?.id ?? null
+  const [seenSession, setSeenSession] = useState(editSession)
+  const editStarted = editSession !== null && editSession !== seenSession
+  if (editSession !== seenSession) setSeenSession(editSession)
+  /** 貼標籤的節點；選取其他節點時跟著換，沒有選取節點時結束 */
+  const taggedNode = panel === 'tag' && !editStarted && editorState.selectedId ? nodes[editorState.selectedId] : undefined
+  if (panel === 'tag' && !taggedNode) setPanelState(null)
+  const tagPicker = useTagPicker(store, taggedNode, () => newTagColors(palette.getState()))
+  const tagOnNode = taggedNode !== undefined && !isMobile()
+  const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || (taggedNode !== undefined && !tagOnNode)
   const editing = editingNode !== undefined || editingRelation !== undefined
   const view = useViewSize()
   const {
@@ -190,28 +312,99 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     onDock: (position) => setDock({ position }),
     onFloat: (floating) => setDock({ position: 'floating', floating }),
   })
-  if (drag && !editing) cancelDrag()
+  const [documentView, setDocumentView] = useDocumentView()
+  const [maximized, setMaximizedState] = useState(documentView.maximized)
+  const setMaximized = (next: boolean) => {
+    setMaximizedState(next)
+    if (documentView.open) setDocumentView({ open: true, maximized: next })
+  }
+  /** 整張 Markdown；換成編輯單一節點或線後就算關閉 */
+  const showDocument = documentView.open && !editing
+  useEffect(() => {
+    if (editing && documentView.open) setDocumentView({ open: false, maximized: false })
+  })
+  const setDocumentOpen = (open: boolean) => {
+    store.commitDocument()
+    commitEditing()
+    setMaximizedState(false)
+    setDocumentView({ open, maximized: false })
+  }
+  const toggleMarkdown = () => {
+    if (status !== 'ready') return false
+    setDocumentOpen(!showDocument)
+  }
+  useShortcutCommand('toggleMarkdown', toggleMarkdown)
+  useShortcutCommand('editToggleMarkdown', toggleMarkdown)
+  /** 編輯面板開著：編輯節點、關聯線標籤或整張 Markdown */
+  const panelShown = editing || showDocument
+  if (drag && !panelShown) cancelDrag()
   /** 固定的位置；浮動或拖曳中為 null */
-  const editDock = drag || dock.position === 'floating' ? null : dock.position
-  const floatingRect = editDock ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
+  const editDock = maximized || drag || dock.position === 'floating' ? null : dock.position
+  const floatingRect = editDock || maximized ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
   // 第一次從選單選「浮動」時，依畫布目前的範圍放在右上角
-  const placing = editing && !isMobile() && dock.position === 'floating' && !dock.floating
+  const placing = panelShown && !isMobile() && dock.position === 'floating' && !dock.floating
   useLayoutEffect(() => {
     if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
   })
   const dockSizes = { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight }
-  const dockProps = { dock: dock.position, onDockChange: (position: EditPanelPosition) => setDock({ position }), titleDrag }
+  /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
+  const styleShowAll = styleVariant === 'docked' && !(panelShown && (editDock === 'right' || editDock === 'bottom'))
+  const stylePanelProps = { store, view: styleView, onClose: closePanel, onCoverChange: setCover }
+  const tagPanelProps = { store, picker: tagPicker, onManage: openManageTags, onClose: closePanel, onCoverChange: setCover }
+  const placeStylePanel = (position: StylePanelPosition) => () => {
+    if (isMobile()) return false
+    styleView.setPosition(position)
+    if (editorState.selectedId !== null || editorState.selectedRelationId !== null) setPanel('style')
+  }
+  useShortcutCommand('styleBeside', placeStylePanel('beside'))
+  useShortcutCommand('styleRight', placeStylePanel('right'))
+  const beside: BesidePanel | undefined = tagOnNode
+    ? { kind: 'tags', render: (style) => <TagPickerPanel {...tagPanelProps} variant="beside" style={style} /> }
+    : styleOpen && styleVariant === 'beside'
+      ? { kind: 'style', render: (style) => <StylePanel {...stylePanelProps} variant="beside" style={style} /> }
+      : undefined
   const viewKey = `${fileId}:${canvasId}:${layout}`
-  // 切換畫布或開啟其他檔案時清除搜尋條件
+  const canvasKey = `${fileId}:${canvasId}`
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
-  const [searchFor, setSearchFor] = useState(`${fileId}:${canvasId}`)
-  if (searchFor !== `${fileId}:${canvasId}`) {
-    setSearchFor(`${fileId}:${canvasId}`)
-    setSearch((prev) => ({ ...CLOSED_SEARCH, open: prev.open }))
+  const [searchFor, setSearchFor] = useState({ fileId, canvasId })
+  if (searchFor.fileId !== fileId || searchFor.canvasId !== canvasId) {
+    setSearchFor({ fileId, canvasId })
+    setSearch((prev) => searchInOtherCanvas(prev, searchFor.fileId === fileId))
+  }
+  // 「連結節點」只在原本的編輯中有作用
+  if (search.link && (!panelShown || search.link.owner !== editSession)) setSearch(CLOSED_SEARCH)
+  const linking = search.link !== null
+  // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
+  if (maximized && (!panelShown || beside || editorState.connecting || search.open)) setMaximized(false)
+  const editPanelProps = {
+    placement: {
+      position: dock.position,
+      onPositionChange: (position: EditPanelPosition) => {
+        setMaximized(false)
+        setDock({ position })
+      },
+      maximized,
+      onToggleMaximized: () => {
+        if (!maximized) {
+          if (beside) closePanel()
+          setSearch(CLOSED_SEARCH)
+        }
+        setMaximized(!maximized)
+      },
+      titleDrag: maximized ? undefined : titleDrag,
+    },
+    onToggleStyle: () => setPanel(styleOpen ? null : 'style'),
+    linking,
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
-  useNodeClipboard(store, imageIo)
+  const pageOpen = settingsOpen || filesShown || manageOpen
+  useNodeClipboard(store, imageIo, !pageOpen)
+  // 編輯中開啟整頁或貼標籤，關閉後回到編輯區繼續輸入
+  const tagging = panel === 'tag'
+  useEffect(() => {
+    if (!pageOpen && !tagging && store.getState().session && document.activeElement === document.body) focusEditing()
+  }, [pageOpen, tagging, store])
 
   /** 先確認可以使用本機儲存，再開始同步（免登入時不同步）；首次同步結束（完成、離線、失敗或逾時）後還原上次操作紀錄，沒有時選擇檔案 */
   useEffect(() => {
@@ -227,7 +420,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           .then((result) => {
             if (!active) return
             if (!result) {
-              setStatus('picking')
+              setStatus('closed')
               return
             }
             const state = store.getState()
@@ -283,6 +476,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [noteTypes, uid])
 
   useEffect(() => {
+    void toolbar.load().catch(() => undefined)
+    if (!uid) return
+    return connectToolbarSync(toolbar, createFirestoreToolbarRemote(firestore, uid))
+  }, [toolbar, uid])
+
+  useEffect(() => {
     const notice = noticeRef.current
     if (status !== 'ready' || !notice) return
     noticeRef.current = null
@@ -304,6 +503,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
 
   useEffect(() => {
     const flush = () => {
+      saveEditing()
       void session.flush()
       void recorder.flush()
     }
@@ -318,7 +518,14 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     }
   }, [session, recorder])
 
-  const flushAll = () => Promise.all([session.flush(), recorder.flush()])
+  const flushAll = () => {
+    saveEditing()
+    store.commitDocument()
+    return flushStores()
+  }
+  const flushStores = () => Promise.all([session.flush(), recorder.flush()])
+  /** 有未上傳的修改時，先確認才登出 */
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   /** 登出：等上傳（最多 5 秒），有未上傳的修改先詢問；登出後刪除這台裝置上該帳號的本機快照 */
   const signOutAndClear = async () => {
     await flushAll()
@@ -328,10 +535,14 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       (await local.listSyncRecords()).some((record) => record.pending) ||
       (await local.listPendingAssets()).length > 0 ||
       (await local.listFolderSyncRecords()).some((record) => record.pending)
-    if (unsynced && !window.confirm('有修改尚未同步到雲端，登出後會從這台裝置刪除。仍要登出？')) return
+    if (unsynced) setConfirmingSignOut(true)
+    else await clearAndSignOut()
+  }
+  const clearAndSignOut = async () => {
     await signOutUser()
     await deleteIndexedDbStorage(indexedDB, dbName)
   }
+  const reportSignOut = (action: Promise<void>) => void action.catch(() => showToast('登出失敗，請再試一次。'))
   /** 切換帳號：本機快照保留，未上傳的修改切回後再上傳；在點擊當下開啟登入視窗，同時寫入本機 */
   const switchAndKeep = () =>
     void Promise.all([switchAccount(), flushAll()]).catch(() => showToast('切換帳號失敗，請再試一次。'))
@@ -343,7 +554,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const accountActions = uid
     ? [
         { label: '切換帳號', run: switchAndKeep },
-        { label: '登出', run: () => void signOutAndClear().catch(() => showToast('登出失敗，請再試一次。')) },
+        { label: '登出', run: () => reportSignOut(signOutAndClear()) },
       ]
     : [
         {
@@ -353,64 +564,80 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         },
       ]
 
-  return status === 'ready' ? (
+  const searchSources: SearchSources = {
+    actions: [
+      commandAction('newCanvas', 'canvas'),
+      commandAction('newFile', 'plus'),
+      commandAction('importFile', 'importFile'),
+      commandAction('allFiles', 'folder'),
+      commandAction('fileFilter', 'filter'),
+      commandAction('currentFolderOnly', 'folderScope'),
+      commandAction('openFileList', 'chevronDown'),
+      commandAction('renameFile', 'rename'),
+      commandAction('renameCanvas', 'rename'),
+      commandAction('manageTags', 'tag'),
+      commandAction('toggleMarkdown', 'markdown'),
+      { id: 'settings', icon: 'gear', label: '設定', run: openSettings },
+      ...accountActions.map(({ label, run }) => ({ id: label, label, run })),
+    ],
+    listFiles: session.list,
+    onOpenFile: (id) => void openFile(id),
+  }
+
+  /** 帳號選單：設定，以及切換帳號、登出或使用 Google 登入 */
+  const accountMenu = [{ label: '設定', run: openSettings }, ...accountActions]
+
+  return status === 'ready' || status === 'closed' ? (
     <ShortcutStoreContext value={shortcuts}>
       <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
       <NoteTypeStoreContext value={noteTypes}>
-        <Sidebar
-          store={store}
-          session={session}
-          folders={folders}
-          account={account}
-          collapsed={collapsed}
-          onToggleCollapsed={() => setCollapsed((value) => !value)}
-          onReveal={() => {
-            setCollapsed(false)
-            if (isMobile()) setDrawerOpen(true)
-          }}
-          drawerOpen={drawerOpen}
-          onCloseDrawer={closeDrawer}
-          onOpenMarkdown={() => setMarkdownOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          accountActions={accountActions}
-        />
-        <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
-          <Toolbar store={store} session={session} panel={panel} onPanelChange={setPanel} noteOpen={noteOpen} onNoteOpenChange={setNoteOpen} />
-          <ToastHost />
-          {tooLarge.length > 0 && (
-            <p className="m-0 border-b border-b-warn-line bg-warn-bg px-3 py-1.5 text-13 text-warn-text">
-              {tooLarge.map((title) => `「${title}」`).join('、')}檔案太大，無法同步，資料保留在本機。
-            </p>
-          )}
+      <ToolbarStoreContext value={toolbar}>
+        {status === 'ready' && (
+        <div className="contents" inert={pageOpen}>
+        <div className="relative flex min-w-0 flex-1 bg-surface">
           <div
             ref={dockArea}
-            className="relative grid min-h-0 flex-1 mobile:flex"
+            className="relative grid min-h-0 min-w-0 flex-1 overflow-clip mobile:flex"
             style={dockLayout({
-              edit: editing ? editDock : null,
+              edit: panelShown ? editDock : null,
               side: sideOpen,
               sizes: dockSizes,
             })}
           >
             <main ref={canvasArea} className="min-h-0 min-w-0 flex-1 [grid-area:canvas]">
               <MindMapCanvas
-                key={viewKey}
+                key={canvasKey}
                 store={store}
                 loadImage={session.loadImage}
                 saveImage={session.saveImage}
                 bottomInset={cover}
                 onViewChange={recorder.setView}
                 initialView={restored?.view}
+                actions={itemActions}
+                panelOpen={panel !== null}
                 search={search}
+                searchSources={searchSources}
                 onSearchChange={setSearch}
+                beside={beside}
+                tagInput={tagOnNode ? <NodeTagInput picker={tagPicker} /> : undefined}
               />
             </main>
-            {editing && (
+            {panelShown && (
               <div
-                className={`flex min-h-0 min-w-0 flex-col mobile:contents ${editDock ? `[grid-area:edit] ${EDIT_BORDER[editDock]}` : EDIT_FLOATING}`}
+                className={`flex min-h-0 min-w-0 flex-col ${linking ? 'mobile:hidden' : 'mobile:contents'} ${
+                  maximized
+                    ? `${EDIT_MAXIMIZED} ${sideOpen ? 'mr-3' : 'mr-4'}`
+                    : editDock
+                      ? `relative [grid-area:edit] ${PANEL_CARD} ${EDIT_DOCKED[editDock]} ${editDock === 'bottom' && !sideOpen ? 'mr-4' : ''} ${editDock === 'right' && !sideOpen ? 'mb-4' : ''}`
+                      : EDIT_FLOATING
+                }`}
                 style={floatingRect ? { left: floatingRect.x, top: floatingRect.y, width: floatingRect.width, height: floatingRect.height } : undefined}
               >
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
+                {showDocument && (
+                  <DocumentPanel key={canvasKey} store={store} session={session} placement={editPanelProps.placement} linking={linking} onClose={() => setDocumentOpen(false)} />
+                )}
                 {editingRelation && (
                   <EditPanel
                     key={`relation:${editingRelation.id}`}
@@ -418,7 +645,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     session={session}
                     content={mergeLabelNote(editingRelation.label, editingRelation.note)}
                     relationId={editingRelation.id}
-                    {...dockProps}
+                    {...editPanelProps}
                   />
                 )}
                 {showEdit && (
@@ -428,7 +655,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     session={session}
                     content={mergeNoteLines(editingNode.content, editingNode.note)}
                     tabs={editingNode && mobileTabs}
-                    {...dockProps}
+                    {...editPanelProps}
                   />
                 )}
                 {floatingRect && <FloatingResizers rect={floatingRect} view={view} onChange={(floating) => setDock({ floating })} />}
@@ -436,8 +663,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             )}
             {sideOpen && (
               <div
-                className={`flex min-h-0 min-w-0 flex-col border-l border-l-line-soft [grid-area:side] mobile:contents ${
-                  editing && editDock === 'right' ? 'border-t border-t-line-soft' : ''
+                className={`relative flex min-h-0 min-w-0 flex-col [grid-area:side] mobile:contents ${PANEL_CARD} ${
+                  panelShown && editDock === 'right' ? 'mt-3 mb-4' : `mt-18.5 ${panelShown && editDock === 'bottom' ? 'mb-3' : 'mb-4'}`
                 }`}
               >
                 {showNote && (
@@ -449,46 +676,84 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     tabs={editingNode && mobileTabs}
                   />
                 )}
-                {panel === 'style' && <StylePanel store={store} onClose={closePanel} onCoverChange={setCover} />}
-                {panel === 'tag' && <TagPanel store={store} onClose={closePanel} onCoverChange={setCover} />}
+                {styleOpen && styleVariant !== 'beside' && <StylePanel {...stylePanelProps} variant={styleVariant} showAll={styleShowAll} />}
+                {taggedNode && !tagOnNode && <TagPickerPanel {...tagPanelProps} variant="sheet" />}
               </div>
             )}
             {drag?.edge && (
               <div className="pointer-events-none absolute inset-0 z-14 grid mobile:hidden" style={dockLayout({ edit: drag.edge, side: sideOpen, sizes: dockSizes })}>
-                <div data-dock-preview={drag.edge} className="border-2 border-accent bg-accent-tint [grid-area:edit]" />
+                <div data-dock-preview={drag.edge} className={`rounded-xl border-2 border-accent bg-accent-tint [grid-area:edit] ${EDIT_DOCKED[drag.edge]} ${sideOpen ? '' : drag.edge === 'bottom' ? 'mr-4' : 'mb-4'}`} />
               </div>
             )}
-            {(sideOpen || (editing && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}
-            {editing && editDock === 'left' && <DockResizer side="left" canvas={canvasArea} onChange={(leftWidth) => setDock({ leftWidth })} />}
-            {editing && editDock === 'bottom' && <DockResizer side="bottom" canvas={canvasArea} onChange={(bottomHeight) => setDock({ bottomHeight })} />}
+            {(sideOpen || (panelShown && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}
+            {panelShown && editDock === 'left' && <DockResizer side="left" canvas={canvasArea} onChange={(leftWidth) => setDock({ leftWidth })} />}
+            {panelShown && editDock === 'bottom' && <DockResizer side="bottom" canvas={canvasArea} onChange={(bottomHeight) => setDock({ bottomHeight })} />}
           </div>
-          <header className="hidden h-13 flex-none items-center border-b border-b-line-soft bg-surface px-1 mobile:flex">
-            <button
-              type="button"
-              aria-label="開啟側欄"
-              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border-none bg-transparent p-0 text-icon"
-              onClick={() => setDrawerOpen(true)}
-            >
-              <Icon name="menu" size={22} />
-            </button>
-            <div className="min-w-0 flex-1 truncate text-center text-15 font-semibold">
-              {currentFile(editorState).title}
-              <span className="font-normal text-subtle">・{canvasTitle}</span>
-            </div>
-            <MobileHistory store={store} />
-          </header>
+          <MainBars
+            store={store}
+            session={session}
+            folders={folders}
+            menu={{
+              account: uid ? account : null,
+              accountActions,
+              onCreateFile: () => void createFile(),
+              onImport: fileImport.pick,
+              onOpenAllFiles: openFiles,
+              onOpenSettings: openSettings,
+            }}
+            onOpenFile={(id) => void openFile(id)}
+            onRenameInFiles={renameInFiles}
+            markdownOpen={showDocument}
+            onToggleMarkdown={toggleMarkdown}
+            tooLarge={tooLarge}
+          />
+          <ToastHost className="absolute inset-x-0 top-16 mobile:top-auto mobile:bottom-[calc(--spacing(21)+env(safe-area-inset-bottom))]" />
         </div>
-        {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
-        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+        </div>
+        )}
+        {filesShown && (
+          <div className="contents" inert={settingsOpen}>
+            <FilesPage
+              session={session}
+              folders={folders}
+              view={filesView}
+              listKey={`${status}:${importedFolder}`}
+              onBack={status === 'ready' ? closeFiles : undefined}
+              onOpenFile={(id) => void openFile(id)}
+              onCreateFile={() => void createFile()}
+              onImport={fileImport.pick}
+              accountMenu={accountMenu}
+              initialRenaming={renamingFile}
+            />
+          </div>
+        )}
+        {manageOpen && <ManageTagsPage store={store} onBack={() => setManageOpen(false)} />}
+        {fileImport.input}
+        {settingsOpen && <SettingsPage onBack={closeSettings} />}
+        {confirmingSignOut && (
+          <div className="relative z-50">
+            <ConfirmDialog
+              title="仍要登出？"
+              message="有修改尚未同步到雲端，登出後會從這台裝置刪除。"
+              actions={[
+                {
+                  label: '登出',
+                  danger: true,
+                  run: () => {
+                    setConfirmingSignOut(false)
+                    reportSignOut(clearAndSignOut())
+                  },
+                },
+              ]}
+              onCancel={() => setConfirmingSignOut(false)}
+            />
+          </div>
+        )}
+      </ToolbarStoreContext>
       </NoteTypeStoreContext>
       </PaletteStoreContext>
       </AnimationStoreContext>
     </ShortcutStoreContext>
-  ) : status === 'picking' ? (
-    <>
-      <ToastHost />
-      <FilePicker session={session} folders={folders} onOpened={() => setStatus('ready')} />
-    </>
   ) : (
     <p className="m-auto p-4 text-center text-muted">
       {status === 'syncing' ? (uid ? '正在同步雲端檔案…' : '載入中…') : '無法開啟瀏覽器儲存空間，請確認瀏覽器允許網站儲存資料後重新整理。'}

@@ -46,8 +46,8 @@ describe('resizeRect', () => {
 })
 
 describe('defaultFloatingRect', () => {
-  it('在畫布右上角，使用預設大小', () => {
-    expect(defaultFloatingRect({ x: 260, y: 53, width: 940, height: 747 }, view)).toEqual({ x: 744, y: 69, width: 440, height: 480 })
+  it('在畫布右上角、上方按鈕的下面，使用預設大小', () => {
+    expect(defaultFloatingRect({ x: 0, y: 0, width: 1200, height: 800 }, view)).toEqual({ x: 744, y: 74, width: 440, height: 480 })
   })
 })
 

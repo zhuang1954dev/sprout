@@ -43,7 +43,7 @@ export function ColorEditor({ value, disabled = false, onPreview, onChange }: Pr
   }
 
   return (
-    <div className="mb-2 flex items-center gap-2 text-12 text-muted">
+    <div className="flex items-center gap-2 text-12 text-muted">
       <input
         ref={colorRef}
         type="color"

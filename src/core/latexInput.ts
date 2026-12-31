@@ -19,6 +19,8 @@ export interface TemplateFrame {
   start: number
   end: number
   slots: number[]
+  /** 網址語法 `[]()` */
+  link?: true
 }
 
 /** index 前面連續的 `\` 為奇數個時，index 的字元被跳脫（或接在指令開頭的 `\` 之後） */
@@ -71,6 +73,7 @@ export function shiftFrames(frames: TemplateFrame[], { from, to, insert }: TextE
   return frames
     .filter((frame) => [frame.start, frame.end, ...frame.slots].every((p) => p <= from || p >= to))
     .map((frame) => ({
+      ...frame,
       // 在範本之前插入時整個範本往後移
       start: frame.start >= to ? frame.start + delta : frame.start,
       end: shift(frame.end),

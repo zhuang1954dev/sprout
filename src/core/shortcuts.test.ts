@@ -52,7 +52,10 @@ describe('快捷鍵', () => {
         '恢復自動寬度',
         '新增關聯線',
         '開啟／關閉樣式面板',
-        '開啟／關閉標籤面板',
+        '樣式面板顯示在節點旁邊',
+        '樣式面板固定在右側',
+        '貼標籤',
+        '編輯工具列',
         '插入公式',
         '插入圖片',
         '新增子節點',
@@ -62,7 +65,7 @@ describe('快捷鍵', () => {
         '刪除節點',
         '確認目標',
       ],
-      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '置中', '放大', '縮小', '依標籤篩選'],
+      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '畫面置中', '節點置中', '放大', '縮小', '依標籤篩選', '開啟／關閉 Markdown', '放大／縮回'],
       notes: [
         '收合／展開',
         '全部展開／全部收合',
@@ -73,23 +76,31 @@ describe('快捷鍵', () => {
         '全部收起備註',
         '顯示／隱藏備註',
       ],
-      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入連結', '以下轉為備註', '段落轉為備註', '該行轉為備註', '轉為表格', '切換焦點', '粗體', '斜體', '刪除線', '程式碼', '程式碼區塊', '靠左對齊', '置中對齊', '靠右對齊', '展開／收合節點樣式', '顯示原始碼', '顯示渲染結果', '顯示原始碼與渲染結果', '編輯面板固定在右側', '編輯面板固定在左側', '編輯面板固定在下方', '編輯面板浮動', '插入公式', '切換行內／區塊', '選取指令', '上一個', '下一個', '跳到下一格'],
-      general: ['上一步', '下一步', '收合／展開側欄', '新增檔案', '新增畫布', '匯入檔案', '篩選與排序檔案', '只顯示目前資料夾', '選取模式', '切換帳號', '上一步', '下一步'],
+      text: ['結束編輯', '換行', '增加縮排', '減少縮排', '插入網址',
+        '連結節點', '以下轉為備註', '段落轉為備註', '該行轉為備註', '轉為表格', '切換焦點', '粗體', '斜體', '刪除線', '程式碼', '程式碼區塊', '靠左對齊', '置中對齊', '靠右對齊', '開啟／關閉樣式面板', '顯示原始碼', '顯示渲染結果', '顯示原始碼與渲染結果', '編輯面板固定在右側', '編輯面板固定在左側', '編輯面板固定在下方', '編輯面板浮動',
+        '放大／縮回',
+        '開啟／關閉 Markdown',
+        '插入備註',
+        '開啟轉為選單',
+        '開啟備註類型選單',
+        '開啟顯示模式選單',
+        '開啟面板位置選單',
+        '切換行內／區塊',
+        '上一項',
+        '下一項',
+        '執行', '選取指令', '上一個', '下一個', '跳到下一格'],
+      general: ['上一步', '下一步', '所有檔案', '展開檔案與畫布清單', '修改檔名', '修改畫布名稱', '新增檔案', '新增畫布', '匯入檔案', '篩選與排序檔案', '只顯示目前資料夾', '切換帳號', '整理標籤', '開啟設定', '上一步', '下一步'],
     })
   })
 
-  it('共 82 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(82)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(41)
-    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(34)
-    expect(SHORTCUTS.filter((s) => s.context === 'formula')).toHaveLength(2)
+  it('共 102 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(102)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(51)
+    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(43)
+    expect(SHORTCUTS.filter((s) => s.context === 'editMenu')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'completion')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'template')).toHaveLength(1)
     expect(SHORTCUTS.filter((s) => s.context === 'target')).toHaveLength(1)
-  })
-
-  it('公式小視窗情境的動作名稱為「插入公式」', () => {
-    expect(SHORTCUTS.find((s) => s.action === 'addFormula')?.label).toBe('插入公式')
   })
 
   it('選擇目標情境：確認目標預設 Enter，可以設定字元鍵，不和未編輯情境衝突', () => {
@@ -117,7 +128,6 @@ describe('快捷鍵', () => {
     expect(matchAction(defaults, 'editing', 'Tab')).toBe('indent')
     expect(matchAction(defaults, 'editing', 'Mod+Enter')).toBe('finishEditing')
     expect(matchAction(defaults, 'editing', 'F6')).toBe('toggleEditFocus')
-    expect(matchAction(defaults, 'formula', 'Mod+Enter')).toBe('addFormula')
     expect(matchAction(defaults, 'completion', 'Enter')).toBe('acceptCompletion')
     expect(matchAction(defaults, 'completion', 'Tab')).toBe('acceptCompletion')
     expect(matchAction(defaults, 'template', 'Tab')).toBe('nextSlot')
@@ -146,10 +156,10 @@ describe('快捷鍵', () => {
     expect(checkBinding(defaults, 'insertLink', 'Mod+V')).toEqual({ ok: false, reason: 'reserved' })
   })
 
-  it('編輯中與公式小視窗不能設定不加 Ctrl/⌘ 或 Alt 的字元鍵', () => {
+  it('編輯中不能設定不加 Ctrl/⌘ 或 Alt 的字元鍵', () => {
     expect(checkBinding(defaults, 'insertLink', 'A')).toEqual({ ok: false, reason: 'typing' })
     expect(checkBinding(defaults, 'insertLink', 'Shift+A')).toEqual({ ok: false, reason: 'typing' })
-    expect(checkBinding(defaults, 'addFormula', 'Space')).toEqual({ ok: false, reason: 'typing' })
+    expect(checkBinding(defaults, 'toggleFormulaDisplay', 'Space')).toEqual({ ok: false, reason: 'typing' })
     expect(checkBinding(defaults, 'nextSlot', 'A')).toEqual({ ok: false, reason: 'typing' })
     expect(checkBinding(defaults, 'insertLink', 'Alt+A')).toEqual({ ok: true })
     expect(checkBinding(defaults, 'finishEditing', 'Shift+Enter')).toEqual({ ok: true })
@@ -223,10 +233,10 @@ function specCombos(cell: string): string[] {
   return cell.split('、').map((combo) => combo.split('+').map((part) => SPEC_KEYS[part] ?? part).join('+'))
 }
 
-/** 讀取 shortcuts.md 的預設按鍵表；空白的頁籤、情境欄同上一列 */
+/** 讀取 shortcuts.md 的預設按鍵表；空白的小分類、情境欄同上一列 */
 function specRows() {
   const lines = spec.split('\n')
-  const start = lines.findIndex((line) => line.startsWith('| 頁籤 | 情境 | 動作 | 預設按鍵 |'))
+  const start = lines.findIndex((line) => line.startsWith('| 小分類 | 情境 | 動作 | 預設按鍵 |'))
   const rows: { tab: string; context: string; label: string; defaults: string[] }[] = []
   let tab = ''
   let context = ''
@@ -241,7 +251,7 @@ function specRows() {
 }
 
 describe('shortcuts.md 預設按鍵表', () => {
-  it('與 SHORTCUTS 的頁籤、情境、名稱、預設按鍵一致', () => {
+  it('與 SHORTCUTS 的小分類、情境、名稱、預設按鍵一致', () => {
     const fromCode = SHORTCUTS.map((s) => ({
       tab: CATEGORY_LABELS[s.category],
       context: CONTEXT_LABELS[s.context],

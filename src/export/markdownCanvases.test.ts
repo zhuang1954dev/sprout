@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MindFile, Segment } from '../core/model'
 import { addCanvas, addChild, createFile, renameCanvas, replaceCanvas, updateContent } from '../core/operations'
-import { canvasFileNames, linkedNodeIds, restoreCanvasLinks, toMarkdownExport } from './markdownCanvases'
+import { canvasFileNames, linkedNodeIds, nodeLineOf, restoreCanvasLinks, toCanvasMarkdown, toMarkdownExport } from './markdownCanvases'
 import { parseMarkdownDoc } from './markdownDoc'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
@@ -81,5 +81,27 @@ describe('多畫布 Markdown 匯出', () => {
   it('不是畫布檔案的路徑不轉換', () => {
     const { file } = sample()
     expect(restoreCanvasLinks('[x](其他.md#a) [y](https://a.com)', file)).toBe('[x](其他.md#a) [y](https://a.com)')
+  })
+  it('單張畫布的 Markdown 與匯出的內容相同，圖片從 1 編號', () => {
+    const { file, second } = sample()
+    const canvas = file.canvases[1]
+    const doc = toCanvasMarkdown(file, canvas)
+    expect(doc.images.map((image) => [image.assetId, image.path])).toEqual([['b', 'images/1.png']])
+    expect(doc.text).toBe(toMarkdownExport(file).docs[1].text.replace('images/2.png', 'images/1.png'))
+    expect(canvas.id).toBe(second.id)
+  })
+
+  it('節點在第幾行，含上方節點的段落與備註', () => {
+    const file = createFile('根', 100)
+    let canvas = file.canvases[0]
+    const a = addChild(canvas, canvas.rootId, 100)
+    const first = a.nodeId!
+    const b = addChild(updateContent(a.canvas, first, text('甲\n第二行\n\n第四行'), 100), canvas.rootId, 100)
+    canvas = updateContent(b.canvas, b.nodeId!, text('乙'), 100)
+    const lines = toCanvasMarkdown(file, canvas).text.split('\n')
+    expect(nodeLineOf(file, canvas, canvas.rootId)).toBe(0)
+    expect(lines[nodeLineOf(file, canvas, first)]).toBe('## 甲')
+    expect(lines[nodeLineOf(file, canvas, b.nodeId!)]).toBe('## 乙')
+    expect(nodeLineOf(file, canvas, '不存在')).toBe(-1)
   })
 })

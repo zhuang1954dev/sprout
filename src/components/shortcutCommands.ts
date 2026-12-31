@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { ShortcutAction } from '../core/shortcuts'
 
-/** 由畫布以外的元件（工具列、側欄等）提供的快捷鍵動作；回傳 false 表示目前沒有作用（例如對應的按鈕停用） */
+/** 由畫布以外的元件（固定的按鈕、輸入框等）提供的快捷鍵動作；回傳 false 表示目前沒有作用（例如對應的按鈕停用） */
 export type ShortcutCommand = () => boolean | void
 
 const commands = new Map<ShortcutAction, ShortcutCommand>()

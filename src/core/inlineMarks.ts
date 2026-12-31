@@ -99,6 +99,27 @@ export function parseInline(text: string): InlineLeaf[] {
   return parse(text).leaves
 }
 
+/** 文字中的一個 [名稱](網址) 連結；start／end 為整段語法的範圍，label 為原始文字（含跳脫字元） */
+export interface LinkAt {
+  start: number
+  end: number
+  label: string
+  url: string
+}
+
+/** 文字中的所有連結；isLink 決定哪些網址算連結 */
+export function linksIn(text: string, isLink: (target: string) => boolean = (target) => SAFE_LINK.test(target)): LinkAt[] {
+  const collectLinks = (nodes: Inline[]): LinkAt[] =>
+    nodes.flatMap((node) => {
+      if (node.type === 'link') {
+        const labelEnd = node.children.at(-1)!.end
+        return [{ start: node.start, end: node.end, label: text.slice(node.start + 1, labelEnd), url: node.url }]
+      }
+      return 'children' in node ? collectLinks(node.children) : []
+    })
+  return collectLinks(parseMarkdownInline(text, { ...INLINE_OPTIONS, isLink }).inline)
+}
+
 /** 原始文字中記號字元的範圍（編輯時加淺色標示） */
 export function inlineMarkers(text: string): [number, number][] {
   return parse(text).markers.sort((a, b) => a[0] - b[0])

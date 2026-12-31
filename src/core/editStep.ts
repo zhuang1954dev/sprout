@@ -31,6 +31,12 @@ export function createEditStep(before: MindFile, after: MindFile, at: StepLocati
   return { ...step, session, edit }
 }
 
+/** 游標沒有移動，且為連續打字、連續刪除，或換行後接著打字 */
+export function continuesEdit(previous: Omit<EditInfo, 'target'>, next: Omit<EditInfo, 'target'>): boolean {
+  const same = (next.kind === 'insert' && (previous.kind === 'insert' || previous.kind === 'newline')) || (next.kind === 'delete' && previous.kind === 'delete')
+  return same && previous.after.selection[0] === next.before.selection[0] && previous.after.selection[1] === next.before.selection[1]
+}
+
 /**
  * next 是否和前一步合成一步：同一次編輯中，游標沒有移動，且為連續打字、連續刪除，或換行後接著打字。
  * 換行、打字和刪除互相切換、移動游標後再輸入時開始新的一步；停頓不影響
@@ -39,8 +45,7 @@ export function canMergeEdit(previous: Step, next: Step): boolean {
   const [a, b] = [previous.edit, next.edit]
   if (!a || !b || previous.session !== next.session) return false
   if (a.target.kind !== b.target.kind || a.target.id !== b.target.id) return false
-  const continues = (b.kind === 'insert' && (a.kind === 'insert' || a.kind === 'newline')) || (b.kind === 'delete' && a.kind === 'delete')
-  return continues && a.after.selection[0] === b.before.selection[0] && a.after.selection[1] === b.before.selection[1]
+  return continuesEdit(a, b)
 }
 
 function mergeChanges<T>(previous: Record<string, Change<T>>, next: Record<string, Change<T>>): Record<string, Change<T>> {

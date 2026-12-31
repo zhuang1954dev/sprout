@@ -1,5 +1,5 @@
 import { markPairs } from './inlineMarks'
-import { linksIn } from './linkSyntax'
+import { linksIn } from './inlineMarks'
 import type { Segment } from './model'
 import { isBlankLine, isNoteLine, joinLines, splitLines, unitLength } from './noteLines'
 import { NOTE_MARKER } from './noteMarker'

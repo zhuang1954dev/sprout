@@ -15,11 +15,13 @@ export interface AvailableActions {
   moveDown: boolean
   /** 搬到…：選取非根節點 */
   moveTo: boolean
+  /** 恢復自動寬度：選取的節點有固定寬度 */
+  resetWidth: boolean
   toggleCollapse: boolean
   collapsed: boolean
   expandAll: boolean
   collapseAll: boolean
-  /** 編輯中為能否逐步退回這次編輯的內容 */
+  /** 編輯中為能否逐步退回這次編輯的內容；修改整張 Markdown 時先退回文字 */
   undo: boolean
   redo: boolean
 }
@@ -39,12 +41,13 @@ export function getAvailableActions(state: EditorState): AvailableActions {
     moveUp: index > 0,
     moveDown: index >= 0 && index < siblings.length - 1,
     moveTo: nonRoot,
+    resetWidth: node?.width !== undefined,
     toggleCollapse: nonRoot && node.children.length > 0,
     collapsed: node?.collapsed ?? false,
     expandAll: canSetAllCollapsed(file, false),
     collapseAll: canSetAllCollapsed(file, true),
-    undo: state.session ? canUndoEditing(state.history, state.session.id) : canUndo(state.history),
-    redo: state.session ? canRedoEditing(state.history, state.session.id) : canRedo(state.history),
+    undo: state.session ? canUndoEditing(state.history, state.session.id) : state.document?.undo || canUndo(state.history),
+    redo: state.session ? canRedoEditing(state.history, state.session.id) : state.document ? state.document.redo : canRedo(state.history),
   }
 }
 

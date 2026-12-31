@@ -3,12 +3,13 @@ import type { AutoNumberResult } from '../core/autoNumber'
 import { autoNumberNewLine } from '../core/autoNumber'
 import { caretAfterMarker, caretBeforeNote, noteBackspace, noteDelete, noteLineRanges, noteNewLine } from '../core/noteLineEdit'
 import type { NoteConvertMode } from '../core/noteLines'
-import { convertNoteLines } from '../core/noteLines'
+import { appendNoteLine, convertNoteLines } from '../core/noteLines'
 import { convertToTable } from '../core/tableConvert'
 import { insertCodeBlock } from '../core/codeBlockConvert'
 import { insertContent } from '../core/insertContent'
+import { formulaAt, insertFormulaAt, setFormulaDisplay } from '../core/latexContext'
 import { plainText } from '../core/content'
-import type { Segment } from '../core/model'
+import type { ImageSegment, Segment } from '../core/model'
 import { insertsIntoCode, insideCode } from '../core/codeBlock'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { EditorStore } from '../store/editorStore'
@@ -22,6 +23,7 @@ import { imageFromClipboard, storeImage } from './imageFile'
 import type { LoadImage } from './imageUrl'
 import { imageUrl } from './imageUrl'
 import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
+import { SAFE_LINK } from '../core/inlineMarks'
 import type { Mark } from '../core/inlineMarks'
 import { removeFormatAt } from '../core/inlineFormatToggle'
 import { showToast } from './toast'
@@ -32,18 +34,27 @@ import { createEditTracker, listenEdits } from './editTracker'
 
 export type SaveImage = (blob: Blob) => Promise<string>
 
-/** 連結視窗的內容；start／end 為要取代的範圍（編輯器單位） */
+/** 游標所在的連結或選取的文字；start／end 為要取代的範圍（編輯器單位） */
 export interface LinkTarget {
   label: string
+  /** 沒有在連結裡時為空字串 */
   url: string
-  editing: boolean
   start: number
   end: number
-  /** 移除連結時保留的名稱原文 */
+  /** 名稱的原文 */
   rawLabel: string
 }
 
-/** 編輯器中錢號以 \$ 表示，視窗中顯示為 $ */
+/** 編輯區的內容是整份文字：複製與貼上照原文，圖片寫成文字 */
+export interface SourceText {
+  /** 插入的圖片寫成文字 */
+  imageText(image: ImageSegment): string
+  highlight(root: HTMLElement): void
+  /** 相對路徑對應的畫布連結；不是畫布時為 null */
+  canvasUrl(path: string): string | null
+}
+
+/** 編輯器中錢號以 \$ 表示，編輯區以外顯示為 $ */
 const fromEditorText = (text: string) => text.replaceAll('\\$', '$')
 
 /** 行內格式記號對應的格式 */
@@ -126,21 +137,21 @@ export function createActions(
   save: SaveImage,
   /** 內容改變；edit 為這次輸入，選字中或由外部取代內容時沒有 */
   setDraft: (content: Segment[], edit?: Edit) => void,
-  setLink: (target: LinkTarget | null) => void,
   /** 瀏覽器觸發的復原與重做（例如 iPhone 搖動）；沒有時由瀏覽器處理 */
   onHistory?: (direction: 'undo' | 'redo') => void,
+  /** 編輯整份文字（整張 Markdown）時提供 */
+  source?: SourceText,
 ) {
   let done = false
-  /** 連結視窗開著時，編輯器失去焦點不結束編輯 */
-  let linkOpen = false
   let element: HTMLElement | null = null
   /** 最後一次在編輯器內的游標 */
   let saved: Range | null = null
   const root = () => element!
   const read = () => contentFromDom(root(), { editor: true })
+  const highlight = source?.highlight ?? highlightFormulas
   const show = (content: Segment[], edit?: Edit) => {
     setDraft(content, edit)
-    highlightFormulas(root())
+    highlight(root())
   }
   const tracker = createEditTracker(
     () => ({ content: read(), selection: units(currentRange()) }),
@@ -175,7 +186,7 @@ export function createActions(
   /** 以 content 取代 range（規則見 core/insertContent），游標移到插入內容之後 */
   const insert = (content: Segment[], range: Range) => {
     const text = (segment: Segment): Segment =>
-      segment.type === 'text' ? { ...segment, text: segment.text.replace(/\r\n?/g, '\n').replaceAll(ZERO_WIDTH_SPACE, '') } : segment
+      segment.type === 'image' && source ? { type: 'text', text: source.imageText(segment) } : segment.type === 'text' ? { ...segment, text: segment.text.replace(/\r\n?/g, '\n').replaceAll(ZERO_WIDTH_SPACE, '') } : segment
     const result = insertContent(read(), ...units(range), content.map(text))
     replaceSource(result.content)
     const caret = rangeAtUnits(root(), result.caret)
@@ -219,6 +230,15 @@ export function createActions(
   /** 以新內容取代編輯器的內容 */
   const replace = (content: Segment[]) => replaceSource(formulaToText(content))
 
+  /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */
+  const applyEdit = ({ from, to, insert, caret }: TextEdit, kind: EditKind) => {
+    if (done) return
+    root().focus({ preventScroll: true })
+    if (from === to && insert === '') placeCaretAt(rangeAtUnits(root(), caret))
+    else tracker.operate(kind, () => apply({ edits: [{ at: from, remove: to - from, insert }], caret }))
+    revealRange(root(), currentRange())
+  }
+
   return {
     /** 編輯區的內容放好後呼叫；回傳解除事件的函式 */
     attach(el: HTMLElement): () => void {
@@ -230,14 +250,12 @@ export function createActions(
     settle: tracker.settle,
     /** 編輯器目前的內容 */
     content: () => textToFormula(read()),
-    /** 保存內容；連結視窗開著時不保存，回傳 false */
-    commit(): boolean {
-      if (linkOpen) return false
-      if (done) return true
+    /** 保存內容 */
+    commit() {
+      if (done) return
       tracker.settle()
       if (once) done = true
       onCommit(textToFormula(read()))
-      return true
     },
     /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
     reset(content: Segment[]) {
@@ -254,7 +272,7 @@ export function createActions(
       range.setEnd(until.startContainer, until.startOffset)
       placeCaretAt(range)
       tracker.reset(state)
-      highlightFormulas(root())
+      highlight(root())
       revealRange(root(), range)
     },
     /** 把起點（選取範圍的第一行或游標所在行）起的行轉為備註（規則見 core/noteLines），仍在編輯中 */
@@ -272,6 +290,19 @@ export function createActions(
         replaceSource(result.content)
         placeCaretAt(rangeAtUnits(root(), result.caret))
         update()
+      })
+    },
+    /** 在內容最後新增一行空白備註，游標移到那一行，仍在編輯中 */
+    insertNote() {
+      if (done) return
+      tracker.operate('other', () => {
+        root().focus({ preventScroll: true })
+        const result = appendNoteLine(read())
+        replaceSource(result.content)
+        const caret = rangeAtUnits(root(), result.caret)
+        placeCaretAt(caret)
+        update()
+        revealRange(root(), caret)
       })
     },
     /** 把選取範圍涵蓋的行轉為表格（規則見 core/tableConvert），仍在編輯中；沒有選取時提示 */
@@ -312,18 +343,26 @@ export function createActions(
     },
     /** 焦點回到編輯器，游標放回上次的位置 */
     focus() {
+      const range = currentRange()
       root().focus({ preventScroll: true })
-      placeCaretAt(currentRange())
+      placeCaretAt(range)
     },
+    /** 捲到看得見游標或選取的文字 */
+    reveal: () => revealRange(root(), currentRange()),
     /** 編輯器的文字（公式為 $latex$，圖片算一個字），位置同編輯器單位 */
     text: () => unitText(root()),
-    /** 修改文字並移動游標，整個修改算一次輸入；沒有改變文字時只移動游標 */
-    applyEdit({ from, to, insert, caret }: TextEdit, kind: EditKind) {
-      if (done) return
-      root().focus({ preventScroll: true })
-      if (from === to && insert === '') placeCaretAt(rangeAtUnits(root(), caret))
-      else tracker.operate(kind, () => apply({ edits: [{ at: from, remove: to - from, insert }], caret }))
-      revealRange(root(), currentRange())
+    applyEdit,
+    /** 在游標處插入空的公式，游標在公式裡；已經在公式裡時只取得焦點 */
+    insertFormula() {
+      const [start, end] = units(currentRange())
+      applyEdit(insertFormulaAt(unitText(root()), start, end) ?? { from: end, to: end, insert: '', caret: end }, 'other')
+    },
+    /** 把游標所在的公式換成行內或區塊公式 */
+    setFormulaDisplay(display: boolean) {
+      const text = unitText(root())
+      const [start, end] = units(currentRange())
+      const formula = formulaAt(text, start, end)
+      if (formula && formula.display !== display) applyEdit(setFormulaDisplay(text, formula, display, end), 'other')
     },
     /** 文字 [start, end) 在畫面上的位置 */
     rectOf(start: number, end: number): DOMRect {
@@ -345,7 +384,7 @@ export function createActions(
       range.setEnd(until.startContainer, until.startOffset)
       placeCaretAt(range)
     },
-    /** 在游標位置插入內容（例如工具列加入的公式、圖片）；焦點先回到編輯器 */
+    /** 在游標位置插入內容（例如工具列加入的圖片）；焦點先回到編輯器 */
     insertContent(content: Segment[]) {
       if (done) return
       tracker.operate('other', () => {
@@ -444,56 +483,19 @@ export function createActions(
         update()
       })
     },
-    openLink() {
-      if (done || linkOpen) return
-      const range = currentRange()
+    /** 「連結節點」要取代的範圍：游標所在的連結；不在連結裡時為選取的一行文字，或游標的位置 */
+    linkTarget(): LinkTarget {
       const text = unitText(root())
-      let start = unitsAt(root(), range.startContainer, range.startOffset)
-      const end = unitsAt(root(), range.endContainer, range.endOffset)
-      const found = findLinkAt(text, start, end)
-      linkOpen = true
+      const [from, to] = units(currentRange())
+      const found = findLinkAt(text, from, to, (target) => SAFE_LINK.test(target) || Boolean(source?.canvasUrl(target)))
       if (found) {
-        setLink({
-          label: unescapeLinkLabel(fromEditorText(found.label)),
-          url: fromEditorText(found.url),
-          editing: true,
-          start: found.start,
-          end: found.end,
-          rawLabel: found.label,
-        })
-        return
+        const { start, end, label: rawLabel } = found
+        const url = fromEditorText(found.url)
+        return { label: unescapeLinkLabel(fromEditorText(rawLabel)), url: source?.canvasUrl(url) ?? url, start, end, rawLabel }
       }
-      const selected = text.slice(start, end)
-      if (selected.includes(OBJECT_CHAR)) start = end
-      setLink({
-        label: start === end ? '' : unescapeLinkLabel(fromEditorText(selected)),
-        url: '',
-        editing: false,
-        start,
-        end,
-        rawLabel: '',
-      })
-    },
-    /** 關閉連結視窗：text 為取代 [start, end] 的內容（raw 時不跳脫錢號）；沒有時只回到原游標 */
-    closeLink(target: LinkTarget, text?: string, raw = false) {
-      linkOpen = false
-      setLink(null)
-      const el = root()
-      el.focus({ preventScroll: true })
-      if (text === undefined) {
-        placeCaretAt(saved ?? currentRange())
-        return
-      }
-      const range = rangeAtUnits(el, target.start)
-      const end = rangeAtUnits(el, target.end)
-      range.setEnd(end.startContainer, end.startOffset)
-      tracker.operate('other', () => {
-        if (raw) {
-          placeCaretAt(range)
-          document.execCommand('insertText', false, text)
-          update()
-        } else insert([{ type: 'text', text }], range)
-      })
+      const rawLabel = text.slice(from, to)
+      if (rawLabel.includes(OBJECT_CHAR) || rawLabel.includes('\n')) return { label: '', url: '', start: to, end: to, rawLabel: '' }
+      return { label: unescapeLinkLabel(fromEditorText(rawLabel)), url: '', start: from, end: to, rawLabel }
     },
     saveSelection() {
       const selection = window.getSelection()
@@ -508,11 +510,14 @@ export function createActions(
       const range = selection.getRangeAt(0)
       if (!root().contains(range.commonAncestorContainer)) return
       const selected = contentFromDom(range.cloneContents())
-      const content = insideCode(unitText(root()), ...units(range)) ? selected : textToFormula(selected)
-      const text = plainText(content)
-      const fileId = currentFile(store.getState()).id
-      data.setData('text/plain', text)
-      data.setData('text/html', payloadHtml({ kind: 'content', fileId, content }, text))
+      if (source) data.setData('text/plain', plainText(selected))
+      else {
+        const content = insideCode(unitText(root()), ...units(range)) ? selected : textToFormula(selected)
+        const text = plainText(content)
+        const fileId = currentFile(store.getState()).id
+        data.setData('text/plain', text)
+        data.setData('text/html', payloadHtml({ kind: 'content', fileId, content }, text))
+      }
       if (cut) {
         tracker.operate('other', () => {
           range.deleteContents()
@@ -540,6 +545,12 @@ export function createActions(
         return
       }
       const text = data.getData('text/plain')
+      if (source) {
+        const [from, to] = units(range)
+        const pasted = text.replace(/\r\n?/g, '\n')
+        applyEdit({ from, to, insert: pasted, caret: from + pasted.length }, 'other')
+        return
+      }
       const segments: Segment[] = intoCode(range) ? [{ type: 'text', text }] : textSegments(data.getData('text/html'), text)
       tracker.operate('other', () => insert(segments, range))
     },

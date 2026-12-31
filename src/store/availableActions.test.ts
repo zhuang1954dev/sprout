@@ -31,6 +31,7 @@ describe('getAvailableActions', () => {
       moveUp: false,
       moveDown: false,
       moveTo: false,
+      resetWidth: false,
       toggleCollapse: false,
       collapsed: false,
       expandAll: false,
@@ -60,6 +61,7 @@ describe('getAvailableActions', () => {
       addChild: true,
       addSibling: false,
       delete: false,
+      resetWidth: false,
       toggleCollapse: false,
     })
   })

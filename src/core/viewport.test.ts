@@ -227,3 +227,25 @@ describe('focusViewport', () => {
     expect(focusViewport(v, inside, size, { move: 'none', margin, scale: 10 }).scale).toBe(MAX_SCALE)
   })
 })
+
+describe('上方被按鈕蓋住的高度', () => {
+  const view = { width: 400, height: 600 }
+  const v: Viewport = { x: 0, y: 0, scale: 1 }
+
+  it('節點在按鈕下面時，移到按鈕下方留出邊距', () => {
+    const box = { x: 100, y: 50, width: 80, height: 40 }
+    expect(ensureVisible(v, box, view, 16)).toBe(v)
+    expect(ensureVisible(v, box, view, 16, 74)).toEqual({ x: 0, y: 40, scale: 1 })
+  })
+
+  it('下緣不受影響', () => {
+    const box = { x: 100, y: 580, width: 80, height: 40 }
+    expect(ensureVisible(v, box, view, 16, 74)).toEqual(ensureVisible(v, box, view, 16))
+  })
+
+  it('置中時以按鈕以下的範圍為準', () => {
+    const box = { x: 0, y: 0, width: 100, height: 40 }
+    expect(centerAt(v, box, view, 100)).toEqual({ x: 150, y: 330, scale: 1 })
+    expect(focusViewport(v, box, view, { move: 'center', margin: 16, top: 100 })).toEqual({ x: 150, y: 330, scale: 1 })
+  })
+})

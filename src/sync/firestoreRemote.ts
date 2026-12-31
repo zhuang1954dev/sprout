@@ -15,6 +15,7 @@ import {
 } from 'firebase/firestore'
 import type { Folder, MindFile } from '../core/model'
 import type { NoteTypeSettings } from '../core/noteTypes'
+import type { ToolbarLayouts } from '../core/actionLayout'
 import type { AnimationSettings } from '../core/animation'
 import type { Palette } from '../core/palette'
 import type { ShortcutSettings } from '../core/shortcuts'
@@ -142,4 +143,9 @@ export function createFirestoreNoteTypesRemote(db: Firestore, uid: string): Sett
 /** 動畫設定放在 users/{uid}/settings/animation */
 export function createFirestoreAnimationRemote(db: Firestore, uid: string): SettingsRemote<AnimationSettings> {
   return createFirestoreSettingsRemote<AnimationSettings>(db, uid, 'animation')
+}
+
+/** 動作列的排列放在 users/{uid}/settings/toolbar */
+export function createFirestoreToolbarRemote(db: Firestore, uid: string): SettingsRemote<ToolbarLayouts> {
+  return createFirestoreSettingsRemote<ToolbarLayouts>(db, uid, 'toolbar')
 }

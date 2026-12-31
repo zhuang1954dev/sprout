@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeFiles, NO_FILTER, onlyCurrentFolder, type FileFilter, type FileSort, type ListedFile } from './fileList'
+import { arrangeFiles, NO_FILTER, onlyCurrentFolder, revealFolders, type FileFilter, type FileSort, type ListedFile } from './fileList'
 import type { Folder } from './model'
 
 const folder = (id: string, createdAt: number, pinned = false): Folder => ({
@@ -136,5 +136,24 @@ describe('只顯示目前資料夾', () => {
       expect(result.folders).toEqual([])
       expect(ids(result.files)).toEqual(['c', 'd'])
     }
+  })
+})
+
+describe('revealFolders', () => {
+  const folders = [folder('工作', 10, true), folder('新資料夾', 50), folder('舊資料', 5)]
+  const files = [file('a', 100, { folderId: '舊資料' }), file('b', 90, { folderId: '新資料夾' })]
+  const sort: FileSort = { key: 'updatedAt', order: 'desc' }
+
+  it('不符合篩選的資料夾也顯示，依原本的順序', () => {
+    const shown = arrangeFiles(files, folders, sort, { ...NO_FILTER, keyword: 'a' })
+    expect(ids(shown.folders.map((group) => group.folder))).toEqual(['舊資料'])
+    const revealed = revealFolders(shown, files, folders, sort, new Set(['新資料夾']))
+    expect(ids(revealed.folders.map((group) => group.folder))).toEqual(['舊資料', '新資料夾'])
+    expect(ids(revealed.folders[1].files)).toEqual(['b'])
+  })
+
+  it('已經顯示的資料夾維持篩選後的內容', () => {
+    const shown = arrangeFiles(files, folders, sort)
+    expect(revealFolders(shown, files, folders, sort, new Set(['新資料夾']))).toBe(shown)
   })
 })

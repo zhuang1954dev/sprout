@@ -1,33 +1,63 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, Dispatch, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
+import type { CSSProperties, Dispatch, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
+import { placeBeside } from '../core/besidePlacement'
 import { computeLayout } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
-import type { BorderStyle, MindNode, Segment } from '../core/model'
+import type { BorderStyle, Canvas, MindNode, Segment } from '../core/model'
 import { formulaToText } from '../core/plainTextFormula'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
 import type { Rect, RelationCurve } from '../core/relationPath'
 import { arrowPath, controlFrom, curvePath, nearestT, pointAt, relationCurve } from '../core/relationPath'
 import type { NodeBox } from '../core/layout'
-import type { Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
-import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import type { FocusViewMove, Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
+import { centerAt, easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { ActionButton } from './page/ActionButton'
+import { NodeActionBar, RelationActionBar } from './actions/ActionBar'
+import { PickPrompt } from './actions/PickPrompt'
+import { ToolbarEditor } from './actions/ToolbarEditor'
+import type { ItemActions } from './actions/useItemActions'
 import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
+import type { FileSummary } from '../storage/storage'
 import type { EditorStore } from '../store/editorStore'
-import { currentCanvas, currentFile } from '../store/editorStore'
+import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
-import { isSearchActive, searchCanvas } from '../core/search'
-import { SearchBar } from './SearchBar'
-import type { SearchState } from './searchState'
-import { CLOSED_SEARCH } from './searchState'
+import { defaultTagTypeId, tagTypesOf, typeOfTag } from '../core/tagTypes'
+import type { CanvasTarget } from '../core/linkSyntax'
+import { canvasLinkUrl, formatLink, parseCanvasLink } from '../core/linkSyntax'
+import type { HitDescription, SearchHit } from '../core/search'
+import { describeNode, isSearchActive, searchCanvas } from '../core/search'
+import { canvasSearchActions } from './search/searchActions'
+import type { SearchAction } from './search/searchActions'
+import type { LinkPickControls } from './search/LinkPick'
+import { SearchBox } from './search/SearchBox'
+import { linkRows, rowIdOf, searchRows } from './search/searchRows'
+import { useSearchFiles } from './search/useSearchFiles'
+import type { SearchState } from './search/searchState'
+import { CLOSED_SEARCH, withLinkPick } from './search/searchState'
 import { TagChips } from './TagChips'
+import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
-import { clearDraft, commitEditing, currentDraft, moveEditing, publishDraft, registerEditAtEnd, registerEditor } from './editorBridge'
-import { setEditingRelation } from './relationEditing'
+import {
+  clearDraft,
+  commitEditing,
+  currentDraft,
+  focusEditing,
+  inputEditor,
+  moveEditing,
+  publishDraft,
+  registerEditAtEnd,
+  registerEditor,
+  registerEscapeLayer,
+  saveEditing,
+} from './editorBridge'
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
+import type { LinkTarget } from './contentEditor'
 import { contentPosAt } from './contentDom'
 import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
@@ -41,6 +71,7 @@ import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { mergeLabelNote, mergeNoteLines } from '../core/noteLines'
+import { useElementSize } from './useElementSize'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
 import { useShortcutCommand } from './shortcutCommands'
@@ -67,11 +98,41 @@ const CLICK_TOLERANCE = 3
 const DOUBLE_TAP_MS = 300
 const VISIBLE_MARGIN = 16
 const CONTROLS_RESERVE = 56
+/** 上方固定按鈕蓋住畫布的高度；手機有兩列 */
+const TOP_RESERVE = { desktop: 74, mobile: 128 }
 /** 按一下縮小／放大的倍率 */
 const ZOOM_STEP = 1.25
-const zoomButton =
-  'flex size-9 flex-none cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 font-family-inherit text-13 text-icon hover:enabled:bg-hover disabled:cursor-default disabled:text-faint'
 const LONG_PRESS_MS = 400
+/** 節點旁邊的面板大小；高度為列數最多的那一組加上展開的「自訂」，切換分組時面板不會移動 */
+const BESIDE_SIZE = { width: 424, height: 240 }
+/** 關聯線多一列（彎度）、有備註時多出切換與說明的高度 */
+const BESIDE_EXTRA = { relation: 46, note: 80 }
+const BESIDE_GAP = 24
+/** 標籤清單的寬度與至少要有的高度；放得下時跟著內容變高 */
+const TAG_LIST_SIZE = { width: 290, height: 200 }
+const TAG_LIST_GAP = 12
+/** 節點上標籤輸入框的大約寬度 */
+const TAG_INPUT_WIDTH = 100
+/** 面板與畫布邊緣的間距；下方留給縮放按鈕 */
+const BESIDE_MARGIN = 12
+/** 關聯線的樣式面板與動作列的間距 */
+const BAR_PANEL_GAP = 12
+/** 手機底部的動作列或輸入框蓋住畫布的高度 */
+const MOBILE_BOTTOM_RESERVE = 88
+/** 清單下方的輸入框、間距與邊距的高度 */
+const SEARCH_BOX_RESERVE = 72
+/** 電腦：輸入框的寬度（使用中較寬）、與畫布邊緣的距離、與縮放按鈕的間距 */
+const BOX_WIDTH = 380
+/** 排在縮放按鈕右邊時至少要有的寬度，不足時縮成按鈕 */
+const BOX_MIN_WIDTH = 340
+/** 畫布比這個窄時，置中按鈕只有圖示，讓輸入框的按鈕放得下 */
+const NARROW_CANVAS = 440
+const BOX_OPEN_WIDTH = 520
+const BOX_MARGIN = 16
+const BOX_GAP = 12
+/** 下方的輸入框與點選提示、手機底部的動作列；電腦的左右位置另外計算 */
+const BOTTOM_SLOT =
+  'mind-controls absolute bottom-4 z-6 cursor-default mobile:inset-x-3 mobile:bottom-[calc(--spacing(4.5)+env(safe-area-inset-bottom))]'
 /** 拖曳時分支上下的容許範圍（螢幕座標） */
 const DROP_MARGIN = 32
 /** 拖曳時沒有子節點的節點，往子節點方向的有效距離（螢幕座標） */
@@ -95,11 +156,11 @@ const DASH: Record<BorderStyle, string | undefined> = { solid: undefined, dashed
 const HANDLE_RADIUS = 5
 const HANDLE_HIT_RADIUS = 14
 
-/** 關聯線與兩端節點的範圍（曲線一定在起點、控制點、終點圍成的範圍內） */
-function curveBounds(source: Rect, target: Rect, curve: RelationCurve): Rect {
+/** 曲線的範圍（一定在起點、控制點、終點圍成的範圍內）；可以加上兩端的節點 */
+function curveBounds(curve: RelationCurve, ends: readonly Rect[] = []): Rect {
   const points = [curve.start, curve.c1, curve.c2, curve.end]
-  const xs = [source.x, source.x + source.width, target.x, target.x + target.width, ...points.map((p) => p.x)]
-  const ys = [source.y, source.y + source.height, target.y, target.y + target.height, ...points.map((p) => p.y)]
+  const xs = [...ends.flatMap((r) => [r.x, r.x + r.width]), ...points.map((p) => p.x)]
+  const ys = [...ends.flatMap((r) => [r.y, r.y + r.height]), ...points.map((p) => p.y)]
   const x = Math.min(...xs)
   const y = Math.min(...ys)
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
@@ -124,6 +185,18 @@ function edgePath(parent: NodeBox, child: NodeBox): string {
   return `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`
 }
 
+/** 節點旁邊的面板：style 為樣式面板，避開子節點；tags 為標籤清單，緊接在節點下方 */
+export interface BesidePanel {
+  kind: 'style' | 'tags'
+  render: (style: CSSProperties) => ReactNode
+}
+
+export interface SearchSources {
+  actions: readonly SearchAction[]
+  listFiles: () => Promise<FileSummary[]>
+  onOpenFile: (id: string) => void
+}
+
 interface Props {
   store: EditorStore
   loadImage: LoadImage
@@ -133,16 +206,34 @@ interface Props {
   onViewChange?: (view: ViewCenter) => void
   /** 掛載時的畫面位置；沒有時置中 */
   initialView?: ViewCenter
+  /** 選取的節點或關聯線的動作 */
+  actions: ItemActions
+  /** 樣式或標籤開啟中：手機底部的動作列換成面板 */
+  panelOpen: boolean
   search: SearchState
+  /** 輸入框可以執行的其他動作，以及可以開啟的檔案 */
+  searchSources: SearchSources
   onSearchChange: Dispatch<SetStateAction<SearchState>>
+  /** 顯示在選取的節點或關聯線旁邊的面板；沒有選取，或正在拖曳、點選目標時不顯示 */
+  beside?: BesidePanel
+  /** 貼標籤時顯示在選取的節點上的輸入框 */
+  tagInput?: ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, searchSources, onSearchChange, beside, tagInput }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
   const tagSource = useMemo(() => ({ tags: fileTags, tagTypes, defaultTagType }), [fileTags, tagTypes, defaultTagType])
-  const tagsOfNode = (node: MindNode) => styledNodeTags(tagSource, node)
+  const tagInputId = tagInput ? state.selectedId : null
+  /** 節點的標籤；貼標籤的節點最後加上輸入框的位置，節點跟著變大 */
+  const tagsOfNode = useCallback(
+    (node: MindNode) => {
+      const tags = styledNodeTags(tagSource, node)
+      return node.id === tagInputId ? [...tags, inputTag(tagTypesOf(tagSource)[defaultTagTypeId(tagSource)].style)] : tags
+    },
+    [tagSource, tagInputId],
+  )
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
   /** 展開的備註與備註框的樣式、大小；沒有展開時為 undefined */
@@ -151,6 +242,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const style = resolveNoteStyle(node, noteTypes)
     return { content: node.note, style, size: measureNoteBox(node.note, style) }
   }
+  /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
   const editKey = editPos && editPos.id === state.editingId ? `${editPos.id}:${editPos.session}` : state.editingId
   /** 編輯框目前的原始碼；key 為所屬的那次編輯 */
@@ -166,28 +258,29 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     node.id === state.editingId && editingContent
       ? nodeFrame(node, tagsOfNode(node), editingContent, false)
       : nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
-  const measure = useNodeMeasure(tagSource, noteTypes)
+  const measure = useNodeMeasure(tagsOfNode, noteTypes)
   const boxes = useMemo(() => {
     if (!editingNode || !editingContent) return computeLayout(canvas, measure)
     return computeLayout(canvas, (node) => {
       if (node.id !== editingNode.id) return measure(node)
-      const frame = nodeFrame(node, styledNodeTags(tagSource, node), editingContent, false)
+      const frame = nodeFrame(node, tagsOfNode(node), editingContent, false)
       return { ...frame.size, margin: frame.margin }
     })
-  }, [canvas, measure, editingNode, editingContent, tagSource])
-  const searching = isSearchActive(search.query)
+  }, [canvas, measure, editingNode, editingContent, tagsOfNode])
+  /** 「連結節點」選節點中：點畫布上的節點與線不會換成編輯它 */
+  const linking = search.link !== null
+  const searching = search.open && isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
   const hits = useMemo(() => {
     if (!searching) return []
     const nodes = Object.fromEntries(Object.entries(canvas.nodes).map(([id, node]) => [id, node.collapsed ? { ...node, collapsed: false } : node]))
-    return searchCanvas(canvas, search.query, computeLayout({ ...canvas, nodes }, measure))
-  }, [canvas, measure, search.query, searching])
+    const found = searchCanvas(canvas, search.query, computeLayout({ ...canvas, nodes }, measure))
+    return linking ? found.filter((hit) => hit.kind === 'node') : found
+  }, [canvas, measure, search.query, searching, linking])
   const hitIds = useMemo(() => new Set(hits.map((hit) => hit.id)), [hits])
-  const hitIndex = hits.findIndex((hit) => hit.id === search.currentId)
-  const dimmed = (id: string) => searching && !hitIds.has(id)
-  const currentHit = hitIndex >= 0 ? search.currentId : null
+  /** 沒有符合的項目變淡；正在編輯的節點除外 */
+  const dimmed = (id: string) => searching && !hitIds.has(id) && id !== state.editingId
   const keys = useShortcutKeys()
-  const searchTitle = withKey('搜尋', keys, 'search')
   const containerRef = useRef<HTMLDivElement>(null)
   const pointersRef = useRef(new Map<number, Point>())
   const gestureRef = useRef<Gesture | null>(null)
@@ -210,8 +303,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   }, [])
   useEffect(() => stopAnimation, [stopAnimation])
   const [panning, setPanning] = useState(false)
+  /** 手機兩指縮放中，顯示目前的比例 */
+  const [pinching, setPinching] = useState(false)
   const [drop, setDrop] = useState<DropState | null>(null)
-  /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const suppressClickRef = useRef(false)
   const longPressRef = useRef<number | null>(null)
   const previewTimerRef = useRef<number | null>(null)
@@ -225,8 +319,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 拖曳把手或標籤時尚未送出的修改 */
   const [draft, setDraft] = useState<{ id: string; patch: RelationPatch } | null>(null)
   /** 正在編輯標籤的關聯線 */
-  const [labelEditId, setLabelEditId] = useState<string | null>(null)
-  const labelEditRef = useRef<string | null>(null)
+  const { session } = state
+  const labelEditId = session?.target.kind === 'relation' ? session.target.id : null
+  const labelSession = labelEditId === null ? null : session!.id
   /** 手機點兩下線或標籤時進入編輯 */
   const lastRelationTapRef = useRef<{ id: string; time: number } | null>(null)
   /** 按在關聯線上的指標種類（click 事件不一定帶 pointerType） */
@@ -286,26 +381,21 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   /** 編輯標籤時：線上的輸入框與編輯面板共用編輯中的內容（標籤接上 > 備註行），結束時一起保存 */
   useEffect(() => {
-    if (labelEditId === null) return
+    if (labelEditId === null || labelSession === null) return
     const relation = relationsOf(currentCanvas(store.getState()))[labelEditId]
     if (!relation) return
     const initial = mergeLabelNote(relation.label, relation.note)
-    let done = false
+    const target: NoteTarget = { kind: 'relation', id: relation.id }
     const finish = () => {
-      if (done) return
-      done = true
+      if (store.getState().session?.id !== labelSession) return
       const edited = currentDraft() ?? initial
       clearDraft()
-      labelEditRef.current = null
-      setLabelEditId(null)
       store.updateRelationWithNote(relation.id, edited)
     }
-    const target: NoteTarget = { kind: 'relation', id: relation.id }
-    store.startEditingRelation(relation.id)
     const unregister = registerEditor({
       commit: finish,
+      save: store.saveEditing,
       indent: () => undefined,
-      openLink: () => undefined,
       run: (action) => {
         if (action === 'finishEditing') finish()
         else if (action === 'editUndo') moveEditing('undo')
@@ -315,29 +405,29 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       move: store.moveEditing,
     })
     publishDraft(initial, {})
-    setEditingRelation(relation.id)
-    return () => {
-      unregister()
-      setEditingRelation(null)
-      if (store.getState().session?.target.id === relation.id) store.stopEditing()
-    }
-  }, [labelEditId, store])
+    return unregister
+  }, [labelEditId, labelSession, store])
 
   const startLabelEditing = useCallback(
     (id: string) => {
       // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
-      if (labelEditRef.current === id) return
-      labelEditRef.current = id
+      const current = store.getState().session
+      if (current?.target.kind === 'relation' && current.target.id === id) return
+      if (linking) return
       commitEditing()
-      store.selectRelation(id)
-      setLabelEditId(id)
+      store.startEditingRelation(id)
     },
-    [store],
+    [store, linking],
   )
 
-  /** 點關聯線或標籤：選取；手機在同一條線上點兩下進入編輯標籤 */
+  /** 點關聯線或標籤：選取，編輯中時直接換成編輯這條線；手機在同一條線上點兩下進入編輯標籤 */
   const tapRelation = (id: string, touch: boolean, timeStamp: number) => {
-    if (store.getState().connecting) return
+    if (store.getState().connecting || linking) return
+    if (store.getState().session) {
+      holdItem(id)
+      startLabelEditing(id)
+      return
+    }
     const last = lastRelationTapRef.current
     if (touch && last && last.id === id && timeStamp - last.time < DOUBLE_TAP_MS) {
       lastRelationTapRef.current = null
@@ -345,7 +435,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return
     }
     lastRelationTapRef.current = touch ? { id, time: timeStamp } : null
-    commitEditing()
     store.selectRelation(id)
   }
 
@@ -353,12 +442,69 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     () => onSearchChange((prev) => ({ ...prev, open: true, focusRequest: prev.focusRequest + 1 })),
     [onSearchChange],
   )
-  const jumpSearch = (offset: 1 | -1) => {
-    if (hits.length === 0) return
-    const next = hitIndex < 0 ? (offset > 0 ? 0 : hits.length - 1) : (hitIndex + offset + hits.length) % hits.length
-    onSearchChange((prev) => ({ ...prev, currentId: hits[next].id }))
-    store.reveal(hits[next])
+  /** 手機的編輯面板在選節點時隱藏；先顯示回來，才能把游標放回去 */
+  const closeLinkPick = () => flushSync(() => onSearchChange(CLOSED_SEARCH))
+  // 回到編輯區輸入時結束選節點
+  useEffect(() => {
+    if (!linking) return
+    const onFocusIn = (e: FocusEvent) => {
+      if ((e.target as Element).closest('.mind-editor, [contenteditable="true"]')) onSearchChange(CLOSED_SEARCH)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    return () => document.removeEventListener('focusin', onFocusIn)
+  }, [linking, onSearchChange])
+  /** 以 textOf 的結果取代編輯區的連結或選取的文字，游標移到後面 */
+  const replaceLink = (textOf: (found: LinkTarget) => string) => {
+    closeLinkPick()
+    const editor = inputEditor()
+    const found = editor?.linkTarget?.()
+    if (!found) return
+    const insert = textOf(found)
+    editor?.applyEdit?.({ from: found.start, to: found.end, insert, caret: found.start + insert.length }, 'other')
   }
+
+  /** 跳到符合的項目：未編輯時選取；編輯中只移動畫面，結束搜尋後才換成編輯它 */
+  const visitHit = (hit: SearchHit) => {
+    onSearchChange((prev) => ({ ...prev, activeRow: rowIdOf(hit), visitedId: hit.id, jump: prev.jump + 1 }))
+    // 選要連結的節點時只移動畫面，不改變心智圖
+    if (linking) return
+    if (store.getState().session) {
+      saveEditing()
+      store.expandTo(hit)
+    } else store.reveal(hit)
+  }
+  const stepHit = (offset: 1 | -1) => {
+    if (hits.length > 0) visitHit(hits[(hitIndex + offset + hits.length) % hits.length])
+  }
+  const closeSearch = () => {
+    if (linking) {
+      closeLinkPick()
+      focusEditing()
+      return
+    }
+    const found = hits.find((hit) => hit.id === search.visitedId)
+    onSearchChange(CLOSED_SEARCH)
+    const editing = store.getState().session
+    if (!editing) return
+    if (!found || found.id === editing.target.id) {
+      focusEditing()
+      return
+    }
+    commitEditing()
+    store.reveal(found)
+    if (found.kind === 'node') startEditingAtEnd(found.id)
+    else startLabelEditing(found.id)
+  }
+
+  useShortcutCommand('linkNode', () => {
+    if (linking) {
+      closeSearch()
+      return
+    }
+    const found = inputEditor()?.linkTarget?.()
+    if (!found) return false
+    onSearchChange((prev) => withLinkPick(prev, { owner: session?.id ?? null, current: parseCanvasLink(found.url), text: found.label }))
+  })
 
   /** 統一寬度的「完成」：選取的節點與點選的節點固定為其中最寬的寬度 */
   const finishUnifyWidth = useCallback(() => {
@@ -368,9 +514,18 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     store.finishUnifyWidth(width)
   }, [store, boxes])
 
+  // 編輯中建立關聯線：Esc 先取消連線，再按才結束編輯
+  const linkingWhileEditing = connecting && session !== null
+  useEffect(() => (linkingWhileEditing ? registerEscapeLayer(store.cancelConnecting) : undefined), [linkingWhileEditing, store])
+
   useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch, finishUnifyWidth)
-  // 頂端列加入公式、圖片時以同樣方式進入編輯
-  useEffect(() => registerEditAtEnd(startEditingAtEnd))
+  // 動作列的「編輯」、加入公式與圖片時以同樣方式進入編輯
+  useEffect(() =>
+    registerEditAtEnd((id) => {
+      if (currentCanvas(store.getState()).nodes[id]) startEditingAtEnd(id)
+      else startLabelEditing(id)
+    }),
+  )
 
   const center = useCallback(() => {
     const el = containerRef.current
@@ -379,7 +534,51 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     setViewport((v) => ({ ...v, x: el.clientWidth / 2, y: el.clientHeight / 2 }))
   }, [stopAnimation])
 
+  /** 畫面中央放選取的節點或關聯線的中間，不改變縮放比例與選取 */
+  const centerOnScreen = (box: Rect) => {
+    stopAnimation()
+    setViewport((v) => centerAt(v, box, size))
+  }
+
   const percent = Math.round(viewport.scale * 100)
+  const topReserve = isMobile() ? TOP_RESERVE.mobile : TOP_RESERVE.desktop
+
+  const searchFiles = useSearchFiles(searchSources.listFiles, search.open && !linking, currentFile(state).id)
+  const rows = !searching
+    ? []
+    : linking
+      ? linkRows(canvas, currentFile(state).canvases, search.query, hits)
+      : searchRows({
+        canvas,
+        query: search.query,
+        hits,
+        actions: [
+          ...canvasSearchActions(store, state, actions, { max: viewport.scale >= MAX_SCALE, min: viewport.scale <= MIN_SCALE, centerNode: selectedId !== null || selectedRelationId !== null }),
+          ...searchSources.actions,
+        ],
+        files: searchFiles,
+        onOpenFile: searchSources.onOpenFile,
+      })
+  const activeRow = rows.find((row) => row.id === search.activeRow) ?? rows.find((row) => !row.disabled)
+  /** 目前的節點或關聯線；清單收合時從第一個開始 */
+  const currentHit = activeRow?.hit ?? (search.expanded ? undefined : hits[0])
+  const hitIndex = currentHit ? hits.findIndex((hit) => hit.id === currentHit.id) : -1
+
+  const linkControls = (): LinkPickControls | undefined => {
+    const { link } = search
+    if (!link) return undefined
+    const current = link.current && describeTarget(currentFile(state).canvases, link.current)
+    const target = searching ? activeRow?.target : link.current
+    const defaultText = (searching ? activeRow?.label : current?.label) ?? ''
+    return {
+      current,
+      text: link.text,
+      defaultText,
+      onTextChange: (text) => onSearchChange((prev) => ({ ...prev, link: prev.link && { ...prev.link, text } })),
+      onSubmit: target ? () => replaceLink(() => formatLink(link.text.trim() || defaultText, canvasLinkUrl(target)).replaceAll('$', '\\$')) : undefined,
+      onRemove: () => replaceLink(({ rawLabel }) => rawLabel),
+    }
+  }
 
   const zoomStep = (factor: number) => {
     const el = containerRef.current
@@ -390,7 +589,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   useShortcutCommand('centerView', center)
   useShortcutCommand('tagFilter', () =>
-    onSearchChange((prev) => ({ ...prev, open: true, tagMenuRequest: prev.tagMenuRequest + 1 })),
+    onSearchChange((prev) => ({ ...prev, open: true, tagMenu: true })),
   )
   useShortcutCommand('zoomIn', () => {
     if (viewport.scale >= MAX_SCALE) return false
@@ -435,24 +634,26 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return source && target ? pointAt(relationCurve(source, target, relation), relation.labelPosition ?? 0.5) : undefined
   }
 
-  /** 編輯中按下其他節點或關聯線標籤時記下它的位置：編輯結束後版面改變，畫面跟著平移，讓按下的項目留在游標下 */
-  const [pressed, setPressed] = useState<{ id: string; at: Point } | null>(null)
-  if (pressed && !editingId) {
-    setPressed(null)
-    const now = positionOf(pressed.id)
-    if (now) setViewport((v) => ({ ...v, x: v.x + (pressed.at.x - now.x) * v.scale, y: v.y + (pressed.at.y - now.y) * v.scale }))
+  /** 編輯中點其他節點或關聯線標籤時記下它的位置：換成編輯它之後版面改變，畫面跟著平移，讓點的項目留在游標下 */
+  const [held, setHeld] = useState<{ id: string; at: Point; session: string } | null>(null)
+  if (held && held.session !== session?.id) {
+    setHeld(null)
+    const now = positionOf(held.id)
+    if (now) setViewport((v) => ({ ...v, x: v.x + (held.at.x - now.x) * v.scale, y: v.y + (held.at.y - now.y) * v.scale }))
   }
-  const holdPressedItem = (e: ReactMouseEvent) => {
-    if (!editingId) return
-    const data = (e.target as Element).closest<HTMLElement>('[data-id], [data-note-of], [data-relation-id]')?.dataset
-    const id = data?.id ?? data?.noteOf ?? data?.relationId
-    const at = id ? positionOf(id) : undefined
-    setPressed(id && at ? { id, at: { x: at.x, y: at.y } } : null)
+  const holdItem = (id: string) => {
+    const at = positionOf(id)
+    if (session && at) setHeld({ id, at: { x: at.x, y: at.y }, session: session.id })
+  }
+  /** 編輯中按畫布與畫布上的按鈕時，焦點與游標留在編輯區 */
+  const keepEditingFocus = (e: ReactMouseEvent) => {
+    if (session && !(e.target as Element).closest('.mind-editor, input, textarea, [contenteditable="true"]')) e.preventDefault()
   }
 
-  /** 可見區域：扣掉手機底部面板與鍵盤 */
-  const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomInset) }
-  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean } | null>(null)
+  /** 可見區域：扣掉手機底部的動作列、面板與鍵盤 */
+  const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
+  const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
+  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean } | null>(null)
 
   // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
   const currentId = editingId ?? (moving ? moveTargetId : null) ?? selectedId
@@ -462,7 +663,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [centeredKey, setCenteredKey] = useState<string | null | undefined>(undefined)
   if (size.width > 0 && currentKey !== centeredKey) {
     setCenteredKey(currentKey)
-    if (currentBox && centeredKey !== undefined) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
+    if (currentBox && centeredKey !== undefined && !(search.open && currentId === currentHit?.id)) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
   }
 
   // 跳轉連結後把目標節點移到畫面中央
@@ -480,11 +681,29 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   if (focusId === null && centeredFocus !== null) setCenteredFocus(null)
   if (focusId !== null && focusId !== centeredFocus && focusBox && size.width > 0) {
     setCenteredFocus(focusId)
-    setCenterRequest({ box: focusBox, visible, selecting: false, editing: false })
+    if (!search.open || focusId !== currentHit?.id) setCenterRequest({ box: focusBox, visible, selecting: false, editing: false })
   }
   useEffect(() => {
     if (centeredFocus !== null) store.clearFocus()
   }, [centeredFocus, store])
+
+  // 搜尋：目前的項目移到畫面中央；清單展開時移到清單上方空間的中央
+  const [listRef, listSize] = useElementSize()
+  const currentAt = currentHit && positionOf(currentHit.id)
+  const searchCover = search.expanded && listSize ? listSize.height + SEARCH_BOX_RESERVE : isMobile() ? MOBILE_BOTTOM_RESERVE : 0
+  const searchKey =
+    currentHit && currentAt && size.width > 0 && !(search.expanded && !listSize)
+      ? `${currentHit.id}:${search.jump}:${searchCover}:${size.width}x${size.height}`
+      : null
+  const [centeredSearch, setCenteredSearch] = useState<string | null>(null)
+  if (searchKey !== centeredSearch) {
+    setCenteredSearch(searchKey)
+    if (searchKey && currentAt) {
+      const box = boxes[currentHit!.id] ?? { ...currentAt, width: 0, height: 0 }
+      const area = { width: size.width, height: Math.max(0, size.height - searchCover) }
+      setCenterRequest({ box, visible: area, selecting: false, editing: false, move: 'center', belowBars: search.expanded })
+    }
+  }
 
   // 點選節點後等雙擊的時間過去才置中，避免第二下點到移走的位置
   useEffect(() => {
@@ -493,8 +712,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const motion = animationStore.getState()
     const run = () => {
       const from = viewportRef.current
+      const move = centerRequest.move ?? motion.focusMove
       const to = focusViewport(from, centerRequest.box, centerRequest.visible, {
-        move: motion.focusMove,
+        move,
+        // 置中以整個畫面為準；上方空間較少時（手機、結果清單展開）與只移到看得到時，避開上方的按鈕
+        top: move === 'visible' || isMobile() || centerRequest.belowBars ? topReserve : 0,
         margin: VISIBLE_MARGIN,
         scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
       })
@@ -518,25 +740,48 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         run()
       }, wait)
     } else run()
-  }, [centerRequest, stopAnimation, animationStore])
+  }, [centerRequest, stopAnimation, animationStore, topReserve])
 
-  // 手機面板開著時，選取的關聯線（兩端節點的範圍）移到面板上方
+  // 切換版面後畫面回到中心主題；編輯中時讓編輯的項目留在畫面內
+  const [shownLayout, setShownLayout] = useState(canvas.layout)
+  if (shownLayout !== canvas.layout) {
+    setShownLayout(canvas.layout)
+    const editingAt = session && positionOf(session.target.id)
+    const editingBox = editingAt && { width: 0, height: 0, ...editingAt }
+    setViewport((v) => {
+      const centered = { x: size.width / 2, y: size.height / 2, scale: editingBox ? v.scale : 1 }
+      return editingBox ? ensureVisible(centered, editingBox, visible, VISIBLE_MARGIN, topReserve) : centered
+    })
+  }
+  useEffect(() => stopAnimation, [canvas.layout, stopAnimation])
+
+  /** 節點上的標籤輸入框（在同一位置標籤的最後面） */
+  const tagInputBox = (): Rect | undefined => {
+    const box = tagInputId ? boxes[tagInputId] : undefined
+    if (!box) return undefined
+    const placement = tagTypesOf(tagSource)[defaultTagTypeId(tagSource)].style.placement
+    const { x, y, width, height } = frameOf(canvas.nodes[tagInputId!]).groups.find((group) => group.placement === placement)!.rect
+    const inputWidth = Math.min(width, TAG_INPUT_WIDTH)
+    return { x: box.x + x + width - inputWidth, y: box.y + y, width: inputWidth, height }
+  }
+
+  // 貼標籤時輸入框保持在畫面內；手機面板開著時，選取的關聯線（兩端節點的範圍）移到面板上方
   const revealRelation = !editingId && bottomInset > 0 && selectedRelationId ? relationsOf(canvas)[selectedRelationId] : undefined
   const revealEnds = revealRelation ? [boxes[revealRelation.sourceId], boxes[revealRelation.targetId]] : []
   const revealBox: Rect | undefined =
     revealRelation && revealEnds[0] && revealEnds[1]
-      ? curveBounds(revealEnds[0], revealEnds[1], relationCurve(revealEnds[0], revealEnds[1], revealRelation))
-      : undefined
+      ? curveBounds(relationCurve(revealEnds[0], revealEnds[1], revealRelation), revealEnds)
+      : tagInputBox()
   const revealKey =
     revealBox && size.width > 0
-      ? `${selectedRelationId}:${revealBox.y}:${revealBox.height}:${size.width}x${size.height}:${bottomInset}`
+      ? `${selectedRelationId ?? tagInputId}:${revealBox.x}:${revealBox.width}:${revealBox.y}:${revealBox.height}:${size.width}x${size.height}:${bottomInset}`
       : null
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   if (revealKey !== revealedKey) {
     setRevealedKey(revealKey)
     if (revealBox) {
       const reveal = { width: size.width, height: size.height - Math.max(CONTROLS_RESERVE, bottomInset) }
-      setViewport((v) => ensureVisible(v, revealBox, reveal, VISIBLE_MARGIN))
+      setViewport((v) => ensureVisible(v, revealBox, reveal, VISIBLE_MARGIN, topReserve))
     }
   }
 
@@ -544,6 +789,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const el = containerRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
+      // 節點旁邊的面板自己捲動
+      if ((e.target as Element).closest('[data-panel]')) return
       e.preventDefault()
       stopAnimation()
       const rect = el.getBoundingClientRect()
@@ -591,6 +838,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const target = e.target as Element
     if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon, .mind-note-box')) return
     suppressClickRef.current = false
+    // 搜尋中點畫布：收起鍵盤；還沒輸入時結束搜尋
+    if (search.open && document.activeElement instanceof HTMLInputElement && (isMobile() || !searching)) document.activeElement.blur()
     const pointers = pointersRef.current
     const handle = target.closest<SVGElement>('.mind-relation-handle')
     const label = target.closest<HTMLElement>('.mind-relation-label')
@@ -621,6 +870,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       cancelLongPress()
       stopAnimation()
       gestureRef.current = { kind: 'pinch', origin: viewport, from: firstTwoPointers() }
+      setPinching(true)
       setPanning(false)
     } else if (pointers.size === 1 && !target.closest('.mind-node')) {
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -712,8 +962,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           store.cancelMoving()
         } else if (store.getState().widthPicks) {
           // 統一寬度中點空白處沒有作用（按「取消」或 Esc 離開）
+        } else if (store.getState().session) {
+          // 編輯中點空白處不結束編輯
+          saveEditing()
         } else {
-          commitEditing()
           store.select(null)
         }
       }
@@ -721,6 +973,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       setPanning(false)
     } else if (gesture?.kind === 'pinch' && pointers.size < 2) {
       gestureRef.current = null
+      setPinching(false)
     } else if (gesture?.kind === 'drag' && gesture.pointerId === e.pointerId) {
       cancelLongPress()
       if (gesture.active) {
@@ -735,8 +988,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   /** 記錄點擊位置對應的內容位置，編輯器出現後依此放游標 */
   const startEditingAt = (id: string, e: { clientX: number; clientY: number; currentTarget: Element }) => {
+    if (linking) return
     const pos = e.currentTarget instanceof HTMLElement ? contentPosAt(e.currentTarget, e.clientX, e.clientY) : null
     cancelPreview()
+    commitEditing()
     setEditPos((prev) => ({ id, pos, session: (prev?.session ?? 0) + 1 }))
     store.startEditing(id)
   }
@@ -744,8 +999,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   const onNodePointerUp = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType !== 'touch') return
-    const { connecting: linking, moving: choosing, widthPicks: picking } = store.getState()
-    if (linking || choosing || picking) {
+    const { connecting: lining, moving: choosing, widthPicks: picking } = store.getState()
+    if (lining || choosing || picking || linking) {
       lastTapRef.current = null
       return
     }
@@ -755,7 +1010,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       lastTapRef.current = null
     } else if (last && last.id === id && e.timeStamp - last.time < DOUBLE_TAP_MS) {
       lastTapRef.current = null
-      commitEditing()
       startEditingAt(id, e)
     } else {
       lastTapRef.current = { id, time: e.timeStamp }
@@ -783,8 +1037,18 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       store.toggleWidthPick(id)
       return
     }
+    if (linking) {
+      const hit = hits.find((item) => item.id === id)
+      if (hit) visitHit(hit)
+      return
+    }
     if (current.editingId === id) return
-    commitEditing()
+    if (current.session) {
+      // 編輯中直接換成編輯點的節點；點在圖片或連結上也一樣
+      holdItem(id)
+      startEditingAt(id, e)
+      return
+    }
     clickSelectRef.current = e.timeStamp
     store.select(id)
     const target = e.target as Element
@@ -801,18 +1065,20 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     }
   }
 
-  /** 點備註框：點連結直接跳轉；其他地方選取該節點或線並開啟備註面板 */
-  /** 選取有備註的節點或線並進入編輯（備註在編輯區最後的 > 行） */
+    /** 選取有備註的節點或線並進入編輯（備註在編輯區最後的 > 行） */
   const editNote = (target: NoteTarget) => {
+    if (linking) return
+    holdItem(target.id)
     commitEditing()
     if (target.kind === 'node') startEditingAtEnd(target.id)
     else startLabelEditing(target.id)
   }
 
+  /** 點備註框：未編輯時點連結直接跳轉；其他情況進入該節點或線的編輯 */
   const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
     e.stopPropagation()
     const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
-    if (href) {
+    if (href && !store.getState().session) {
       followLink(store, href)
       return
     }
@@ -839,8 +1105,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
       : drop?.nodeId === id
         ? ' opacity-50 outline-2 outline-offset-2 outline-dashed outline-muted'
-        : id === currentHit
-          ? ' outline-3 outline-offset-2 outline-warn-line'
+        : id === currentHit?.id
+          ? ' outline-3 outline-offset-2 outline-accent'
+          : hitIds.has(id)
+            ? ' outline-1 outline-accent'
           : (moving && id === moveTargetId) || widthPicks?.includes(id)
             ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
             : id === selectedId
@@ -901,13 +1169,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {shapes.map(({ relation, curve, d, selected }) => {
         // 自訂顏色時選取仍用原本的顏色，以加粗與把手表示選取
         const { color, arrow = 'target', lineStyle = 'dashed' } = relation.style
-        const stroke = color ? '' : selected ? 'stroke-accent' : 'stroke-muted'
-        const fill = color ? '' : selected ? 'fill-accent' : 'fill-muted'
+        const current = relation.id === currentHit?.id
+        const marked = selected || hitIds.has(relation.id)
+        const stroke = color ? '' : marked ? 'stroke-accent' : 'stroke-muted'
+        const fill = color ? '' : marked ? 'fill-accent' : 'fill-muted'
         const dash = DASH[lineStyle]
         return (
           <g key={relation.id} data-relation-id={relation.id} className={dimmed(relation.id) ? 'opacity-30' : undefined}>
             <path
-              className={`fill-none ${stroke} ${selected ? 'stroke-3' : 'stroke-2'}`}
+              className={`fill-none ${stroke} ${current ? 'stroke-5' : selected ? 'stroke-3' : 'stroke-2'}`}
               style={{ stroke: color, strokeDasharray: dash, strokeLinecap: lineStyle === 'dotted' ? 'round' : undefined }}
               d={d}
             />
@@ -941,6 +1211,143 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     </svg>
   )
   const selectedShape = shapes.find((shape) => shape.selected)
+  const picking = connecting || moving || widthPicks !== null
+  const toScreen = (rect: Rect): Rect => ({
+    x: viewport.x + rect.x * viewport.scale,
+    y: viewport.y + rect.y * viewport.scale,
+    width: rect.width * viewport.scale,
+    height: rect.height * viewport.scale,
+  })
+  const selectedBox = selectedId ? boxes[selectedId] : undefined
+  /** 「節點置中」的位置：選取的節點，或關聯線的中間 */
+  const selectedCenter: Rect | undefined = selectedBox ?? (selectedShape && { ...pointAt(selectedShape.curve, 0.5), width: 0, height: 0 })
+  const centerSelected = () => {
+    if (!selectedCenter) return false
+    centerOnScreen(selectedCenter)
+  }
+  useShortcutCommand('centerNode', centerSelected)
+  /** 完全移出畫面 */
+  const offScreen = (rect: Rect) => {
+    const { x, y, width, height } = toScreen(rect)
+    return x > size.width || y > size.height || x + width < 0 || y + height < 0
+  }
+  /** 節點旁邊的動作列與面板可以放的範圍（螢幕座標） */
+  const besideBottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
+  const besideArea: Rect = { x: BESIDE_MARGIN, y: topReserve, width: size.width - BESIDE_MARGIN * 2, height: Math.max(0, besideBottom - topReserve) }
+  /** 選取的節點要避開的子節點；關聯線為兩端的節點 */
+  const avoidBoxes = selectedBox
+    ? canvas.nodes[selectedId!].children.flatMap((id) => boxes[id] ?? [])
+    : selectedShape
+      ? [boxes[selectedShape.relation.sourceId], boxes[selectedShape.relation.targetId]]
+      : []
+
+  const [measureBar, barSize] = useElementSize()
+  /** 編輯工具列中：動作列留在原位，蓋住其他功能 */
+  const toolbarEditing = actions.toolbar.editing && selectedBox !== undefined
+  /** 搜尋中選取節點時不顯示，結束搜尋後才出現 */
+  const barShown =
+    (selectedBox !== undefined || selectedShape !== undefined) && !picking && !dragging && (!search.open || toolbarEditing) && size.width > 0
+  /** 電腦動作列的位置：節點上方（避開子節點）、關聯線旁邊；項目完全移出畫面時不顯示 */
+  const barRect = (): Rect | null => {
+    if (!barShown || !barSize || isMobile()) return null
+    const target = selectedBox ?? curveBounds(selectedShape!.curve)
+    if (offScreen(target) && !toolbarEditing) return null
+    const anchor = toScreen(target)
+    const at = placeBeside({
+      anchor,
+      avoid: avoidBoxes.map(toScreen),
+      others: Object.values(boxes).map(toScreen),
+      size: barSize,
+      area: besideArea,
+      gap: BESIDE_GAP,
+      prefer: selectedBox ? 'above' : 'right',
+      align: 'center',
+    })
+    return { ...at, ...barSize }
+  }
+  /** 編輯工具列時，拖曳動作期間固定的位置 */
+  const [heldBar, setHeldBar] = useState<{ rect: Rect | null } | null>(null)
+  const [toolbarDragging, setToolbarDragging] = useState(false)
+  if (toolbarDragging !== (heldBar !== null)) setHeldBar(toolbarDragging ? { rect: barRect() } : null)
+  const barAt = heldBar ? heldBar.rect : barRect()
+  /** 節點旁邊的面板的位置：樣式面板避開動作列與子節點（關聯線開在動作列下方），也盡量不蓋住其他節點 */
+  const besideStyle = (): CSSProperties | null => {
+    if (!beside || size.width === 0 || dragging || picking) return null
+    const box = selectedBox
+    const target = box ?? (selectedShape && curveBounds(selectedShape.curve))
+    if (!target) return null
+    const bottom = besideBottom
+    const area = besideArea
+    const bar = barAt ? [barAt] : []
+    if (beside.kind === 'tags') {
+      if (!box) return null
+      const { margin } = frameOf(canvas.nodes[selectedId!])
+      const anchor = toScreen({
+        x: box.x - margin.left,
+        y: box.y - margin.top,
+        width: box.width + margin.left + margin.right,
+        height: box.height + margin.top + margin.bottom,
+      })
+      const list = { width: Math.min(TAG_LIST_SIZE.width, area.width), height: Math.min(TAG_LIST_SIZE.height, area.height) }
+      const at = placeBeside({ anchor, avoid: bar, size: list, area, gap: TAG_LIST_GAP, prefer: 'below' })
+      const isAbove = at.y + list.height <= anchor.y
+      return isAbove
+        ? { left: at.x, bottom: size.height - at.y - list.height, width: list.width, maxHeight: at.y + list.height - area.y }
+        : { left: at.x, top: at.y, width: list.width, maxHeight: bottom - at.y }
+    }
+    const live = currentLive(state)
+    const item = box ? live.nodes[selectedId!] : relationsOf(live)[selectedShape!.relation.id]
+    const height = BESIDE_SIZE.height + (box ? 0 : BESIDE_EXTRA.relation) + (item?.note ? BESIDE_EXTRA.note : 0)
+    const panel = { width: Math.min(BESIDE_SIZE.width, area.width), height: Math.min(height, area.height) }
+    const others = Object.values(boxes).map(toScreen)
+    const at =
+      !box && barAt
+        ? placeBeside({ anchor: barAt, avoid: [], others, size: panel, area, gap: BAR_PANEL_GAP, prefer: 'below' })
+        : placeBeside({
+            anchor: toScreen(target),
+            avoid: [...avoidBoxes.map(toScreen), ...bar],
+            others,
+            size: panel,
+            area,
+            gap: BESIDE_GAP,
+            prefer: box?.side === 'left' ? 'left' : 'right',
+          })
+    return { left: at.x, top: at.y, width: panel.width, maxHeight: bottom - at.y }
+  }
+  const besideAt = besideStyle()
+  const bar = toolbarEditing ? (
+    <ToolbarEditor actions={actions} position={`${barAt?.x}:${barAt?.y}:${barAt?.width}:${barAt?.height}:${size.width}x${size.height}`} onDragChange={setToolbarDragging} />
+  ) : selectedBox ? (
+    <NodeActionBar actions={actions} />
+  ) : (
+    <RelationActionBar actions={actions} />
+  )
+  const [measureZoom, zoomSize] = useElementSize()
+  /** 電腦下方的位置：在畫布中間，不蓋住左下角的縮放按鈕；放不下時縮成按鈕，使用中則蓋住縮放按鈕 */
+  const slotPlace = (): { compact: boolean; style?: CSSProperties } => {
+    if (isMobile()) return { compact: false }
+    const start = BOX_MARGIN + (zoomSize?.width ?? 0) + BOX_GAP
+    const room = size.width - BOX_MARGIN - start
+    const want = search.open && !picking ? BOX_OPEN_WIDTH : BOX_WIDTH
+    if (room >= BOX_MIN_WIDTH) {
+      const width = Math.min(want, room)
+      return { compact: false, style: { width, left: Math.min(Math.max(start, (size.width - width) / 2), size.width - BOX_MARGIN - width) } }
+    }
+    if (search.open || picking) return { compact: true, style: { left: BOX_MARGIN, width: Math.min(want, size.width - BOX_MARGIN * 2) } }
+    return { compact: true, style: { left: start } }
+  }
+  const slot = slotPlace()
+  /** 手機底部依序為點選提示、面板、動作列、輸入框，一次只顯示一種 */
+  const boxShown = !picking && (!isMobile() || (search.open && !toolbarEditing) || (!panelOpen && !barShown && !session))
+  /** 手機：中心主題或選取的項目完全移出畫面時，底部右上方的置中按鈕 */
+  const rootBox = boxes[canvas.rootId]
+  const mobileCenter = isMobile() && size.width > 0 && !pinching && !panelOpen && !(searching && search.expanded) && !dragging
+  const rootAway = mobileCenter && rootBox !== undefined && offScreen(rootBox)
+  const selectedAway = mobileCenter && selectedCenter !== undefined && offScreen(selectedCenter)
+  /** 浮在手機底部那一列上方 */
+  const aboveSlot = `mind-controls absolute z-6 hidden cursor-default items-center rounded-xl border border-line bg-white p-1 shadow-panel mobile:flex ${
+    barShown && !panelOpen && !session ? 'bottom-[calc(--spacing(23.5)+env(safe-area-inset-bottom))]' : 'bottom-[calc(--spacing(20.5)+env(safe-area-inset-bottom))]'
+  }`
   const relationOverlay = (
     <>
       {shapes.map(({ relation, curve }) => {
@@ -955,7 +1362,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             data-relation-id={relation.id}
             className={`mind-relation-label absolute flex -translate-x-1/2 cursor-pointer flex-col rounded-sm bg-surface px-1 text-13 leading-5 ${
               relation.id === selectedRelationId ? 'text-accent-strong' : 'text-muted'
-            }${relation.id === currentHit ? ' outline-3 outline-offset-1 outline-warn-line' : dimmed(relation.id) ? ' opacity-30' : ''}`}
+            }${dimmed(relation.id) ? ' opacity-30' : ''}`}
             style={{ left: at.x, top: at.y - RELATION_LABEL_HEIGHT / 2 }}
             onDoubleClick={() => {
               if (!store.getState().connecting) startLabelEditing(relation.id)
@@ -984,7 +1391,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           </div>
         )
       })}
-      {selectedShape && labelEditId === null && (
+      {selectedShape && labelEditId === null && !search.open && (
         <svg {...layerProps}>
           {(['source', 'target'] as const).map((end) => {
             const { curve, relation } = selectedShape
@@ -1015,7 +1422,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           if (!shape) return null
           return (
             <RelationLabelEditor
-              key={labelEditId}
+              key={labelSession}
               label={shape.relation.label}
               at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
               onFinish={commitEditing}
@@ -1028,22 +1435,24 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full touch-none overflow-hidden bg-surface text-ink select-none [-webkit-touch-callout:none] ${
+      className={`relative h-full w-full touch-none bg-surface text-ink select-none [-webkit-touch-callout:none] ${
         dragging ? 'cursor-grabbing [&_.mind-node]:cursor-grabbing' : panning ? 'cursor-grabbing' : 'cursor-grab'
       }${connecting ? ' [&_.mind-node]:cursor-crosshair' : ''}`}
       style={{ fontFamily: FONT_FAMILY }}
-      onMouseDownCapture={holdPressedItem}
+      onMouseDownCapture={keepEditingFocus}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {/* 面板旁邊與上方的空白也能拖曳、縮放畫布；超出的部分由外層裁切 */}
+      <div className="absolute -inset-1000" />
       <div
         className="absolute top-0 left-0 origin-top-left"
         style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})` }}
       >
-        <svg className="pointer-events-none absolute top-0 left-0 h-px w-px overflow-visible">
+        <svg className={`pointer-events-none absolute top-0 left-0 h-px w-px overflow-visible ${searching ? 'opacity-30' : ''}`}>
           {Object.entries(boxes).map(([id, box]) => {
             const parentId = canvas.nodes[id].parentId
             return parentId ? <path key={id} className="fill-none stroke-faint stroke-2" d={edgePath(boxes[parentId], box)} /> : null
@@ -1073,7 +1482,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onPointerUp={(e) => onNodePointerUp(e, id)}
             >
               {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
-              <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} />
+              <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} input={id === tagInputId ? tagInput : undefined} />
             </div>,
             shown && noteRect && (
               <div
@@ -1109,7 +1518,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
                 }}
                 title={node.collapsed ? '展開' : '收合'}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => store.setCollapsed(id, !node.collapsed)}
+                onClick={() => {
+                  saveEditing()
+                  store.setCollapsed(id, !node.collapsed)
+                }}
               >
                 {node.collapsed ? node.children.length : '−'}
               </button>
@@ -1156,102 +1568,84 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           />
         )}
       </div>
-      <div className="mind-controls absolute right-4 bottom-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line-soft bg-white p-0.75 text-13 text-icon shadow-controls mobile:right-3 mobile:bottom-3 mobile:p-0">
-        <button
-          type="button"
-          aria-label="縮小"
-          title={withKey('縮小', keys, 'zoomOut')}
-          className={`${zoomButton} mobile:hidden`}
-          disabled={viewport.scale <= MIN_SCALE}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => zoomStep(1 / ZOOM_STEP)}
-        >
-          <Icon name="zoomOut" size={18} />
-        </button>
-        <span className="w-11 text-center mobile:hidden">{percent}%</span>
-        <button
-          type="button"
-          aria-label="放大"
-          title={withKey('放大', keys, 'zoomIn')}
-          className={`${zoomButton} mobile:hidden`}
-          disabled={viewport.scale >= MAX_SCALE}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => zoomStep(ZOOM_STEP)}
-        >
-          <Icon name="plus" size={18} />
-        </button>
-        <button
-          type="button"
-          aria-label="置中"
-          title={withKey('置中', keys, 'centerView')}
-          className={`${zoomButton} gap-1.5 mobile:h-10 mobile:w-auto mobile:px-3`}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={center}
-        >
-          <Icon name="center" size={18} />
-          <span className="hidden mobile:inline">{percent}%</span>
-        </button>
+      <div
+        ref={measureZoom}
+        className="mind-controls absolute bottom-4 left-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line bg-white p-1 shadow-panel mobile:hidden"
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <ActionButton icon="zoomOut" label="縮小" title={withKey('縮小', keys, 'zoomOut')} layout="icon" disabled={viewport.scale <= MIN_SCALE} onClick={() => zoomStep(1 / ZOOM_STEP)} />
+        <span className="w-10 text-center text-14">{percent}%</span>
+        <ActionButton icon="plus" label="放大" title={withKey('放大', keys, 'zoomIn')} layout="icon" disabled={viewport.scale >= MAX_SCALE} onClick={() => zoomStep(ZOOM_STEP)} />
+        <span className="mx-1 h-5.5 w-px flex-none bg-line" />
+        <ActionButton icon="centerView" label="畫面置中" title={withKey('畫面置中', keys, 'centerView')} layout={size.width < NARROW_CANVAS ? 'icon' : 'tab'} onClick={center} />
+        <ActionButton icon="centerNode" label="節點置中" title={withKey('節點置中', keys, 'centerNode')} layout={size.width < NARROW_CANVAS ? 'icon' : 'tab'} disabled={!selectedCenter} onClick={centerSelected} />
       </div>
-      {search.open ? (
-        <SearchBar
-          query={search.query}
-          tags={sortedTags(currentFile(state))}
-          count={searching ? hits.length : null}
-          index={hitIndex >= 0 ? hitIndex : null}
-          focusRequest={search.focusRequest}
-          tagMenuRequest={search.tagMenuRequest}
-          onQueryChange={(query) => onSearchChange((prev) => ({ ...prev, query }))}
-          onNext={() => jumpSearch(1)}
-          onPrev={() => jumpSearch(-1)}
-          onClose={() => onSearchChange(CLOSED_SEARCH)}
+      {(rootAway || selectedAway) && (
+        <div className={`${aboveSlot} right-3 gap-0.5`} onMouseDown={(e) => e.preventDefault()}>
+          {rootAway && <ActionButton icon="centerView" label="畫面置中" onClick={center} />}
+          {rootAway && selectedAway && <span className="mx-1 h-5.5 w-px flex-none bg-line" />}
+          {selectedAway && <ActionButton icon="centerNode" label="節點置中" onClick={centerSelected} />}
+        </div>
+      )}
+      {pinching && <div className={`${aboveSlot} left-1/2 h-9 -translate-x-1/2 px-3.5 text-14`}>{percent}%</div>}
+      {boxShown && (
+        <SearchBox
+          store={store}
+          search={search}
+          onSearchChange={onSearchChange}
+          rows={rows}
+          activeRow={activeRow?.id ?? null}
+          count={hits.length}
+          index={hitIndex}
+          tags={sortedTags(currentFile(state)).map((tag) => ({ tag, style: typeOfTag(tagSource, tag).style }))}
+          compact={slot.compact}
+          onVisit={visitHit}
+          onStep={stepHit}
+          onClose={closeSearch}
+          link={linkControls()}
+          listRef={listRef}
+          className={BOTTOM_SLOT}
+          style={slot.style}
         />
-      ) : (
-        <button
-          type="button"
-          aria-label="搜尋"
-          title={searchTitle}
-          className="mind-controls absolute top-3 right-3 flex size-10 cursor-pointer items-center justify-center rounded-xl border border-line-soft bg-white p-0 text-icon shadow-controls hover:bg-hover mobile:top-2 mobile:right-2"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={openSearch}
+      )}
+      {barShown && !isMobile() && (
+        <div
+          ref={measureBar}
+          className={`mind-controls absolute w-max cursor-default ${toolbarEditing ? 'z-40' : 'z-7'}`}
+          style={{ left: barAt?.x ?? 0, top: barAt?.y ?? 0, maxWidth: besideArea.width, visibility: barAt ? undefined : 'hidden' }}
         >
-          <Icon name="search" size={18} />
-        </button>
-      )}
-      {connecting && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">點選要連到的節點（點空白處或按 Esc 取消）</div>
+          {bar}
         </div>
       )}
-      {moving && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">請選擇目標節點（點空白處或按 Esc 取消）</div>
+      {barShown && isMobile() && !panelOpen && !session && (
+        <div className={`${BOTTOM_SLOT} ${toolbarEditing ? 'z-40!' : ''}`}>{bar}</div>
+      )}
+      {picking && (
+        <div className={BOTTOM_SLOT} style={slot.style}>
+          {connecting && <PickPrompt text="點選要連到的節點" onCancel={store.cancelConnecting} />}
+          {moving && <PickPrompt text="點選要搬到的節點" onCancel={store.cancelMoving} />}
+          {widthPicks && (
+            <PickPrompt
+              text="點選要統一寬度的節點"
+              onCancel={store.cancelUnifyWidth}
+              finish={{ run: finishUnifyWidth, disabled: widthPicks.length === 0 }}
+            />
+          )}
         </div>
       )}
-      {widthPicks && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="mind-controls pointer-events-auto flex items-center gap-2 rounded-lg bg-ink-soft py-1 pr-1 pl-4 text-14 text-white shadow-toast">
-            點選要統一寬度的節點
-            <button
-              type="button"
-              className="min-h-9 cursor-pointer rounded-md border-none bg-transparent px-3 font-family-inherit text-14 text-white"
-              onClick={store.cancelUnifyWidth}
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              className="min-h-9 cursor-pointer rounded-md border-none bg-white px-3 font-family-inherit text-14 text-ink disabled:cursor-default disabled:opacity-50"
-              disabled={widthPicks.length === 0}
-              onClick={finishUnifyWidth}
-            >
-              完成
-            </button>
-          </div>
-        </div>
-      )}
+      {actions.imageInput}
+      {besideAt && beside?.render(besideAt)}
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}
     </div>
   )
+}
+
+/** 連結目前連到的畫布或節點 */
+function describeTarget(canvases: readonly Canvas[], { canvasId, nodeId }: CanvasTarget): HitDescription {
+  const canvas = canvases.find((item) => item.id === canvasId)
+  if (!canvas) return { label: '連結的畫布已刪除', detail: '' }
+  if (!nodeId) return { label: canvas.title, detail: '' }
+  return canvas.nodes[nodeId] ? describeNode(canvas, nodeId) : { label: '連結的節點已刪除', detail: canvas.title }
 }
 
 /** 有備註的節點、關聯線上的圖示；點擊開啟備註面板 */

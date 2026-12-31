@@ -1,0 +1,41 @@
+import type { ShortcutAction } from '../../core/shortcuts'
+import type { InputEditor } from '../editorBridge'
+import { NOTE_CONVERT_ACTIONS } from '../editorBridge'
+import { formatMarker } from '../inlineFormats'
+
+/** 原始碼區執行「編輯中」情境裡修改文字的動作；不是修改文字的動作時回傳 false */
+export function runSourceAction(editor: InputEditor & { newLine(autoNumber: boolean): void }, action: ShortcutAction, autoNumber: boolean): boolean {
+  const marker = formatMarker(action)
+  if (marker) {
+    editor.wrap?.(marker)
+    return true
+  }
+  const convert = NOTE_CONVERT_ACTIONS[action]
+  if (convert) {
+    editor.convertNote?.(convert)
+    return true
+  }
+  switch (action) {
+    case 'newLine':
+      editor.newLine(autoNumber)
+      return true
+    case 'indent':
+    case 'outdent':
+      editor.indent(action)
+      return true
+    case 'insertLink':
+      editor.insertUrl?.()
+      return true
+    case 'convertTable':
+      editor.convertTable?.()
+      return true
+    case 'codeBlock':
+      editor.insertCodeBlock?.()
+      return true
+    case 'insertNote':
+      editor.insertNote?.()
+      return true
+    default:
+      return false
+  }
+}

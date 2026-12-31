@@ -1,3 +1,4 @@
+import type { ToolbarLayouts } from '../core/actionLayout'
 import type { AnimationSettings } from '../core/animation'
 import type { Folder, MindFile } from '../core/model'
 import type { NoteTypeSettings } from '../core/noteTypes'
@@ -68,6 +69,12 @@ export interface PaletteStorage {
 export interface AnimationStorage {
   getAnimation(): Promise<AnimationSettings | undefined>
   saveAnimation(settings: AnimationSettings): Promise<void>
+}
+
+/** 動作列的排列 */
+export interface ToolbarStorage {
+  getToolbar(): Promise<ToolbarLayouts | undefined>
+  saveToolbar(layouts: ToolbarLayouts): Promise<void>
 }
 
 /** 備註類型設定 */
