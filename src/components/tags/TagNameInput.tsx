@@ -14,6 +14,7 @@ export function TagNameInput({ onChange, onSubmit, full, ...props }: Props) {
   return (
     <input
       type="text"
+      data-tag-input
       aria-label="標籤名稱"
       maxLength={MAX_TAG_NAME_LENGTH}
       autoCapitalize="off"

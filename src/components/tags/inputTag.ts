@@ -13,3 +13,6 @@ export function inputTag(style: TagTypeStyle): StyledTag {
 }
 
 export const isInputTag = ({ tag }: StyledTag) => tag.id === INPUT_ID
+
+/** 焦點在輸入標籤名稱的輸入框 */
+export const isTagInput = (target: EventTarget | null) => target instanceof Element && target.matches('[data-tag-input]')

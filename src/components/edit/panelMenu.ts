@@ -6,20 +6,17 @@ export type PanelMenuKind = 'mode' | 'position' | 'convert' | 'noteType' | Latex
 
 export interface PanelMenu {
   kind: PanelMenuKind | null
-  /** 以快捷鍵展開 */
-  byKey: boolean
-  toggle: (kind: PanelMenuKind, byKey?: boolean) => void
+  toggle: (kind: PanelMenuKind) => void
   close: () => void
 }
 
 /** available：目前按得到的選項；按鈕換掉時（例如取消選取後沒有「轉為…」）一起收起 */
 export function usePanelMenu(available: (kind: PanelMenuKind) => boolean): PanelMenu {
-  const [open, setOpen] = useState<{ kind: PanelMenuKind; byKey: boolean } | null>(null)
-  if (open && !available(open.kind)) setOpen(null)
+  const [open, setOpen] = useState<PanelMenuKind | null>(null)
+  if (open && !available(open)) setOpen(null)
   return {
-    kind: open?.kind ?? null,
-    byKey: open?.byKey ?? false,
-    toggle: (kind, byKey = false) => setOpen(open?.kind === kind ? null : { kind, byKey }),
+    kind: open,
+    toggle: (kind) => setOpen(open === kind ? null : kind),
     close: () => setOpen(null),
   }
 }

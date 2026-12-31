@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { isLightColor } from '../../core/color'
 import type { Tag } from '../../core/model'
@@ -8,9 +8,12 @@ import { currentFile } from '../../store/editorStore'
 import { useEditorState } from '../../store/useEditor'
 import { Icon } from '../Icon'
 import { ActionButton } from '../page/ActionButton'
+import { clearMark, MARKED, MENU_ITEM, runMenuKey, usePanelMenuKeys } from '../page/menuKeys'
 import { useCoverHeight } from '../useCoverHeight'
 import { useEditingEscape } from '../useEditingEscape'
+import { isTextInput } from '../useShortcuts'
 import { solidTagStyle } from './solidTagStyle'
+import { isTagInput } from './inputTag'
 import { TagNameInput } from './TagNameInput'
 import type { TagPicker } from './useTagPicker'
 
@@ -39,6 +42,12 @@ export function TagPickerPanel({ store, picker, variant, style, onManage, onClos
   const { create, matches } = picker.choices
   useCoverHeight(ref, onCoverChange)
   useEditingEscape(store, onClose)
+  // 焦點在編輯區等其他輸入框時，按鍵留給該輸入框；沒有標示時 Enter 仍加入輸入的名稱
+  usePanelMenuKeys({
+    accepts: (target) => !isTextInput(target) || isTagInput(target),
+    onKey: (action, e) => runMenuKey(ref.current, action, e.target, true),
+  })
+  useEffect(() => clearMark(ref.current), [picker.input, picker.nodeId])
 
   const groups = tagsByType(file).filter(({ tags }) => tags.length > 0)
   const error = picker.error && (
@@ -62,7 +71,8 @@ export function TagPickerPanel({ store, picker, variant, style, onManage, onClos
         {create !== null && !picker.error && (
           <button
             type="button"
-            className="mx-1 mb-1 box-border flex h-10 w-[calc(100%_-_--spacing(2))] cursor-pointer items-center gap-2.75 rounded-lg border-none bg-accent-soft px-3 text-left font-family-inherit text-14 text-accent-strong mobile:h-11"
+            {...MENU_ITEM}
+            className={`mx-1 mb-1 box-border flex h-10 w-[calc(100%_-_--spacing(2))] ${MARKED} cursor-pointer items-center gap-2.75 rounded-lg border-none bg-accent-soft px-3 text-left font-family-inherit text-14 text-accent-strong mobile:h-11`}
             onClick={picker.submit}
           >
             <Icon name="plus" size={18} />
@@ -83,7 +93,8 @@ export function TagPickerPanel({ store, picker, variant, style, onManage, onClos
           <div className="flex-none border-t border-t-line p-1">
             <button
               type="button"
-              className="box-border flex h-10 w-full cursor-pointer items-center gap-2.75 rounded-lg border-none bg-transparent px-3 text-left font-family-inherit text-14 text-ink hover:bg-hover"
+              {...MENU_ITEM}
+              className={`${MARKED} box-border flex h-10 w-full cursor-pointer items-center gap-2.75 rounded-lg border-none bg-transparent px-3 text-left font-family-inherit text-14 text-ink hover:bg-hover`}
               onClick={onManage}
             >
               <Icon name="sliders" size={18} />
@@ -142,9 +153,10 @@ function TagToggle({ tag, on, disabled, onClick }: { tag: Tag; on: boolean; disa
   return (
     <button
       type="button"
+      {...MENU_ITEM}
       aria-pressed={on}
       disabled={disabled}
-      className="box-border flex h-7 max-w-full cursor-pointer items-center gap-1.25 rounded-full border px-2.75 font-family-inherit text-13 disabled:cursor-default disabled:opacity-40 mobile:h-9 mobile:px-3.5"
+      className={`${MARKED} box-border flex h-7 max-w-full cursor-pointer items-center gap-1.25 rounded-full border px-2.75 font-family-inherit text-13 disabled:cursor-default disabled:opacity-40 mobile:h-9 mobile:px-3.5`}
       style={style}
       onClick={onClick}
     >

@@ -88,3 +88,6 @@ export function searchRows({ canvas, query, hits, actions, files, onOpenFile }: 
       })),
   ]
 }
+
+/** 目前標示的那一列；還沒有移動時為第一個可以選的，直接按 Enter 就能選 */
+export const markedRow = (rows: readonly SearchRow[], activeRow: string | null) => rows.find((row) => row.id === activeRow) ?? rows.find((row) => !row.disabled)

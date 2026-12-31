@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addChild, createFile } from '../../core/operations'
-import { linkRows, searchRows } from './searchRows'
+import { linkRows, markedRow, searchRows } from './searchRows'
 
 const canvas = createFile('收合規則').canvases[0]
 const sources = {
@@ -40,5 +40,18 @@ describe('linkRows', () => {
       ['node', '收合規則', '', { canvasId: canvas.id, nodeId: canvas.rootId }],
       ['other', '收合審查', '會議紀錄', { canvasId: other.id, nodeId }],
     ])
+  })
+})
+
+describe('markedRow', () => {
+  const rows = searchRows({ ...sources, query: { keyword: '收合', tagIds: [] } })
+
+  it('結果出現時標示第一個可以選的項目', () => {
+    expect(markedRow(rows, null)?.id).toBe(`node:${canvas.rootId}`)
+    expect(markedRow([{ ...rows[0], disabled: true }, ...rows.slice(1)], null)?.id).toBe('action:collapseAll')
+  })
+
+  it('移動後標示選到的項目', () => {
+    expect(markedRow(rows, 'file:f')?.id).toBe('file:f')
   })
 })

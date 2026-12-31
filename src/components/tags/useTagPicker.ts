@@ -11,6 +11,7 @@ import { showToast } from '../toast'
 export const SPACE_ERROR = '標籤名稱不能有空白'
 
 export interface TagPicker {
+  nodeId: string | undefined
   input: string
   setInput: (input: string) => void
   /** 顯示在輸入框旁邊的原因 */
@@ -35,6 +36,7 @@ export function useTagPicker(store: EditorStore, node: MindNode | undefined, new
   const full = on.size >= MAX_NODE_TAGS
 
   return {
+    nodeId: node?.id,
     input,
     setInput: (next) => update({ input: next, rejected: rejected && hasInnerSpace(next) }),
     error: full ? `最多 ${MAX_NODE_TAGS} 個標籤` : rejected ? SPACE_ERROR : null,

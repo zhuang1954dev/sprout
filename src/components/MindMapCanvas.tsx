@@ -35,7 +35,7 @@ import { canvasSearchActions } from './search/searchActions'
 import type { SearchAction } from './search/searchActions'
 import type { LinkPickControls } from './search/LinkPick'
 import { SearchBox } from './search/SearchBox'
-import { linkRows, rowIdOf, searchRows } from './search/searchRows'
+import { linkRows, rowIdOf, searchRows, markedRow } from './search/searchRows'
 import { useSearchFiles } from './search/useSearchFiles'
 import type { SearchState } from './search/searchState'
 import { withClosed, withLinkPick } from './search/searchState'
@@ -574,7 +574,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         files: searchFiles,
         onOpenFile: searchSources.onOpenFile,
       })
-  const activeRow = rows.find((row) => row.id === search.activeRow) ?? rows.find((row) => !row.disabled)
+  const activeRow = markedRow(rows, search.activeRow)
   /** 目前的節點或關聯線；清單收合時從第一個開始 */
   const currentHit = activeRow?.hit ?? (search.expanded ? undefined : hits[0])
   const hitIndex = currentHit ? hits.findIndex((hit) => hit.id === currentHit.id) : -1

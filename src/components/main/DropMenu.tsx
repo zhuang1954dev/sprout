@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { NO_SHORTCUTS, useOverlay } from '../page/overlays'
 
@@ -20,7 +20,8 @@ const MARGIN = 12
 /** 上方按鈕的選單：電腦與手機都在那組按鈕下方展開；點其他地方或按 Esc 關閉 */
 export function DropMenu({ label, anchor, align = 'bar', onClose, className = '', children }: Props) {
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
-  useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS })
+  const panel = useRef<HTMLDivElement>(null)
+  useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS, menu: panel })
 
   useLayoutEffect(() => {
     const place = () => {
@@ -43,6 +44,7 @@ export function DropMenu({ label, anchor, align = 'bar', onClose, className = ''
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
       <div
+        ref={panel}
         role="dialog"
         aria-label={label}
         className={`fixed z-31 box-border flex flex-col rounded-xl border border-line bg-white text-ink shadow-panel ${align === 'button' ? 'mobile:right-3 mobile:left-auto!' : ''} ${className}`}
