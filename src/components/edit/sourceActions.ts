@@ -24,7 +24,7 @@ export function runSourceAction(editor: InputEditor & { newLine(autoNumber: bool
       editor.indent(action)
       return true
     case 'insertLink':
-      editor.openLink()
+      editor.insertUrl?.()
       return true
     case 'convertTable':
       editor.convertTable?.()

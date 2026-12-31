@@ -1,4 +1,4 @@
-import { parseCanvasLink } from '../core/linkSyntax'
+import { canvasLinkUrl, parseCanvasLink } from '../core/linkSyntax'
 import type { Canvas, MindFile } from '../core/model'
 import { exportFileName } from './fileName'
 import type { DocImage, MarkdownDoc } from './markdownDoc'
@@ -112,15 +112,23 @@ export function nodeLineOf(file: MindFile, canvas: Canvas, nodeId: string): numb
   return text.split('\n').findIndex((line) => line.includes(`<a id="${nodeId}"></a>`))
 }
 
-/** 編輯後套用前：相對路徑連結還原為畫布連結，並移除 <a id> 錨點 */
-export function restoreCanvasLinks(text: string, file: MindFile): string {
+/** 相對路徑（畫布.md 或 畫布.md#節點 ID）對應的畫布連結；不是這個檔案的畫布時為 null */
+function canvasUrlReader(file: MindFile): (path: string) => string | null {
   const canvasOf = new Map([...canvasFileNames(file)].map(([canvasId, name]) => [name, canvasId]))
-  return text.replace(ANCHOR_TAG, '').replace(PATH_LINK_TARGET, (whole, raw: string) => {
-    const path = raw.startsWith('<') ? raw.slice(1, -1) : raw
+  return (path) => {
     const hash = path.indexOf('#')
     const canvasId = canvasOf.get(hash === -1 ? path : path.slice(0, hash))
-    if (!canvasId) return whole
-    const nodeId = hash === -1 ? '' : path.slice(hash + 1)
-    return nodeId ? `](canvas:${canvasId}#${nodeId})` : `](canvas:${canvasId})`
+    return canvasId ? canvasLinkUrl({ canvasId, nodeId: hash === -1 ? undefined : path.slice(hash + 1) }) : null
+  }
+}
+
+export const canvasUrlOf = (path: string, file: MindFile): string | null => canvasUrlReader(file)(path)
+
+/** 編輯後套用前：相對路徑連結還原為畫布連結，並移除 <a id> 錨點 */
+export function restoreCanvasLinks(text: string, file: MindFile): string {
+  const urlOf = canvasUrlReader(file)
+  return text.replace(ANCHOR_TAG, '').replace(PATH_LINK_TARGET, (whole, raw: string) => {
+    const url = urlOf(raw.startsWith('<') ? raw.slice(1, -1) : raw)
+    return url ? `](${url})` : whole
   })
 }

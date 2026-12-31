@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, Dispatch, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
 import { placeBeside } from '../core/besidePlacement'
 import { computeLayout } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
-import type { BorderStyle, MindNode, Segment } from '../core/model'
+import type { BorderStyle, Canvas, MindNode, Segment } from '../core/model'
 import { formulaToText } from '../core/plainTextFormula'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
@@ -26,15 +27,18 @@ import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
 import { defaultTagTypeId, tagTypesOf, typeOfTag } from '../core/tagTypes'
-import type { SearchHit } from '../core/search'
-import { isSearchActive, searchCanvas } from '../core/search'
+import type { CanvasTarget } from '../core/linkSyntax'
+import { canvasLinkUrl, formatLink, parseCanvasLink } from '../core/linkSyntax'
+import type { HitDescription, SearchHit } from '../core/search'
+import { describeNode, isSearchActive, searchCanvas } from '../core/search'
 import { canvasSearchActions } from './search/searchActions'
 import type { SearchAction } from './search/searchActions'
+import type { LinkPickControls } from './search/LinkPick'
 import { SearchBox } from './search/SearchBox'
-import { rowIdOf, searchRows } from './search/searchRows'
+import { linkRows, rowIdOf, searchRows } from './search/searchRows'
 import { useSearchFiles } from './search/useSearchFiles'
 import type { SearchState } from './search/searchState'
-import { CLOSED_SEARCH } from './search/searchState'
+import { CLOSED_SEARCH, withLinkPick } from './search/searchState'
 import { TagChips } from './TagChips'
 import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
@@ -43,6 +47,7 @@ import {
   commitEditing,
   currentDraft,
   focusEditing,
+  inputEditor,
   moveEditing,
   publishDraft,
   registerEditAtEnd,
@@ -52,6 +57,7 @@ import {
 } from './editorBridge'
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
+import type { LinkTarget } from './contentEditor'
 import { contentPosAt } from './contentDom'
 import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
@@ -261,13 +267,16 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return { ...frame.size, margin: frame.margin }
     })
   }, [canvas, measure, editingNode, editingContent, tagsOfNode])
+  /** 「連結節點」選節點中：點畫布上的節點與線不會換成編輯它 */
+  const linking = search.link !== null
   const searching = search.open && isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
   const hits = useMemo(() => {
     if (!searching) return []
     const nodes = Object.fromEntries(Object.entries(canvas.nodes).map(([id, node]) => [id, node.collapsed ? { ...node, collapsed: false } : node]))
-    return searchCanvas(canvas, search.query, computeLayout({ ...canvas, nodes }, measure))
-  }, [canvas, measure, search.query, searching])
+    const found = searchCanvas(canvas, search.query, computeLayout({ ...canvas, nodes }, measure))
+    return linking ? found.filter((hit) => hit.kind === 'node') : found
+  }, [canvas, measure, search.query, searching, linking])
   const hitIds = useMemo(() => new Set(hits.map((hit) => hit.id)), [hits])
   /** 沒有符合的項目變淡；正在編輯的節點除外 */
   const dimmed = (id: string) => searching && !hitIds.has(id) && id !== state.editingId
@@ -387,7 +396,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       commit: finish,
       save: store.saveEditing,
       indent: () => undefined,
-      openLink: () => undefined,
       run: (action) => {
         if (action === 'finishEditing') finish()
         else if (action === 'editUndo') moveEditing('undo')
@@ -405,15 +413,16 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
       const current = store.getState().session
       if (current?.target.kind === 'relation' && current.target.id === id) return
+      if (linking) return
       commitEditing()
       store.startEditingRelation(id)
     },
-    [store],
+    [store, linking],
   )
 
   /** 點關聯線或標籤：選取，編輯中時直接換成編輯這條線；手機在同一條線上點兩下進入編輯標籤 */
   const tapRelation = (id: string, touch: boolean, timeStamp: number) => {
-    if (store.getState().connecting) return
+    if (store.getState().connecting || linking) return
     if (store.getState().session) {
       holdItem(id)
       startLabelEditing(id)
@@ -433,9 +442,32 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     () => onSearchChange((prev) => ({ ...prev, open: true, focusRequest: prev.focusRequest + 1 })),
     [onSearchChange],
   )
+  /** 手機的編輯面板在選節點時隱藏；先顯示回來，才能把游標放回去 */
+  const closeLinkPick = () => flushSync(() => onSearchChange(CLOSED_SEARCH))
+  // 回到編輯區輸入時結束選節點
+  useEffect(() => {
+    if (!linking) return
+    const onFocusIn = (e: FocusEvent) => {
+      if ((e.target as Element).closest('.mind-editor, [contenteditable="true"]')) onSearchChange(CLOSED_SEARCH)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    return () => document.removeEventListener('focusin', onFocusIn)
+  }, [linking, onSearchChange])
+  /** 以 textOf 的結果取代編輯區的連結或選取的文字，游標移到後面 */
+  const replaceLink = (textOf: (found: LinkTarget) => string) => {
+    closeLinkPick()
+    const editor = inputEditor()
+    const found = editor?.linkTarget?.()
+    if (!found) return
+    const insert = textOf(found)
+    editor?.applyEdit?.({ from: found.start, to: found.end, insert, caret: found.start + insert.length }, 'other')
+  }
+
   /** 跳到符合的項目：未編輯時選取；編輯中只移動畫面，結束搜尋後才換成編輯它 */
   const visitHit = (hit: SearchHit) => {
     onSearchChange((prev) => ({ ...prev, activeRow: rowIdOf(hit), visitedId: hit.id, jump: prev.jump + 1 }))
+    // 選要連結的節點時只移動畫面，不改變心智圖
+    if (linking) return
     if (store.getState().session) {
       saveEditing()
       store.expandTo(hit)
@@ -445,6 +477,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (hits.length > 0) visitHit(hits[(hitIndex + offset + hits.length) % hits.length])
   }
   const closeSearch = () => {
+    if (linking) {
+      closeLinkPick()
+      focusEditing()
+      return
+    }
     const found = hits.find((hit) => hit.id === search.visitedId)
     onSearchChange(CLOSED_SEARCH)
     const editing = store.getState().session
@@ -458,6 +495,16 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (found.kind === 'node') startEditingAtEnd(found.id)
     else startLabelEditing(found.id)
   }
+
+  useShortcutCommand('linkNode', () => {
+    if (linking) {
+      closeSearch()
+      return
+    }
+    const found = inputEditor()?.linkTarget?.()
+    if (!found) return false
+    onSearchChange((prev) => withLinkPick(prev, { owner: session?.id ?? null, current: parseCanvasLink(found.url), text: found.label }))
+  })
 
   /** 統一寬度的「完成」：選取的節點與點選的節點固定為其中最寬的寬度 */
   const finishUnifyWidth = useCallback(() => {
@@ -496,9 +543,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const percent = Math.round(viewport.scale * 100)
   const topReserve = isMobile() ? TOP_RESERVE.mobile : TOP_RESERVE.desktop
 
-  const searchFiles = useSearchFiles(searchSources.listFiles, search.open, currentFile(state).id)
-  const rows = searching
-    ? searchRows({
+  const searchFiles = useSearchFiles(searchSources.listFiles, search.open && !linking, currentFile(state).id)
+  const rows = !searching
+    ? []
+    : linking
+      ? linkRows(canvas, currentFile(state).canvases, search.query, hits)
+      : searchRows({
         canvas,
         query: search.query,
         hits,
@@ -509,11 +559,26 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         files: searchFiles,
         onOpenFile: searchSources.onOpenFile,
       })
-    : []
   const activeRow = rows.find((row) => row.id === search.activeRow) ?? rows.find((row) => !row.disabled)
   /** 目前的節點或關聯線；清單收合時從第一個開始 */
   const currentHit = activeRow?.hit ?? (search.expanded ? undefined : hits[0])
   const hitIndex = currentHit ? hits.findIndex((hit) => hit.id === currentHit.id) : -1
+
+  const linkControls = (): LinkPickControls | undefined => {
+    const { link } = search
+    if (!link) return undefined
+    const current = link.current && describeTarget(currentFile(state).canvases, link.current)
+    const target = searching ? activeRow?.target : link.current
+    const defaultText = (searching ? activeRow?.label : current?.label) ?? ''
+    return {
+      current,
+      text: link.text,
+      defaultText,
+      onTextChange: (text) => onSearchChange((prev) => ({ ...prev, link: prev.link && { ...prev.link, text } })),
+      onSubmit: target ? () => replaceLink(() => formatLink(link.text.trim() || defaultText, canvasLinkUrl(target)).replaceAll('$', '\\$')) : undefined,
+      onRemove: () => replaceLink(({ rawLabel }) => rawLabel),
+    }
+  }
 
   const zoomStep = (factor: number) => {
     const el = containerRef.current
@@ -923,6 +988,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   /** 記錄點擊位置對應的內容位置，編輯器出現後依此放游標 */
   const startEditingAt = (id: string, e: { clientX: number; clientY: number; currentTarget: Element }) => {
+    if (linking) return
     const pos = e.currentTarget instanceof HTMLElement ? contentPosAt(e.currentTarget, e.clientX, e.clientY) : null
     cancelPreview()
     commitEditing()
@@ -933,8 +999,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   const onNodePointerUp = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType !== 'touch') return
-    const { connecting: linking, moving: choosing, widthPicks: picking } = store.getState()
-    if (linking || choosing || picking) {
+    const { connecting: lining, moving: choosing, widthPicks: picking } = store.getState()
+    if (lining || choosing || picking || linking) {
       lastTapRef.current = null
       return
     }
@@ -971,6 +1037,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       store.toggleWidthPick(id)
       return
     }
+    if (linking) {
+      const hit = hits.find((item) => item.id === id)
+      if (hit) visitHit(hit)
+      return
+    }
     if (current.editingId === id) return
     if (current.session) {
       // 編輯中直接換成編輯點的節點；點在圖片或連結上也一樣
@@ -996,6 +1067,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
     /** 選取有備註的節點或線並進入編輯（備註在編輯區最後的 > 行） */
   const editNote = (target: NoteTarget) => {
+    if (linking) return
     holdItem(target.id)
     commitEditing()
     if (target.kind === 'node') startEditingAtEnd(target.id)
@@ -1530,6 +1602,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           onVisit={visitHit}
           onStep={stepHit}
           onClose={closeSearch}
+          link={linkControls()}
           listRef={listRef}
           className={BOTTOM_SLOT}
           style={slot.style}
@@ -1565,6 +1638,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}
     </div>
   )
+}
+
+/** 連結目前連到的畫布或節點 */
+function describeTarget(canvases: readonly Canvas[], { canvasId, nodeId }: CanvasTarget): HitDescription {
+  const canvas = canvases.find((item) => item.id === canvasId)
+  if (!canvas) return { label: '連結的畫布已刪除', detail: '' }
+  if (!nodeId) return { label: canvas.title, detail: '' }
+  return canvas.nodes[nodeId] ? describeNode(canvas, nodeId) : { label: '連結的節點已刪除', detail: canvas.title }
 }
 
 /** 有備註的節點、關聯線上的圖示；點擊開啟備註面板 */

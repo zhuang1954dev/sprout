@@ -6,6 +6,7 @@ import { filterLatexCommands } from '../core/latexCommands'
 import { deleteBracketPairIn, deleteEmptyFormula, typeBracketIn, typeDollar } from '../core/latexContext'
 import type { LatexQuery, TemplateFrame, TextEdit } from '../core/latexInput'
 import { editBetween, framesAt, insertCommand, latexQueryAt, nextSlot, shiftFrames } from '../core/latexInput'
+import { insertUrlAt } from '../core/linkSyntax'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { CompletionList } from './CompletionList'
 import type { LatexTarget } from './latexTarget'
@@ -30,10 +31,32 @@ export interface LatexAssist {
   close: () => void
   /** 在游標位置插入指令的範本；有選取時取代選取的文字 */
   insert: (command: LatexCommand) => void
+  /** 插入網址的語法 `[]()` 並依序填寫；已經在連結裡時只取得焦點 */
+  insertUrl: () => void
+  /** 游標在剛插入的網址語法裡 */
+  inUrl: () => boolean
+  /** 游標移到下一格；沒有在範本裡時回傳 false */
+  nextSlot: () => boolean
+}
+
+/** 編輯器只建立一次，由輸入輔助執行的動作經過這裡，使用最新的輔助 */
+export function createAssistLink() {
+  let latest: LatexAssist | null = null
+  return {
+    set(assist: LatexAssist) {
+      latest = assist
+    },
+    actions: {
+      insertLatex: (command: LatexCommand) => latest?.insert(command),
+      insertUrl: () => latest?.insertUrl(),
+      inUrl: () => latest?.inUrl() ?? false,
+      nextSlot: () => void latest?.nextSlot(),
+    },
+  }
 }
 
 /**
- * 輸入 LaTeX 的輔助：自動完成清單、插入範本與跳格、括號自動補上。
+ * 輸入 LaTeX 與網址的輔助：自動完成清單、插入範本與跳格、括號自動補上。
  * getTarget 回傳輸入的地方；regionAt 回傳游標所在公式的範圍，不在公式內時為 null
  */
 export function useLatexAssist(
@@ -79,6 +102,26 @@ export function useLatexAssist(
     setCompletion(null)
     apply(target, edit, 'other')
     if (frame) frames.current = [...frames.current, frame]
+  }
+
+  const insertUrl = () => {
+    const target = getTarget()
+    if (!target) return
+    const [from, to] = target.selection()
+    const found = insertUrlAt(target.text(), from, to)
+    setCompletion(null)
+    apply(target, found?.edit ?? { from: to, to, insert: '', caret: to }, 'other')
+    if (found) frames.current = [...frames.current, found.frame]
+  }
+
+  const goNext = (): boolean => {
+    const target = getTarget()
+    if (!target || frames.current.length === 0) return false
+    sync(target)
+    const slot = nextSlot(frames.current, target.selection()[1])
+    if (slot === null) return false
+    apply(target, { from: slot, to: slot, insert: '', caret: slot }, 'other')
+    return true
   }
 
   const accept = (command: LatexCommand) => {
@@ -160,11 +203,7 @@ export function useLatexAssist(
       if (action) return handled()
     }
     if (frames.current.length === 0 || matchAction(keys, 'template', combo) !== 'nextSlot') return false
-    sync(target)
-    const slot = nextSlot(frames.current, target.selection()[1])
-    if (slot === null) return false
-    apply(target, { from: slot, to: slot, insert: '', caret: slot }, 'other')
-    return handled()
+    return goNext() && handled()
   }
 
   return {
@@ -197,5 +236,13 @@ export function useLatexAssist(
       const target = getTarget()
       if (target) choose(command, ...target.selection())
     },
+    insertUrl,
+    inUrl() {
+      const target = getTarget()
+      if (!target || frames.current.length === 0) return false
+      if (!applying.current) sync(target)
+      return frames.current.at(-1)?.link === true
+    },
+    nextSlot: goNext,
   }
 }

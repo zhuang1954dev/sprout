@@ -1,30 +1,26 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, Ref } from 'react'
 import { convertDocumentNote, insertDocumentNote } from '../../export/documentEdit'
+import { canvasUrlOf } from '../../export/markdownCanvases'
 import type { EditState } from '../../core/editStep'
 import { latexRegion } from '../../core/latexContext'
-import { formatLink } from '../../core/linkSyntax'
-import type { LatexCommand } from '../../core/latexCommands'
 import type { ImageSegment, Segment } from '../../core/model'
 import { plainText } from '../../core/content'
 import { comboFromEvent, matchAction } from '../../core/shortcuts'
 import type { EditorStore } from '../../store/editorStore'
-import { currentCanvas, currentFile } from '../../store/editorStore'
+import { savedFile } from '../../store/editorStore'
 import type { FileSession } from '../../store/fileSession'
 import { useAnimationStore } from '../animationContext'
 import { contentToHtml } from '../contentDom'
-import type { LinkTarget } from '../contentEditor'
 import { createActions } from '../contentEditor'
 import { runSourceAction } from '../edit/sourceActions'
 import { useKeepCaretVisible } from '../edit/useKeepCaretVisible'
-import type { InputEditor } from '../editorBridge'
 import { escapeEditing, focusEditor } from '../editorBridge'
 import type { Edit } from '../editTracker'
 import { contentTarget } from '../latexTarget'
-import { LinkDialog } from '../LinkDialog'
 import { runShortcutCommand } from '../shortcutCommands'
 import { useShortcutStore } from '../shortcutKeys'
-import { useLatexAssist } from '../useLatexAssist'
+import { createAssistLink, useLatexAssist } from '../useLatexAssist'
 import { clearDocumentHighlight, highlightDocument, markLine } from './documentHighlight'
 
 export interface DocumentEditorHandle {
@@ -72,8 +68,8 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
       onMove,
     })
   })
-  const [link, setLink] = useState<LinkTarget | null>(null)
-  const insertLatex = useRef<(command: LatexCommand) => void>(() => undefined)
+  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  const [assist] = useState(createAssistLink)
   const [actions] = useState(() => {
     const base = createActions(
       () => undefined,
@@ -82,9 +78,8 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
       session.loadImage,
       session.saveImage,
       (content, edit) => latest.onEdit(plainText(content), edit ?? null),
-      setLink,
       (direction) => latest.onMove(direction),
-      { imageText: (image) => latest.imageText(image), highlight: highlightDocument },
+      { imageText: (image) => latest.imageText(image), highlight: highlightDocument, canvasUrl: (path) => canvasUrlOf(path, savedFile(store.getState())) },
     )
     return {
       ...base,
@@ -96,7 +91,7 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
       },
     }
   })
-  const [editor] = useState((): InputEditor => ({ ...actions, insertLatex: (command) => insertLatex.current(command) }))
+  const [editor] = useState(() => ({ ...actions, ...assist.actions }))
 
   useImperativeHandle(ref, () => ({ settle: actions.settle, restore: actions.restore }), [actions])
 
@@ -154,11 +149,11 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
 
   const latex = useLatexAssist(() => element.current && contentTarget(element.current, actions), latexRegion)
   useEffect(() => {
-    insertLatex.current = latex.insert
+    assist.set(latex)
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
+    if (latex.onKeyDown(e) || e.nativeEvent.isComposing) return
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
@@ -170,7 +165,7 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
     if (action === 'finishEditing') onClose()
     else if (action === 'editUndo') onMove('undo')
     else if (action === 'editRedo') onMove('redo')
-    else if (action && !runSourceAction(actions, action, animation.getState().autoNumber.editPanel)) runShortcutCommand(action)
+    else if (action && !runSourceAction(editor, action, animation.getState().autoNumber.editPanel)) runShortcutCommand(action)
   }
 
   return (
@@ -206,18 +201,6 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
         onBlur={latex.close}
       />
       {latex.list}
-      {link && (
-        <LinkDialog
-          label={link.label}
-          url={link.url}
-          editing={link.editing}
-          canvases={currentFile(store.getState()).canvases}
-          currentCanvasId={currentCanvas(store.getState()).id}
-          onSubmit={(label, url) => actions.closeLink(link, formatLink(label, url))}
-          onRemove={() => actions.closeLink(link, link.rawLabel, true)}
-          onCancel={() => actions.closeLink(link)}
-        />
-      )}
     </>
   )
 }

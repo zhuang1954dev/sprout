@@ -23,6 +23,7 @@ import { imageFromClipboard, storeImage } from './imageFile'
 import type { LoadImage } from './imageUrl'
 import { imageUrl } from './imageUrl'
 import { findLinkAt, unescapeLinkLabel } from '../core/linkSyntax'
+import { SAFE_LINK } from '../core/inlineMarks'
 import type { Mark } from '../core/inlineMarks'
 import { removeFormatAt } from '../core/inlineFormatToggle'
 import { showToast } from './toast'
@@ -33,14 +34,14 @@ import { createEditTracker, listenEdits } from './editTracker'
 
 export type SaveImage = (blob: Blob) => Promise<string>
 
-/** 連結視窗的內容；start／end 為要取代的範圍（編輯器單位） */
+/** 游標所在的連結或選取的文字；start／end 為要取代的範圍（編輯器單位） */
 export interface LinkTarget {
   label: string
+  /** 沒有在連結裡時為空字串 */
   url: string
-  editing: boolean
   start: number
   end: number
-  /** 移除連結時保留的名稱原文 */
+  /** 名稱的原文 */
   rawLabel: string
 }
 
@@ -49,9 +50,11 @@ export interface SourceText {
   /** 插入的圖片寫成文字 */
   imageText(image: ImageSegment): string
   highlight(root: HTMLElement): void
+  /** 相對路徑對應的畫布連結；不是畫布時為 null */
+  canvasUrl(path: string): string | null
 }
 
-/** 編輯器中錢號以 \$ 表示，視窗中顯示為 $ */
+/** 編輯器中錢號以 \$ 表示，編輯區以外顯示為 $ */
 const fromEditorText = (text: string) => text.replaceAll('\\$', '$')
 
 /** 行內格式記號對應的格式 */
@@ -134,15 +137,12 @@ export function createActions(
   save: SaveImage,
   /** 內容改變；edit 為這次輸入，選字中或由外部取代內容時沒有 */
   setDraft: (content: Segment[], edit?: Edit) => void,
-  setLink: (target: LinkTarget | null) => void,
   /** 瀏覽器觸發的復原與重做（例如 iPhone 搖動）；沒有時由瀏覽器處理 */
   onHistory?: (direction: 'undo' | 'redo') => void,
   /** 編輯整份文字（整張 Markdown）時提供 */
   source?: SourceText,
 ) {
   let done = false
-  /** 連結視窗開著時，編輯器失去焦點不結束編輯 */
-  let linkOpen = false
   let element: HTMLElement | null = null
   /** 最後一次在編輯器內的游標 */
   let saved: Range | null = null
@@ -250,14 +250,12 @@ export function createActions(
     settle: tracker.settle,
     /** 編輯器目前的內容 */
     content: () => textToFormula(read()),
-    /** 保存內容；連結視窗開著時不保存，回傳 false */
-    commit(): boolean {
-      if (linkOpen) return false
-      if (done) return true
+    /** 保存內容 */
+    commit() {
+      if (done) return
       tracker.settle()
       if (once) done = true
       onCommit(textToFormula(read()))
-      return true
     },
     /** 以新內容取代編輯器的內容（例如面板在備註最後加入公式、圖片之後） */
     reset(content: Segment[]) {
@@ -485,56 +483,19 @@ export function createActions(
         update()
       })
     },
-    openLink() {
-      if (done || linkOpen) return
-      const range = currentRange()
+    /** 「連結節點」要取代的範圍：游標所在的連結；不在連結裡時為選取的一行文字，或游標的位置 */
+    linkTarget(): LinkTarget {
       const text = unitText(root())
-      let start = unitsAt(root(), range.startContainer, range.startOffset)
-      const end = unitsAt(root(), range.endContainer, range.endOffset)
-      const found = findLinkAt(text, start, end)
-      linkOpen = true
+      const [from, to] = units(currentRange())
+      const found = findLinkAt(text, from, to, (target) => SAFE_LINK.test(target) || Boolean(source?.canvasUrl(target)))
       if (found) {
-        setLink({
-          label: unescapeLinkLabel(fromEditorText(found.label)),
-          url: fromEditorText(found.url),
-          editing: true,
-          start: found.start,
-          end: found.end,
-          rawLabel: found.label,
-        })
-        return
+        const { start, end, label: rawLabel } = found
+        const url = fromEditorText(found.url)
+        return { label: unescapeLinkLabel(fromEditorText(rawLabel)), url: source?.canvasUrl(url) ?? url, start, end, rawLabel }
       }
-      const selected = text.slice(start, end)
-      if (selected.includes(OBJECT_CHAR)) start = end
-      setLink({
-        label: start === end ? '' : unescapeLinkLabel(fromEditorText(selected)),
-        url: '',
-        editing: false,
-        start,
-        end,
-        rawLabel: '',
-      })
-    },
-    /** 關閉連結視窗：text 為取代 [start, end] 的內容（raw 時不跳脫錢號）；沒有時只回到原游標 */
-    closeLink(target: LinkTarget, text?: string, raw = false) {
-      linkOpen = false
-      setLink(null)
-      const el = root()
-      el.focus({ preventScroll: true })
-      if (text === undefined) {
-        placeCaretAt(saved ?? currentRange())
-        return
-      }
-      const range = rangeAtUnits(el, target.start)
-      const end = rangeAtUnits(el, target.end)
-      range.setEnd(end.startContainer, end.startOffset)
-      tracker.operate('other', () => {
-        if (raw) {
-          placeCaretAt(range)
-          document.execCommand('insertText', false, text)
-          update()
-        } else insert([{ type: 'text', text }], range)
-      })
+      const rawLabel = text.slice(from, to)
+      if (rawLabel.includes(OBJECT_CHAR) || rawLabel.includes('\n')) return { label: '', url: '', start: to, end: to, rawLabel: '' }
+      return { label: unescapeLinkLabel(fromEditorText(rawLabel)), url: '', start: from, end: to, rawLabel }
     },
     saveSelection() {
       const selection = window.getSelection()

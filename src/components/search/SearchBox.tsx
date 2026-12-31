@@ -10,6 +10,8 @@ import { ActionButton } from '../page/ActionButton'
 import { Icon } from '../Icon'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
 import { useEditingEscape } from '../useEditingEscape'
+import type { LinkPickControls } from './LinkPick'
+import { LinkCurrent, LinkForm } from './LinkPick'
 import { SearchResults } from './SearchResults'
 import type { SearchRow } from './searchRows'
 import { SearchTagMenu } from './SearchTagMenu'
@@ -33,17 +35,20 @@ interface Props {
   /** 收合時換到上一個、下一個 */
   onStep: (offset: 1 | -1) => void
   onClose: () => void
+  /** 編輯中的「連結節點」：選節點後加入到編輯區 */
+  link?: LinkPickControls
   /** 清單或標籤選單，用來量蓋住畫布的高度 */
   listRef: Ref<HTMLDivElement>
   className: string
   style?: CSSProperties
 }
 
-const panel = 'absolute bottom-full z-1 mb-2 box-border max-h-[calc(var(--app-height,100vh)*0.5)] cursor-default touch-auto overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-2 shadow-panel'
+const panel = 'absolute bottom-full z-1 mb-2 box-border max-h-[calc(var(--app-height,100vh)*0.5)] cursor-default touch-auto overscroll-contain rounded-xl border border-line bg-white shadow-panel'
+const scrolling = 'overflow-y-auto p-2'
 
 /** 下方的輸入框：找節點、關聯線、檔案，或執行動作；清單往上展開 */
 export function SearchBox(props: Props) {
-  const { store, search, onSearchChange, rows, activeRow, count, index, tags, compact, onVisit, onStep, onClose, listRef, className, style } = props
+  const { store, search, onSearchChange, rows, activeRow, count, index, tags, compact, onVisit, onStep, onClose, link, listRef, className, style } = props
   const { open, query, expanded, tagMenu, focusRequest } = search
   const shortcuts = useShortcutKeys()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -51,7 +56,8 @@ export function SearchBox(props: Props) {
   const checked = query.tagIds.filter((id) => tags.some(({ tag }) => tag.id === id)).length
   const update = (patch: Partial<SearchState>) => onSearchChange((prev) => ({ ...prev, ...patch }))
 
-  const focusedRequest = useRef(focusRequest)
+  // 手機編輯中按「連結節點」時輸入框才出現，出現後就取得游標
+  const focusedRequest = useRef(link ? 0 : focusRequest)
   useEffect(() => {
     if (focusedRequest.current === focusRequest) return
     focusedRequest.current = focusRequest
@@ -72,10 +78,8 @@ export function SearchBox(props: Props) {
     if (row.disabled) return
     hideKeyboard()
     update({ activeRow: row.id })
-    if (row.hit) {
-      onVisit(row.hit)
-      return
-    }
+    if (row.hit) onVisit(row.hit)
+    if (row.hit || row.target) return
     // 執行動作後收合清單，露出畫布上的結果
     update({ expanded: false })
     row.run?.()
@@ -106,7 +110,8 @@ export function SearchBox(props: Props) {
         return
       } else if (expanded) {
         const row = rows.find((item) => item.id === activeRow)
-        if (row) pick(row)
+        if (link) link.onSubmit?.()
+        else if (row) pick(row)
       } else {
         onStep(e.shiftKey ? -1 : 1)
       }
@@ -149,15 +154,21 @@ export function SearchBox(props: Props) {
     <div className={className} style={style} onMouseDown={keepFocus}>
       {open && <SearchEscape store={store} onClose={close} />}
       {open && tagMenu ? (
-        <div ref={listRef} data-panel="search" className={`${panel} right-0 w-55 mobile:left-0 mobile:w-auto`} role="menu" aria-label="標籤">
+        <div ref={listRef} data-panel="search" className={`${panel} ${scrolling} right-0 w-55 mobile:left-0 mobile:w-auto`} role="menu" aria-label="標籤">
           <SearchTagMenu store={store} tags={tags} checked={query.tagIds} onToggle={toggleTag} onClose={() => update({ tagMenu: false })} />
         </div>
       ) : (
         open &&
-        active &&
+        (active || link?.current) &&
         expanded && (
-          <div ref={listRef} data-panel="search" className={`${panel} inset-x-0`} aria-label="搜尋結果" onTouchMove={hideKeyboard}>
-            <SearchResults rows={rows} activeId={activeRow} onPick={pick} />
+          <div ref={listRef} data-panel="search" className={`${panel} inset-x-0 flex flex-col overflow-hidden`} aria-label="搜尋結果">
+            {link?.current && <LinkCurrent current={link.current} onRemove={link.onRemove} />}
+            {active && (
+              <div className={`min-h-0 flex-1 border-t border-t-line first:border-t-0 ${scrolling}`} onTouchMove={hideKeyboard}>
+                <SearchResults rows={rows} activeId={activeRow} onPick={pick} />
+              </div>
+            )}
+            {link && <LinkForm {...link} />}
           </div>
         )
       )}
@@ -173,13 +184,13 @@ export function SearchBox(props: Props) {
           ref={inputRef}
           type="text"
           aria-label="搜尋"
-          placeholder={isMobile() ? '搜尋，或輸入動作' : '搜尋節點、檔案，或輸入動作'}
+          placeholder={link ? '搜尋節點' : isMobile() ? '搜尋，或輸入動作' : '搜尋節點、檔案，或輸入動作'}
           enterKeyHint="search"
           autoComplete="off"
           className="h-9 min-w-0 flex-1 border-none bg-transparent px-2 font-family-inherit text-14 text-ink outline-none placeholder:text-subtle mobile:h-11 mobile:text-16"
           value={query.keyword}
           onFocus={() => update({ open: true })}
-          onBlur={() => onSearchChange((prev) => (isSearchActive(prev.query) || prev.tagMenu ? prev : { ...prev, open: false }))}
+          onBlur={() => onSearchChange((prev) => (isSearchActive(prev.query) || prev.tagMenu || prev.link ? prev : { ...prev, open: false }))}
           onChange={(e) => {
             const keyword = e.target.value
             onSearchChange((prev) => ({ ...withQuery(prev, { ...prev.query, keyword }), tagMenu: false }))

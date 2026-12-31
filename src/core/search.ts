@@ -1,6 +1,7 @@
 import { parseInline } from './inlineMarks'
 import type { NodeBox } from './layout'
-import type { Canvas, Point, Segment } from './model'
+import type { Canvas, MindNode, Point, Segment } from './model'
+import { flattenNodes } from './navigation'
 import { pointAt, relationCurve } from './relationPath'
 import { relationsOf } from './relations'
 
@@ -32,6 +33,15 @@ function displayText(content: Segment[] | undefined): string {
 
 const includes = (text: string, keyword: string) => text.toLocaleLowerCase().includes(keyword)
 
+/** 節點是否符合：關鍵字比對內容與備註，標籤為任一符合 */
+function nodeMatcher({ keyword: input, tagIds }: SearchQuery): (node: MindNode) => boolean {
+  const keyword = input.trim().toLocaleLowerCase()
+  const wanted = new Set(tagIds)
+  return (node) =>
+    (wanted.size === 0 || (node.tags ?? []).some((id) => wanted.has(id))) &&
+    (!keyword || includes(displayText(node.content), keyword) || includes(displayText(node.note), keyword))
+}
+
 /**
  * 找出符合的節點與線：關鍵字比對節點內容與備註、線的標籤與備註（不分大小寫）；
  * 標籤為任一符合，線沒有標籤；兩者同時使用時都要符合。
@@ -40,19 +50,17 @@ const includes = (text: string, keyword: string) => text.toLocaleLowerCase().inc
 export function searchCanvas(canvas: Canvas, query: SearchQuery, boxes: Record<string, NodeBox>): SearchHit[] {
   if (!isSearchActive(query)) return []
   const keyword = query.keyword.trim().toLocaleLowerCase()
-  const tagIds = new Set(query.tagIds)
+  const matches = nodeMatcher(query)
   const nodes: { hit: SearchHit; at: Point }[] = []
   const lines: { hit: SearchHit; at: Point }[] = []
 
   for (const node of Object.values(canvas.nodes)) {
     const box = boxes[node.id]
-    if (!box) continue
-    if (tagIds.size > 0 && !(node.tags ?? []).some((id) => tagIds.has(id))) continue
-    if (keyword && !includes(displayText(node.content), keyword) && !includes(displayText(node.note), keyword)) continue
+    if (!box || !matches(node)) continue
     nodes.push({ hit: { kind: 'node', id: node.id }, at: { x: box.x + box.width / 2, y: box.y + box.height / 2 } })
   }
 
-  if (tagIds.size === 0) {
+  if (query.tagIds.length === 0) {
     for (const relation of Object.values(relationsOf(canvas))) {
       const source = boxes[relation.sourceId]
       const target = boxes[relation.targetId]
@@ -65,6 +73,15 @@ export function searchCanvas(canvas: Canvas, query: SearchQuery, boxes: Record<s
 
   const byPosition = (list: typeof nodes) => list.sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x).map(({ hit }) => hit)
   return [...byPosition(nodes), ...byPosition(lines)]
+}
+
+/** 其他畫布中符合的節點：依畫布的順序，畫布內依階層由上到下；沒有篩選時為空 */
+export function searchOtherCanvases(canvases: readonly Canvas[], currentId: string, query: SearchQuery): { canvas: Canvas; nodeId: string }[] {
+  if (!isSearchActive(query)) return []
+  const matches = nodeMatcher(query)
+  return canvases
+    .filter((canvas) => canvas.id !== currentId)
+    .flatMap((canvas) => flattenNodes(canvas).flatMap(({ node }) => (matches(node) ? [{ canvas, nodeId: node.id }] : [])))
 }
 
 /** 清單中的一列：文字，以及右邊的說明 */
@@ -105,9 +122,21 @@ export function describeHit(canvas: Canvas, hit: SearchHit, query: SearchQuery):
   const label = nodeTitle(canvas, hit.id)
   const note = keyword && !includes(displayText(node.content), keyword) ? matchedNote(node.note, keyword) : undefined
   if (note) return { label, detail: note }
+  return { label, detail: parentPath(canvas, hit.id).join(' / ') }
+}
+
+/** 上層節點的名稱，由中心主題往下 */
+function parentPath(canvas: Canvas, nodeId: string): string[] {
   const path: string[] = []
-  for (let id = node.parentId; id !== null; id = canvas.nodes[id].parentId) path.unshift(nodeTitle(canvas, id))
-  return { label, detail: path.join(' / ') }
+  for (let id = canvas.nodes[nodeId].parentId; id !== null; id = canvas.nodes[id].parentId) path.unshift(nodeTitle(canvas, id))
+  return path
+}
+
+/** 節點的名稱，以及畫布名稱加上層路徑；中心主題和畫布同名時不重複 */
+export function describeNode(canvas: Canvas, nodeId: string): HitDescription {
+  const [root, ...path] = parentPath(canvas, nodeId)
+  const top = root === undefined || root === canvas.title ? [canvas.title] : [canvas.title, root]
+  return { label: nodeTitle(canvas, nodeId), detail: [...top, ...path].join(' / ') }
 }
 
 /** 名稱含有關鍵字（不分大小寫）；沒有關鍵字時不符合 */

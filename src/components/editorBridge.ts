@@ -1,18 +1,28 @@
 import type { IndentDirection } from '../core/lineIndent'
-import type { EditState } from '../core/editStep'
+import type { EditKind, EditState } from '../core/editStep'
 import type { LatexCommand } from '../core/latexCommands'
+import type { TextEdit } from '../core/latexInput'
 import type { Segment } from '../core/model'
 import type { NoteConvertMode } from '../core/noteLines'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { ShortcutAction } from '../core/shortcuts'
 import type { Step } from '../core/step'
 import { unitLength } from '../core/noteLines'
+import type { LinkTarget } from './contentEditor'
 import type { Edit } from './editTracker'
 
-/** 可以輸入的編輯器（節點或編輯面板）；縮排、連結、行內格式與插入作用在最後取得焦點的那一個 */
+/** 可以輸入的編輯器（節點或編輯面板）；縮排、行內格式與插入作用在最後取得焦點的那一個 */
 export interface InputEditor {
   indent(direction: IndentDirection): void
-  openLink(): void
+  /** 插入網址的語法 `[]()` */
+  insertUrl?(): void
+  /** 「連結節點」要取代的範圍 */
+  linkTarget?(): LinkTarget | undefined
+  applyEdit?(edit: TextEdit, kind: EditKind): void
+  /** 游標在剛插入的網址語法裡，還沒填完 */
+  inUrl?(): boolean
+  /** 游標移到範本或網址語法的下一格 */
+  nextSlot?(): void
   wrap?(marker: string): void
   insertContent?(content: Segment[]): void
   convertNote?(mode: NoteConvertMode): void
@@ -140,16 +150,17 @@ interface LabelInput {
 
 /** 關聯線上的輸入框只有純文字：格式、插入等動作移到編輯面板的相同位置執行；面板沒有輸入區時不動作 */
 export function labelEditor(input: LabelInput): InputEditor {
-  const onPanel = (run: (panel: Partial<InputEditor>) => void) => {
+  const onPanel = <T>(run: (panel: Partial<InputEditor>) => T): T | undefined => {
     const { panel } = focusTargets
-    if (!panel) return
+    if (!panel) return undefined
     panel.focusAt(...input.selection())
-    run(panel)
+    return run(panel)
   }
   return {
     ...input,
     indent: (direction) => onPanel((panel) => panel.indent?.(direction)),
-    openLink: () => onPanel((panel) => panel.openLink?.()),
+    insertUrl: () => onPanel((panel) => panel.insertUrl?.()),
+    linkTarget: () => onPanel((panel) => panel.linkTarget?.()),
     wrap: (marker) => onPanel((panel) => panel.wrap?.(marker)),
     insertContent: (content) => onPanel((panel) => panel.insertContent?.(content)),
     convertNote: (mode) => onPanel((panel) => panel.convertNote?.(mode)),
@@ -212,10 +223,6 @@ export function runEditingAction(action: ShortcutAction) {
 
 export function indentEditing(direction: IndentDirection) {
   inputEditor()?.indent(direction)
-}
-
-export function openLinkEditing() {
-  inputEditor()?.openLink()
 }
 
 /** 編輯中的內容：節點與編輯面板輸入時互相同步；source 為送出的編輯器 */

@@ -27,7 +27,7 @@ const iconButton =
 
 const divider = <span className="mx-1 h-4.5 w-px flex-none bg-line" />
 
-/** 備註面板的工具列：行內格式、縮排、連結、公式、圖片、轉為表格、轉為備註；插入的內容放在游標位置 */
+/** 備註面板的工具列：行內格式、縮排、公式、圖片、轉為表格、轉為備註；插入的內容放在游標位置 */
 export function EditToolbar({ target, saveImage }: Props) {
   const keys = useShortcutKeys()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -65,7 +65,6 @@ export function EditToolbar({ target, saveImage }: Props) {
         {button('indent', '增加縮排', withKey('增加行首縮排', keys, 'indent'), () => target()?.indent('indent'))}
         {button('outdent', '減少縮排', withKey('減少行首縮排', keys, 'outdent'), () => target()?.indent('outdent'))}
         {divider}
-        {button('link', '連結', withKey('插入連結', keys, 'insertLink'), () => target()?.openLink())}
         {button('formula', '公式', '插入公式', () => target()?.insertFormula?.())}
         <button
           type="button"

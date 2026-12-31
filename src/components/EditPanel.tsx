@@ -1,20 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
-import { formatLink } from '../core/linkSyntax'
-import type { LatexCommand } from '../core/latexCommands'
 import type { Segment, TextAlign } from '../core/model'
 import { latexRegion, withEditingFormula } from '../core/latexContext'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import type { EditPanelMode } from '../storage/editPanelMode'
 import type { EditorStore } from '../store/editorStore'
-import { currentCanvas, currentFile } from '../store/editorStore'
+import { currentCanvas } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
 import { getAvailableActions } from '../store/availableActions'
 import type { FileSession } from '../store/fileSession'
 import { contentToHtml } from './contentDom'
-import type { LinkTarget } from './contentEditor'
 import { createActions, hydrateImages, listenNoteMarker, padImages, skipPadding } from './contentEditor'
 import {
   changeDraft,
@@ -48,7 +45,6 @@ import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
 import { clickedImage } from './clickedImage'
 import { contentTarget } from './latexTarget'
-import { LinkDialog } from './LinkDialog'
 import { isMobile } from './mobile'
 import { usePanelMode } from './usePanelMode'
 import { ContentWithNotes } from './ContentWithNotes'
@@ -59,7 +55,7 @@ import { relationsOf } from '../core/relations'
 import { useShortcutStore } from './shortcutKeys'
 import { runShortcutCommand, useShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
-import { useLatexAssist } from './useLatexAssist'
+import { createAssistLink, useLatexAssist } from './useLatexAssist'
 import { SidePanel } from './SidePanel'
 
 interface Props {
@@ -74,10 +70,12 @@ interface Props {
   placement: PanelPlacement
   /** 開啟或關閉樣式面板 */
   onToggleStyle: () => void
+  /** 正在用「連結節點」選節點 */
+  linking: boolean
 }
 
 /** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下、浮動或放大，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
-export function EditPanel({ store, session, content: initial, tabs, relationId, placement, onToggleStyle }: Props) {
+export function EditPanel({ store, session, content: initial, tabs, relationId, placement, onToggleStyle, linking }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [mode, saveMode] = usePanelMode()
   const [content, setContent] = useState(() => currentDraft() ?? initial)
@@ -85,7 +83,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   const node = relationId === undefined && state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
   const relation = relationId === undefined ? undefined : relationsOf(currentCanvas(state))[relationId]
   const item = relation ?? node
-  const { place, formula } = useEditPlace()
+  const { place, formula, inUrl } = useEditPlace()
 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
@@ -196,6 +194,8 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
             formula={formula}
             sourceOnly={mode === 'source'}
             disabled={disabled}
+            inUrl={inUrl}
+            linking={linking}
           />
         </div>
       </div>
@@ -240,7 +240,6 @@ function SourceEditor({ store, session, initial }: SourceProps) {
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const start = useRef(initial)
-  const [link, setLink] = useState<LinkTarget | null>(null)
   const [self] = useState(() => ({}))
   const [actions] = useState(() =>
     createActions(
@@ -250,14 +249,13 @@ function SourceEditor({ store, session, initial }: SourceProps) {
       session.loadImage,
       session.saveImage,
       (next, edit) => publishDraft(textToFormula(next), self, edit),
-      setLink,
       moveEditing,
     ),
   )
 
-  /** 編輯面板底部那一列點公式符號時插入 */
-  const insertLatex = useRef<(command: LatexCommand) => void>(() => undefined)
-  const [editor] = useState(() => ({ ...actions, insertLatex: (command: LatexCommand) => insertLatex.current(command) }))
+  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  const [assist] = useState(createAssistLink)
+  const [editor] = useState(() => ({ ...actions, ...assist.actions }))
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -312,11 +310,11 @@ function SourceEditor({ store, session, initial }: SourceProps) {
 
   const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
   useEffect(() => {
-    insertLatex.current = latex.insert
+    assist.set(latex)
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
+    if (latex.onKeyDown(e) || e.nativeEvent.isComposing) return
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       // 只結束編輯，不讓其他面板也收到 Esc
@@ -329,7 +327,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
     if (action === 'finishEditing') actions.commit()
     else if (action === 'toggleEditFocus') toggleEditFocus('panel')
-    else if (action && !runSourceAction(actions, action, animation.getState().autoNumber.editPanel) && !runShortcutCommand(action)) runEditingAction(action)
+    else if (action && !runSourceAction(editor, action, animation.getState().autoNumber.editPanel) && !runShortcutCommand(action)) runEditingAction(action)
   }
 
   return (
@@ -365,18 +363,6 @@ function SourceEditor({ store, session, initial }: SourceProps) {
         onBlur={latex.close}
       />
       {latex.list}
-      {link && (
-        <LinkDialog
-          label={link.label}
-          url={link.url}
-          editing={link.editing}
-          canvases={currentFile(store.getState()).canvases}
-          currentCanvasId={currentCanvas(store.getState()).id}
-          onSubmit={(label, url) => actions.closeLink(link, formatLink(label, url))}
-          onRemove={() => actions.closeLink(link, link.rawLabel, true)}
-          onCancel={() => actions.closeLink(link)}
-        />
-      )}
     </>
   )
 }

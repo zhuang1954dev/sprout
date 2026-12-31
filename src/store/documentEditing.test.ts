@@ -24,6 +24,15 @@ function setup(text = '# 根\n\n## 甲\n\n### 甲一\n\n## 乙\n') {
 }
 
 describe('修改整張 Markdown', () => {
+  it('結束後網址補上 https://，仍算一步；沒有修改的節點不變', () => {
+    const { store, canvas, type } = setup('# 根\n\n## 甲\n\n## 乙\n')
+    const steps = store.getState().history.past.length
+    type('# 根\n\n## [甲](a.com)\n\n## 乙\n')
+    store.commitDocument()
+    expect(Object.values(canvas().nodes).map((node) => plainText(node.content))).toEqual(['根', '[甲](https://a.com)', '乙'])
+    expect(store.getState().history.past).toHaveLength(steps + 1)
+  })
+
   it('預覽時更新畫布但不存檔，結束後算一步', () => {
     const { store, idOf, type } = setup()
     const before = currentFile(store.getState())

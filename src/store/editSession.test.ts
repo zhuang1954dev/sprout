@@ -41,6 +41,19 @@ describe('編輯中的復原紀錄', () => {
     expect(store.getState()).toMatchObject({ editingId: null, session: null, settled: null })
   })
 
+  it('結束編輯時網址補上 https://，併入最後一步，畫布名稱用顯示文字', () => {
+    const { store, rootId, shown } = setup()
+    store.startEditing(rootId)
+    typist(store, { kind: 'node', id: rootId }, '根')('[說明](google.com)')
+    const steps = store.getState().history.past.length
+    store.updateContentWithNote(rootId, textContent('[說明](google.com)'))
+    expect(plainText(shown().content)).toBe('[說明](https://google.com)')
+    expect(currentCanvas(store.getState()).title).toBe('說明')
+    expect(store.getState().history.past).toHaveLength(steps)
+    store.undo()
+    expect(plainText(shown().content)).toBe('根')
+  })
+
   it('結束編輯後依序逐步退回；編輯中設定的樣式依實際順序排列', () => {
     const { store, rootId, shown } = setup()
     store.startEditing(rootId)

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { EditPlace } from '../../core/editPlace'
 import type { LatexCategory } from '../../core/latexCommands'
@@ -13,7 +13,7 @@ import { renderDraftFormula } from '../formula'
 import { storeImage } from '../imageFile'
 import { INLINE_FORMATS } from '../inlineFormats'
 import { useNoteTypes } from '../noteTypeContext'
-import { useShortcutCommand } from '../shortcutCommands'
+import { runShortcutCommand, useShortcutCommand } from '../shortcutCommands'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
 import { showToast } from '../toast'
 import { OptionStrip } from './OptionStrip'
@@ -42,6 +42,10 @@ interface Props {
   sourceOnly: boolean
   /** 目前沒有可以輸入的地方 */
   disabled: boolean
+  /** 游標在剛插入的網址語法裡：手機多一個「下一格」 */
+  inUrl: boolean
+  /** 正在用「連結節點」選節點 */
+  linking: boolean
   /** 手機固定在最右邊的按鈕（整張 Markdown 的「複製」） */
   pinned?: ReactNode
 }
@@ -60,10 +64,15 @@ const switchTrack =
   'relative ml-1 h-4 w-7 flex-none rounded-full bg-faint after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-white after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) data-on:bg-accent data-on:after:translate-x-3 mobile:hidden'
 
 /** 編輯面板底部那一列：依正在做的事（打字、選取文字、游標在備註或公式裡）換內容，高度不變；選項在上方展開 */
-export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnly, disabled, pinned }: Props) {
+export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnly, disabled, inUrl, linking, pinned }: Props) {
   const keys = useShortcutKeys()
   const noteTypes = useNoteTypes()
   const fileInput = useRef<HTMLInputElement>(null)
+  const toolbar = useRef<HTMLDivElement>(null)
+  // 「下一格」出現在最左邊，已經往右捲時捲回來
+  useEffect(() => {
+    if (inUrl) toolbar.current?.scrollTo({ left: 0 })
+  }, [inUrl])
   useShortcutCommand('openConvertMenu', () => {
     if (place !== 'selection' || disabled) return false
     menu.toggle('convert', true)
@@ -88,10 +97,15 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
     )
   }
 
-  const link = <PanelButton icon="link" label="連結" title={withKey('插入連結', keys, 'insertLink')} disabled={disabled} onClick={() => inputEditor()?.openLink()} />
+  const links = (
+    <>
+      <PanelButton icon="link" label="網址" title={withKey('插入網址', keys, 'insertLink')} disabled={disabled} onClick={() => inputEditor()?.insertUrl?.()} />
+      <PanelButton icon="map" label="連結節點" title={withKey('連結節點', keys, 'linkNode')} pressed={linking} disabled={disabled} onClick={() => runShortcutCommand('linkNode')} />
+    </>
+  )
   const inserts = (
     <>
-      {link}
+      {links}
       <PanelButton icon="formula" label="公式" title="插入公式" disabled={disabled} onClick={() => inputEditor()?.insertFormula?.()} />
       {saveImage && <PanelButton icon="image" label="圖片" title="插入圖片" disabled={disabled} onClick={() => fileInput.current?.click()} />}
       <PanelButton icon="codeBlock" label="程式碼區塊" title={withKey('程式碼區塊', keys, 'codeBlock')} disabled={disabled} onClick={() => inputEditor()?.insertCodeBlock?.()} />
@@ -110,7 +124,7 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
         {INLINE_FORMATS.map(({ action, icon, label, marker }) => (
           <PanelButton key={action} icon={icon} label={label} title={withKey(label, keys, action)} disabled={disabled} onClick={() => inputEditor()?.wrap?.(marker)} />
         ))}
-        {link}
+        {links}
         <PanelButton icon="convert" label="轉為…" title={withKey('轉為…', keys, 'openConvertMenu')} expanded={menu.kind === 'convert'} disabled={disabled} onClick={() => menu.toggle('convert')} />
       </>
     ),
@@ -214,15 +228,21 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
       )}
       <div className="flex flex-none border-t border-t-line mobile:pb-[env(safe-area-inset-bottom)]">
         <div
+          ref={toolbar}
           key={place}
           role="toolbar"
           aria-label="編輯工具"
-          className="flex h-11.5 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] mobile:h-14 mobile:gap-0"
+          className="flex h-11.5 min-w-0 flex-1 items-center overflow-x-auto px-1 [scrollbar-width:none] mobile:h-14"
           onWheel={(e) => {
             // 滑鼠滾輪只有上下方向，放不下時以上下捲動左右移動
             if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY
           }}
         >
+          {inUrl && (
+            <span className="hidden flex-none mobile:flex">
+              <PanelButton icon="arrowRight" label="下一格" accent onClick={() => inputEditor()?.nextSlot?.()} />
+            </span>
+          )}
           {rows[place]}
           {place !== 'formula' && (
             <span className="hidden flex-none items-center mobile:flex">

@@ -371,6 +371,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     setSearchFor({ fileId, canvasId })
     setSearch((prev) => searchInOtherCanvas(prev, searchFor.fileId === fileId))
   }
+  // 「連結節點」只在原本的編輯中有作用
+  if (search.link && (!panelShown || search.link.owner !== editSession)) setSearch(CLOSED_SEARCH)
+  const linking = search.link !== null
   // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
   if (maximized && (!panelShown || beside || editorState.connecting || search.open)) setMaximized(false)
   const editPanelProps = {
@@ -391,6 +394,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       titleDrag: maximized ? undefined : titleDrag,
     },
     onToggleStyle: () => setPanel(styleOpen ? null : 'style'),
+    linking,
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
@@ -621,7 +625,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             </main>
             {panelShown && (
               <div
-                className={`flex min-h-0 min-w-0 flex-col mobile:contents ${
+                className={`flex min-h-0 min-w-0 flex-col ${linking ? 'mobile:hidden' : 'mobile:contents'} ${
                   maximized
                     ? `${EDIT_MAXIMIZED} ${sideOpen ? 'mr-3' : 'mr-4'}`
                     : editDock
@@ -632,7 +636,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
               >
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
                 {showDocument && (
-                  <DocumentPanel key={canvasKey} store={store} session={session} placement={editPanelProps.placement} onClose={() => setDocumentOpen(false)} />
+                  <DocumentPanel key={canvasKey} store={store} session={session} placement={editPanelProps.placement} linking={linking} onClose={() => setDocumentOpen(false)} />
                 )}
                 {editingRelation && (
                   <EditPanel

@@ -6,21 +6,20 @@ import type { NoteTarget } from '../core/note'
 import type { ShortcutAction } from '../core/shortcuts'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
 import { latexRegion } from '../core/latexContext'
-import type { LatexCommand } from '../core/latexCommands'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { contentEquals, normalizeContent } from '../core/content'
 import { mergeNoteLines } from '../core/noteLines'
 import type { EditorStore } from '../store/editorStore'
-import { currentCanvas, currentFile } from '../store/editorStore'
+import { currentCanvas } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
 import { contentToHtml } from './contentDom'
-import type { LinkTarget, SaveImage } from './contentEditor'
+import type { SaveImage } from './contentEditor'
 import { createActions, hydrateImages, listenNoteMarker, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
 import { formatMarker } from './inlineFormats'
 import { runShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
-import { useLatexAssist } from './useLatexAssist'
+import { createAssistLink, useLatexAssist } from './useLatexAssist'
 import {
   NOTE_CONVERT_ACTIONS,
   focusEditor,
@@ -38,9 +37,7 @@ import {
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import type { LoadImage } from './imageUrl'
 import { contentTarget } from './latexTarget'
-import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
-import { formatLink } from '../core/linkSyntax'
 import { borderWidthOf, fontSizeOf, lineHeightOf, paddingOf } from './nodeAppearance'
 
 interface Props {
@@ -70,7 +67,6 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   const ref = useRef<HTMLDivElement>(null)
   const [merged] = useState(() => mergeNoteLines(node.content, node.note))
   const initial = useRef({ content: merged, caretPos, loadImage, focus: !isMobile() })
-  const [link, setLink] = useState<LinkTarget | null>(null)
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))
   const [actions] = useState(() =>
@@ -87,13 +83,12 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         onDraft({ key: editKey, content: next })
         publishDraft(textToFormula(next), self, edit)
       },
-      setLink,
       moveEditing,
     ),
   )
-  /** 編輯面板底部那一列點公式符號時插入 */
-  const insertLatex = useRef<(command: LatexCommand) => void>(() => undefined)
-  const [editor] = useState(() => ({ ...actions, insertLatex: (command: LatexCommand) => insertLatex.current(command) }))
+  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  const [assist] = useState(createAssistLink)
+  const [editor] = useState(() => ({ ...actions, ...assist.actions }))
   const nodeId = node.id
   const mountedAt = useRef(0)
   const runRef = useRef<(action: ShortcutAction) => void>(() => undefined)
@@ -159,7 +154,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
 
   const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
   useEffect(() => {
-    insertLatex.current = latex.insert
+    assist.set(latex)
   })
 
   /** 快捷鍵設定「編輯中」情境的動作；編輯面板中按下時也由這裡執行 */
@@ -181,7 +176,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         actions.indent(action)
         break
       case 'insertLink':
-        actions.openLink()
+        editor.insertUrl()
         break
       case 'convertNoteBelow':
       case 'convertNoteParagraph':
@@ -241,7 +236,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
+    if (latex.onKeyDown(e) || e.nativeEvent.isComposing) return
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -310,18 +305,6 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       onBlur={latex.close}
     />
     {latex.list}
-    {link && (
-      <LinkDialog
-        label={link.label}
-        url={link.url}
-        editing={link.editing}
-        canvases={currentFile(store.getState()).canvases}
-        currentCanvasId={currentCanvas(store.getState()).id}
-        onSubmit={(label, url) => actions.closeLink(link, formatLink(label, url))}
-        onRemove={() => actions.closeLink(link, link.rawLabel, true)}
-        onCancel={() => actions.closeLink(link)}
-      />
-    )}
     </>
   )
 }

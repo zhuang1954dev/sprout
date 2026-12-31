@@ -9,13 +9,15 @@ interface EditSpot {
   place: EditPlace
   /** 游標所在的公式與它的原始碼（含 $） */
   formula: (EditingFormula & { source: string }) | null
+  /** 游標在剛插入的網址語法裡，還沒填完 */
+  inUrl: boolean
 }
 
-const sameSpot = (a: EditSpot, b: EditSpot) => a.place === b.place && a.formula?.start === b.formula?.start && a.formula?.source === b.formula?.source
+const sameSpot = (a: EditSpot, b: EditSpot) => a.place === b.place && a.inUrl === b.inUrl && a.formula?.start === b.formula?.start && a.formula?.source === b.formula?.source
 
 /** 最後輸入的編輯器（節點、關聯線的輸入框或面板）正在做的事，跟著游標與內容更新 */
 export function useEditPlace(): EditSpot {
-  const [spot, setSpot] = useState<EditSpot>({ place: 'typing', formula: null })
+  const [spot, setSpot] = useState<EditSpot>({ place: 'typing', formula: null, inUrl: false })
   useEffect(() => {
     const read = () => {
       const editor = inputEditor()
@@ -24,7 +26,7 @@ export function useEditPlace(): EditSpot {
       const [start, end] = editor.selection()
       const place = editPlaceOf(text, start, end)
       const formula = place === 'formula' ? formulaAt(text, start, end) : null
-      const next = { place, formula: formula && { ...formula, source: text.slice(formula.start, formula.end) } }
+      const next = { place, formula: formula && { ...formula, source: text.slice(formula.start, formula.end) }, inUrl: editor.inUrl?.() ?? false }
       setSpot((current) => (sameSpot(current, next) ? current : next))
     }
     read()

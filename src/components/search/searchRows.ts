@@ -1,12 +1,13 @@
 import { formatFileDate } from '../../core/fileDate'
 import type { Canvas } from '../../core/model'
+import type { CanvasTarget } from '../../core/linkSyntax'
 import type { SearchHit, SearchQuery } from '../../core/search'
-import { describeHit, matchesName } from '../../core/search'
+import { describeHit, describeNode, matchesName, searchOtherCanvases } from '../../core/search'
 import type { FileSummary } from '../../storage/storage'
 import type { IconName } from '../Icon'
 import type { SearchAction } from './searchActions'
 
-export type SearchGroup = 'node' | 'relation' | 'action' | 'file'
+export type SearchGroup = 'node' | 'other' | 'relation' | 'action' | 'file'
 
 /** 清單中的一列 */
 export interface SearchRow {
@@ -18,11 +19,13 @@ export interface SearchRow {
   disabled?: boolean
   /** 節點與關聯線：選取後跳轉 */
   hit?: SearchHit
+  /** 「連結節點」：要連到的節點 */
+  target?: Required<CanvasTarget>
   /** 動作與檔案：選取後執行 */
   run?: () => void
 }
 
-export const GROUP_LABELS: Record<SearchGroup, string> = { node: '節點', relation: '關聯線', action: '動作', file: '檔案' }
+export const GROUP_LABELS: Record<SearchGroup, string> = { node: '節點', other: '其他畫布', relation: '關聯線', action: '動作', file: '檔案' }
 
 export const rowIdOf = (hit: SearchHit) => `${hit.kind}:${hit.id}`
 
@@ -35,14 +38,33 @@ interface Sources {
   onOpenFile: (id: string) => void
 }
 
+const hitRow = (canvas: Canvas, query: SearchQuery, hit: SearchHit): SearchRow => ({
+  id: rowIdOf(hit),
+  group: hit.kind,
+  icon: hit.kind === 'node' ? 'map' : 'relation',
+  ...describeHit(canvas, hit, query),
+  hit,
+})
+
+/** 「連結節點」的清單：目前畫布符合的節點，接著是其他畫布的節點 */
+export function linkRows(canvas: Canvas, canvases: readonly Canvas[], query: SearchQuery, hits: readonly SearchHit[]): SearchRow[] {
+  return [
+    ...hits.map((hit): SearchRow => ({ ...hitRow(canvas, query, hit), target: { canvasId: canvas.id, nodeId: hit.id } })),
+    ...searchOtherCanvases(canvases, canvas.id, query).map(({ canvas: other, nodeId }): SearchRow => ({
+      id: `other:${other.id}:${nodeId}`,
+      group: 'other',
+      icon: 'map',
+      ...describeNode(other, nodeId),
+      target: { canvasId: other.id, nodeId },
+    })),
+  ]
+}
+
 /** 依節點、關聯線、動作、檔案排列；沒有輸入文字（只勾選標籤）時不列動作與檔案 */
 export function searchRows({ canvas, query, hits, actions, files, onOpenFile }: Sources): SearchRow[] {
   const now = Date.now()
   return [
-    ...hits.map((hit): SearchRow => {
-      const { label, detail } = describeHit(canvas, hit, query)
-      return { id: rowIdOf(hit), group: hit.kind, icon: hit.kind === 'node' ? 'map' : 'relation', label, detail, hit }
-    }),
+    ...hits.map((hit) => hitRow(canvas, query, hit)),
     ...actions
       .filter(({ label }) => matchesName(label, query))
       .map(({ id, icon, label, reason, run }): SearchRow => ({

@@ -38,17 +38,19 @@ interface Props {
   store: EditorStore
   session: FileSession
   placement: PanelPlacement
+  /** 正在用「連結節點」選節點 */
+  linking: boolean
   onClose: () => void
 }
 
 /** 整張心智圖的 Markdown：和編輯節點同一個面板；停止輸入後預覽到心智圖，關閉或改為操作心智圖時才存檔 */
-export function DocumentPanel({ store, session, placement, onClose }: Props) {
+export function DocumentPanel({ store, session, placement, linking, onClose }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const editing = state.document !== null
   const [mode, setMode] = usePanelMode()
   const doc = useCanvasMarkdown(store, session.loadImage)
-  const { place, formula } = useEditPlace()
+  const { place, formula, inUrl } = useEditPlace()
   const editor = useRef<DocumentEditorHandle>(null)
   const text = useRef('')
   const images = useRef<DocImage[]>([])
@@ -245,6 +247,8 @@ export function DocumentPanel({ store, session, placement, onClose }: Props) {
             formula={formula}
             sourceOnly={mode === 'source'}
             disabled={disabled}
+            inUrl={inUrl}
+            linking={linking}
             pinned={<PanelButton icon="copy" label="複製" title="複製整張 Markdown" onClick={copy} />}
           />
         </div>

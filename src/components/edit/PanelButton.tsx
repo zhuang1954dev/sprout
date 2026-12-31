@@ -18,12 +18,14 @@ interface Props {
   /** 開關按鈕目前是否開啟；手機以底色標示 */
   checked?: boolean
   disabled?: boolean
+  /** 以主色標示的動作 */
+  accent?: boolean
   /** 只在電腦顯示的內容（例如開關） */
   extra?: ReactNode
 }
 
 /** 編輯面板標題列與底部那一列的按鈕：電腦的圖示在文字左邊，手機在文字上方；按下後游標留在編輯區 */
-export function PanelButton({ icon, label, title = label, onClick, expanded, plain, pressed, checked, disabled, extra }: Props) {
+export function PanelButton({ icon, label, title = label, onClick, expanded, plain, pressed, checked, disabled, accent, extra }: Props) {
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (expanded) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -40,7 +42,7 @@ export function PanelButton({ icon, label, title = label, onClick, expanded, pla
       title={title}
       disabled={disabled}
       className={`flex h-8 flex-none cursor-pointer items-center gap-1 rounded-lg border-none px-1.5 font-family-inherit text-14 whitespace-nowrap disabled:cursor-default disabled:text-faint mobile:h-12 mobile:flex-col mobile:justify-center mobile:gap-0.5 mobile:px-1.75 mobile:text-12 mobile:[&>svg]:size-4.5 ${
-        expanded || pressed ? 'bg-accent-soft text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'
+        expanded || pressed ? 'bg-accent-soft text-accent-strong' : `bg-transparent hover:enabled:bg-hover ${accent ? 'text-accent' : 'text-ink'}`
       } ${checked ? 'mobile:bg-accent-soft mobile:text-accent-strong' : ''}`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}

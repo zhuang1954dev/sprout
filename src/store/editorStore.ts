@@ -15,6 +15,7 @@ import type { RelationPatch } from '../core/relations'
 import { addRelation, deleteRelation, relationsOf, updateRelation } from '../core/relations'
 import type { NoteTarget } from '../core/note'
 import { setNote, setNoteStyle, setNoteType } from '../core/note'
+import { completeChangedUrls, completeItemUrls } from '../core/completeUrls'
 import { clearEmptyNote, updateContentWithNote, updateDraftWithNote, updateRelationWithNote } from '../core/noteLines'
 import { canvasTargets, isNoteShown, setEditingNoteShown, setNoteShown, toggleSubtree, toggleSubtreeAll } from '../core/noteDisplay'
 import type { NoteTypeSettings } from '../core/noteTypes'
@@ -273,6 +274,9 @@ function settledFile(file: MindFile, { target, canvasId, original, title }: Edit
   const { label } = original as Relation
   return ops.replaceCanvas(file, { ...canvas, relations: { ...relations, [target.id]: restore(relations[target.id], { label }) } })
 }
+
+/** 結束編輯時的整理：補上網址的開頭，沒有備註時移除備註的類型等設定 */
+const tidyItem = (canvas: Canvas, target: NoteTarget): Canvas => clearEmptyNote(completeItemUrls(canvas, target), target)
 
 /** 節點存在且上層都沒有收合 */
 export function isVisible(canvas: Canvas, id: string): boolean {
@@ -540,7 +544,7 @@ export function createEditorStore(
     if (!target) apply(next, selectedId, null, state.canvasId, selectedRelationId)
     else if (isTargetVisible(target, session.target))
       apply(next, state.selectedId, state.editingId, state.canvasId, state.selectedRelationId, savedSession(next, session))
-    else apply(ops.replaceCanvas(next, clearEmptyNote(target, session.target)), selectedId, null, state.canvasId, selectedRelationId)
+    else apply(ops.replaceCanvas(next, tidyItem(target, session.target)), selectedId, null, state.canvasId, selectedRelationId)
   }
 
   const applyCanvasOutside = (next: Canvas, selectedId = state.selectedId) => {
@@ -556,14 +560,14 @@ export function createEditorStore(
     setState({ ...state, editingId: null, session: null })
   }
 
-  /** 結束編輯前先取消未選定的樣式預覽，再整理空備註，併入這次編輯的最後一步 */
+  /** 結束編輯前先取消未選定的樣式預覽，再整理內容，併入這次編輯的最後一步 */
   const finishEditing = (target: NoteTarget) => {
     if (previewBase) {
       setState({ ...state, history: previewBase })
       previewBase = null
     }
     if (!state.session) return
-    const next = clearEmptyNote(canvas(), target)
+    const next = withRootTitle(tidyItem(canvas(), target))
     setState({ ...state, history: history.amendEditing(state.history, ops.replaceCanvas(live(), next), state.session.id), editingId: null, session: null })
   }
 
@@ -575,7 +579,9 @@ export function createEditorStore(
     if (!state.document) return
     documentEditor?.settle()
     const { base } = state.document
-    const { present } = state.history
+    const before = ops.findCanvas(base.present, state.canvasId)!
+    const next = completeChangedUrls(before, canvas())
+    const present = next === canvas() ? live() : ops.replaceCanvas(live(), followRootTitle(base.present, before, next))
     documentIds.clear()
     setState({
       ...state,
@@ -748,7 +754,7 @@ export function createEditorStore(
         finishEditing(target)
         return
       }
-      const next = updateRelationWithNote(current, id, edited)
+      const next = completeItemUrls(updateRelationWithNote(current, id, edited), target)
       if (next === current) {
         if (state.selectedRelationId !== id) setState({ ...state, selectedId: null, selectedRelationId: id, connecting: false, editingId: null })
         return
@@ -843,7 +849,7 @@ export function createEditorStore(
         finishEditing(target)
         return
       }
-      const next = updateContentWithNote(canvas(), id, edited)
+      const next = completeItemUrls(updateContentWithNote(canvas(), id, edited), target)
       if (next === canvas()) {
         stopEditing()
         return

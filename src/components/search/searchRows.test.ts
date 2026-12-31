@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createFile } from '../../core/operations'
-import { searchRows } from './searchRows'
+import { addChild, createFile } from '../../core/operations'
+import { linkRows, searchRows } from './searchRows'
 
 const canvas = createFile('收合規則').canvases[0]
 const sources = {
@@ -27,5 +27,18 @@ describe('searchRows', () => {
   it('不能用的動作停用並寫出原因', () => {
     const row = searchRows({ ...sources, hits: [], query: { keyword: '刪除', tagIds: [] } })[0]
     expect(row).toMatchObject({ disabled: true, detail: '先選取節點' })
+  })
+})
+
+describe('linkRows', () => {
+  it('目前畫布的節點之後列出其他畫布的節點，附上畫布與上層路徑', () => {
+    const base = createFile('會議紀錄').canvases[0]
+    const { canvas: other, nodeId } = addChild({ ...base, title: '會議紀錄' }, base.rootId)
+    other.nodes[nodeId!].content = [{ type: 'text', text: '收合審查' }]
+    const rows = linkRows(canvas, [canvas, other], { keyword: '收合', tagIds: [] }, sources.hits)
+    expect(rows.map(({ group, label, detail, target }) => [group, label, detail, target])).toEqual([
+      ['node', '收合規則', '', { canvasId: canvas.id, nodeId: canvas.rootId }],
+      ['other', '收合審查', '會議紀錄', { canvasId: other.id, nodeId }],
+    ])
   })
 })

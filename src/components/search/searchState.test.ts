@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLOSED_SEARCH, searchInOtherCanvas, withQuery } from './searchState'
+import { CLOSED_SEARCH, searchInOtherCanvas, withLinkPick, withQuery } from './searchState'
 
 const searching = { ...withQuery(CLOSED_SEARCH, { keyword: '收合', tagIds: ['t1'] }), expanded: false, activeRow: 'node:a', visitedId: 'a' }
 
@@ -20,5 +20,17 @@ describe('searchInOtherCanvas', () => {
 
   it('開啟其他檔案時只勾選標籤：結束搜尋', () => {
     expect(searchInOtherCanvas({ ...searching, query: { keyword: '', tagIds: ['t1'] } }, false)).toBe(CLOSED_SEARCH)
+  })
+})
+
+describe('withLinkPick', () => {
+  const picking = withLinkPick(searching, { owner: 's', current: null, text: '訪談' })
+
+  it('輸入框清空，並取得游標', () => {
+    expect(picking).toMatchObject({ open: true, query: { keyword: '', tagIds: [] }, focusRequest: searching.focusRequest + 1 })
+  })
+
+  it('換到其他畫布時結束', () => {
+    expect(searchInOtherCanvas(withQuery(picking, { keyword: 'a', tagIds: [] }), true)).toBe(CLOSED_SEARCH)
   })
 })
