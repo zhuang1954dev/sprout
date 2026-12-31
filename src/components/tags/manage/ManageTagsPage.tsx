@@ -40,8 +40,13 @@ export function ManageTagsPage({ store, onBack }: { store: EditorStore; onBack: 
   const editing = editingId ? tags[editingId] : undefined
   const deleting = deletingId ? tags[deletingId] : undefined
   const dragging = drag ? tags[drag.item] : undefined
-  // 退回「新增類型」後，回到整理標籤
   const appearance = appearanceId ? tagTypesOf(file)[appearanceId] : undefined
+  // 退回「新增類型」後回到整理標籤；類型或標籤消失（退回、合併）時一併清除，之後恢復時不會自己打開
+  if (appearanceId && !appearance) setAppearanceId(null)
+  if (editingId && !editing) {
+    setEditingId(null)
+    setPreview(null)
+  }
   const history = <HistoryButtons store={store} scope={scope} />
 
   return (
