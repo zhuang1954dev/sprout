@@ -68,7 +68,7 @@ Finished example:
 
 ## Git and GitHub
 - Before handling issues, batches or 「交接」, read `.claude/skills/req/references/issue-workflow.md`, once per conversation.
-- Also read `subsession.md` in the same folder when the user asks for a review or a sub-session, or this conversation is a sub-session.
+- Also read `subsession.md` in the same folder when the user asks for a review or a sub-session, a requirement has several batches, or this conversation is a sub-session.
 - Use conventional commits. The subject must make sense alone; add a body when the code doesn't show why.
 - PR body: `## 改了什麼`, `## 為什麼`, `## 驗證` (including what is unverified), `## 請核對`, and `## 已知限制` if any. Don't copy what the linked issue already says.
 - Before committing, check the change fits the purpose of the current branch's PR; if not, use another branch.

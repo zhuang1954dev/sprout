@@ -83,13 +83,12 @@ Requirement issue body:
 
 ## 5. Development flow
 
-- Develop and fix in the current conversation. Create sub-sessions only as described in `subsession.md`.
+- One batch: develop and fix in the current conversation. Several batches: read `subsession.md`; the main session creates one sub-session per batch, in order.
 - Requirement: one batch = one branch = one PR. The last batch's PR starts with `Closes #<number>`, earlier ones with `Refs #<number>`.
 - Bug: one bug issue = one branch = one PR with `Closes #<number>`. A problem introduced by a batch whose branch isn't merged yet is fixed on that branch without a bug issue.
 - Branch names: `claude/issue-<number>-<english-topic>`; with several batches `claude/issue-<number>-batch-<n>-<english-topic>`.
 - Commit subjects end with `(#<number>)`, 72 characters at most in total, and name the task clearly enough to tell which one it is.
 - Batches run in order, normally starting the next only after the previous PR is merged. When the user says 「全部批次完成後才合併」, branch each batch from the previous batch's branch and use that branch as the PR base; when all are done the user merges in order, and after each merge change the next PR's base to `main`.
-- With several batches, use one conversation per batch: after the issue is created and after each batch is closed, ask the user to open a new conversation and type `/req`. With a single batch, continue in the same conversation.
 - Use REST only (`gh api`), no other `gh` subcommands and no GraphQL, so it works in every environment.
 - Never push to `main` or force push. If a push is rejected, fetch and merge the remote commits; don't rebase.
 - `.claude/hooks/guard-github.mjs` enforces the two rules above.

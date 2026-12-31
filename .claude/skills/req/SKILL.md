@@ -47,7 +47,7 @@ Resume point (older issues: treat open discussion sub-issues as 「待決定」 
 2. No batches in the body yet → step 4.
 3. `needs-confirmation` is set → handle the user's check (step 7, "After the batch").
 4. The previous batch's PR is open and not merged → report its link and wait for the user to merge. 🛑 Skip this if the user said 「全部批次完成後才合併」.
-5. Otherwise → step 7 with the first batch that has unticked tasks.
+5. Otherwise → step 7 with the first batch that has unticked tasks. If the requirement has several batches, check for an existing sub-session of that batch first (`list_sessions`) and give the user its link; create one if there is none.
 
 ## Step 2: Understand the requirement
 
@@ -185,16 +185,16 @@ Show the outline together with the step 6 list.
 - Show the complete confirmation list: rules, ADR, spec changes, tasks with 驗收, and what is not included. Write every entry in full; the user confirms from this list alone. 🛑
 - Once confirmed, create the requirement issue (or update the existing one) with the full body from `issue-workflow.md` §1.
 - One batch: report the issue link and go straight to step 7.
-- Several batches: report the following and stop. 🛑
+- Several batches: read `subsession.md`, create the first batch's sub-session, report the following and stop. 🛑 Without `create_session`, the second line is 「請開新對話輸入 `/req`，從第一批開始。」
 
   ```
-  需求 issue #<編號> 已建立，共 N 批、M 個 task。
-  請開新對話輸入 `/req`，從第一批開始。
+  需求 issue [#<編號>](<連結>) 已建立，共 N 批、M 個 task。
+  第一批已交給[子對話](<連結>)執行，完成後會通知你核對。
   ```
 
 ## Step 7: Execute one by one
 
-One batch = one branch = one PR, developed in the current conversation (`issue-workflow.md` §5). Reviews (檢查, code review, 安全性檢查) run only when the user asks (`subsession.md`).
+One batch = one branch = one PR (`issue-workflow.md` §5). A single batch is developed in the current conversation. With several batches, each batch's sub-session runs this step, and the main session only creates sub-sessions and relays notices (`subsession.md`). Reviews (檢查, code review, 安全性檢查) run only when the user asks (`subsession.md`).
 
 **Finish every task of the current batch in order automatically, without stopping or reporting between tasks.** Skip tasks already committed on the batch branch (see the commit subjects). If 「待決定」 has items, settle them first, except for tasks the user says can go first (only those).
 
@@ -208,7 +208,7 @@ Per-task flow:
 3. Verify: tests pass, build succeeds, the task's 「驗收」 is met. For UI, operate it for real and check each item of `### UI 驗收條件` in 「專案專屬（不同步）」 of the project `CLAUDE.md` (if present). With `docs/prototype/`, compare screenshots of the implementation and the prototype side by side against the elements from item 1; fix differences, and stop and ask if the prototype can't be followed.
 4. Commit (subject ends with `(#<number>)`) and push to the batch branch.
 
-Stop midway only in these cases; explain and suggest. 🛑 In a sub-session, notify the main session instead (`subsession.md`).
+Stop midway only in these cases; explain and suggest. 🛑 In a sub-session, ask there and also notify the main session (`subsession.md`).
 
 - A topic to discuss: add it to 「待決定」 and ask (`issue-workflow.md` §4).
 - Several reasonable readings of the requirement where a wrong choice means significant rework.
@@ -228,7 +228,7 @@ Stop midway only in these cases; explain and suggest. 🛑 In a sub-session, not
    - Changes requested before merge → change on the batch branch and push. 🛑 Keep waiting.
    - Problem found after merge → untick the task, reopen the issue if closed, and fix it on a new branch and PR.
    - The user says it is fine (e.g. 「確認」「沒問題」) → remove `needs-confirmation`.
-4. More batches left: say 「第 <n> 批已完成。請開新對話輸入 `/req` 執行下一批。」 None left: make sure the issue is closed (`issue-workflow.md` §7) and report 「<需求標題> 已全部完成」.
+4. More batches left: the sub-session sends `[結案]` and the main session creates the next one (without `create_session`: 「第 <n> 批已完成。請開新對話輸入 `/req` 執行下一批。」). None left: make sure the issue is closed (`issue-workflow.md` §7) and report 「<需求標題> 已全部完成」.
 
 Other rules:
 

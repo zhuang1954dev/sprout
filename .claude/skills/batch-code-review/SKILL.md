@@ -8,9 +8,9 @@ argument-hint: '<PR 編號>'
 
 PR number: $ARGUMENTS
 
-Without a PR number, ask which PR to review; don't choose yourself. In a sub-session, notify the main session instead of asking the user.
+Without a PR number, ask which PR to review; don't choose yourself. In a sub-session, ask there and also notify the main session.
 
-Main and sub-session roles: `.claude/skills/req/references/subsession.md`. If the user runs this skill directly with no main session, "report to the main session" means report to the user.
+Main and sub-session roles: `.claude/skills/req/references/subsession.md`.
 
 ## Scope (hard rules)
 
@@ -78,7 +78,9 @@ One review = one issue; format, labels, duplicate check and level of detail foll
 - Things needing the user's decision go under 「待決定」.
 - No confirmation before creating; don't add `needs-confirmation`. Nothing found: no issue.
 
-## Step 5: Report to the main session
+## Step 5: Report
+
+Report to the user in this conversation as below; in a sub-session, also send the main session the `[完成]` notice (`subsession.md` "Report formats").
 
 ```markdown
 **主題：PR [#<編號>](<連結>) 的 code review**

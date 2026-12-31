@@ -124,7 +124,7 @@ Levels in the table are the typical maximum for that kind and set the review ord
 
 1. When done, first reply with the 「結論」「發現」「清單外發現」「需人工審查」 lists and the report path `docs/security/<YYYY-MM-DD>-audit.md`.
 2. Write the report file only once the user confirms.
-3. GitHub issue: when the user runs this skill directly, only if they explicitly ask, showing the draft and waiting for confirmation first; in a review sub-session, create it right after the review without a draft, then send its link and the content of item 1 to the main session. Format:
+3. GitHub issue: when the user runs this skill directly, only if they explicitly ask, showing the draft and waiting for confirmation first; in a review sub-session, create it right after the review without a draft, reply with item 1 there, and send the main session the `[完成]` notice (`.claude/skills/req/references/subsession.md` "Report formats"). Format:
    - One audit = one issue with every item of 「發現」 and 「清單外發現」. Search existing issues first and link duplicates instead of repeating them. Nothing found: no issue
    - Title: `【安全】安全性檢查結果（<YYYY-MM-DD>）`; use the existing `bug` label, don't add labels
    - Body: one checkbox per finding, sorted by level: `- [ ] <序號>. [等級] <項目名稱>：<一句話描述>`, followed by 原因、觸發輸入、程式路徑、影響、利用條件、建議修正 as sub-items; for 低 findings, only 程式路徑 and one sentence. Then 「待決定」 if any
