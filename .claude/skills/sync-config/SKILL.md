@@ -65,7 +65,7 @@ diff -u .claude/settings.json "$SRC/settings.json"
 
 ## 第三步：套用並 commit
 
-1. 切到新的工作 branch（依 `.claude/rules/issue-workflow.md` 的 branch 規則；雲端 session 有指定 branch 時用指定的 branch）。
+1. 切到新的工作 branch（依 `.claude/skills/req/references/issue-workflow.md` 的 branch 規則；雲端 session 有指定 branch 時用指定的 branch）。
 2. 把上一步確認的專案專屬內容寫入 `CLAUDE.md`。
 3. 在專案根目錄執行，略過使用者決定不覆蓋的檔案：
 

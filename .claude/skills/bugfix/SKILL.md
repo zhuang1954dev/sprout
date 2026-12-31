@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 **核心原則**
 
-- bug issue 內文的步驟勾選框是進度的唯一依據。`- [x]` 只代表使用者確認過。issue 格式、label、開發流程、交接與結案規則一律依 `.claude/rules/issue-workflow.md`。
+- bug issue 內文的步驟勾選框是進度的唯一依據。`- [x]` 只代表使用者確認過。issue 格式、label、開發流程、交接與結案規則一律依 `.claude/skills/req/references/issue-workflow.md`。
 - 最小修正：只修這個 bug，不順手重構、不改不相關的部分。
 - 先重現再修：能自動化就寫成失敗的測試；修正後同一個測試要由失敗轉為通過。
 - 先討論完再執行：有開啟中的討論 issue 時，不執行下一個步驟；使用者指定可以先做的步驟除外（`issue-workflow.md` §4）。

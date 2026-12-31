@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # req：需求 → 規範 → 規格變更 → Issues → 逐項執行
 
-收到需求時**不要直接動手實作**。依下列步驟進行；標示 🛑 的地方必須停下，等使用者回覆後才繼續。需求已有討論子對話時，🛑 的詢問與確認都由討論子對話向使用者提出，主對話收到結論後才繼續（`issue-workflow.md` §8「討論子對話」）；使用者直接在主對話回覆時照做。
+收到需求時**不要直接動手實作**。依下列步驟進行；標示 🛑 的地方必須停下，等使用者回覆後才繼續。需求已有討論子對話時，🛑 的詢問與確認都由討論子對話向使用者提出，主對話收到結論後才繼續（`.claude/skills/req/references/subsession.md`「討論子對話」）；使用者直接在主對話回覆時照做。
 
 使用者輸入：$ARGUMENTS
 
@@ -22,7 +22,7 @@ disable-model-invocation: true
 | `module-settings.md` | req 設定的詢問與模組規範搬移檢查（第四步） |
 | `readme.md` | README.md 結構（第六、七步） |
 
-**核心原則**：issue 的開關狀態與 `needs-confirmation` label 是進度的唯一依據，換對話後依此接續。issue 格式、label、開發流程、交接與結案規則一律依 `.claude/rules/issue-workflow.md`。
+**核心原則**：issue 的開關狀態與 `needs-confirmation` label 是進度的唯一依據，換對話後依此接續。issue 格式、label、開發流程、交接與結案規則一律依 `.claude/skills/req/references/issue-workflow.md`。
 
 ## 第一步：判斷狀態
 
@@ -43,7 +43,7 @@ watching: #<編號>、#<編號>
 
 接續位置：
 
-1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。審查建立的討論 issue（§8）只列出，不影響接續位置。
+1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。審查建立的討論 issue（`.claude/skills/req/references/subsession.md`）只列出，不影響接續位置。
 2. 沒有需要先討論的 issue，還沒有 task issue → 進入第四步。
 3. 已有 task issue → 進入第七步。
 
@@ -55,7 +55,9 @@ watching: #<編號>、#<編號>
 ## 第三步：掃描專案（唯讀）
 
 - 查看專案根目錄結構，判斷語言/框架、模組劃分與現況。
-- 讀取既有的根目錄 `CLAUDE.md`（含 `## req 設定`）、相關模組目錄的 `CLAUDE.md`、`.claude/rules/`、開啟中的 issues、`docs/specs/`（功能規格）、`docs/adr/`、`README.md`（若存在）。
+- 已載入的根目錄 `CLAUDE.md` 與 `.claude/rules/` 不重讀。
+- 開啟中的 issues 先只列編號、標題、label，相關的才讀內文。
+- `docs/specs/`、`docs/adr/`、`README.md`、相關模組目錄的 `CLAUDE.md`：先用關鍵字搜尋與標題清單找出相關檔案，只讀相關的檔案或段落，不整個目錄讀取。
 - 列出全部待討論的議題（判斷方式見 `issue-workflow.md` §4）：逐項檢查需求的每個項目，在新增、修改、刪除、兩邊不同、執行順序、失敗時各會有什麼結果，找出需要使用者決定的事。
 - 此步驟不做任何修改。
 
@@ -159,7 +161,7 @@ paths:
 - 專案目標：xxx
 - 特殊規範：
   - xxx
-- 任務管理：GitHub Issues，規則見 .claude/rules/issue-workflow.md
+- 任務管理：GitHub Issues，規則見 .claude/skills/req/references/issue-workflow.md
 - 專案專屬（不同步）：
   - ADR 觸發條件：xxx（沒有則省略）
   - UI 驗收條件：xxx（沒有 UI 則省略）
@@ -196,8 +198,8 @@ paths:
   - 桌面與手機皆可操作
   ```
 - 根目錄 CLAUDE.md 控制在 200 行以內；超過時提議把只與部分程式碼相關的內容移到模組 CLAUDE.md 或 `.claude/rules/`。
-- 確保根目錄 CLAUDE.md 內有一行引用：`任務以 GitHub Issues 管理，規則見 [.claude/rules/issue-workflow.md](.claude/rules/issue-workflow.md)`；沒有就一併補上。
-- 確保 `.claude/rules/issue-workflow.md` 存在；不存在時提議建立。🛑
+- 確保根目錄 CLAUDE.md 內有一行引用：`任務以 GitHub Issues 管理，規則見 [.claude/skills/req/references/issue-workflow.md](.claude/skills/req/references/issue-workflow.md)`；沒有就一併補上。
+- 確保 `.claude/skills/req/references/issue-workflow.md` 存在；不存在時提議建立。🛑
 - 功能規格與本次範圍不寫入 CLAUDE.md。
 - 模組規範「停用」時不建立新的模組 CLAUDE.md；已存在的保留不動。
 - 使用繁體中文，技術專有名詞保留英文。
@@ -205,7 +207,7 @@ paths:
 ## 第五步：規劃規格變更
 
 - 讀取 `spec.md`，找出受影響的功能規格；沒有對應的功能時，新增一份功能規格。
-- 第四步分類為「功能規格」的內容，依功能規格列出新增／修改／移除的條目（格式見 `.claude/rules/issue-workflow.md` 的需求 issue 內文）；「本次範圍」列入「本次不包含」。
+- 第四步分類為「功能規格」的內容，依功能規格列出新增／修改／移除的條目（格式見 `.claude/skills/req/references/issue-workflow.md` 的需求 issue 內文）；「本次範圍」列入「本次不包含」。
 - 專案有 `docs/prototype/` 時，涉及畫面的條目逐條對照 `docs/prototype/` 的對應頁面；原型沒有畫的條目標示「原型沒有」，並詢問要補原型還是移除條目。
 - 🛑 等使用者確認後進入第六步。此步不修改規格檔，確認的內容在第六步寫入需求 issue 內文。各討論 issue 的結論都要反映在規格變更中。
 
@@ -229,9 +231,9 @@ paths:
 
 ## 第七步：逐項執行
 
-一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，分工、提問、修正與批次順序依 `issue-workflow.md` §8「子對話開發」；審查（檢查、code review、安全性檢查）在使用者要求時才執行。
+一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，分工、提問、修正與批次順序依 `.claude/skills/req/references/subsession.md`「子對話開發」；審查（檢查、code review、安全性檢查）在使用者要求時才執行。
 
-開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論（已有討論子對話時在那裡進行），不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task；審查建立的討論 issue 也除外，不暫停執行（`issue-workflow.md` §8）。
+開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論（已有討論子對話時在那裡進行），不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task；審查建立的討論 issue 也除外，不暫停執行（`.claude/skills/req/references/subsession.md`）。
 
 使用者說「開始」或「繼續」，或回覆上一批核對沒問題後，**自動依序完成目前批次的所有 task，task 之間不停下、不回報**：每次取第一個開啟中、沒有 `question` label、尚未 commit（批次 branch 上沒有 subject 含 `(#<編號>)` 的 commit）、且「依賴」的 issue 都已完成（已關閉，或為同批次中已 commit 的 task）的 task。
 
@@ -246,7 +248,7 @@ paths:
 4. commit（subject 結尾加 `(#<編號>)`）並 push 到批次 branch。
 5. 需確認 task：在 issue 加上 `needs-confirmation`。
 
-只有以下情況中途停下，說明狀況並提出建議。🛑 由子對話開發時，不直接問使用者，依 `issue-workflow.md` §8「提問」處理，等待時先做不受影響的 task。
+只有以下情況中途停下，說明狀況並提出建議。🛑 由子對話開發時，不直接問使用者，依 `.claude/skills/req/references/subsession.md`「提問」處理，等待時先做不受影響的 task。
 
 - 發現待討論的議題：先建立討論 issue，再停下討論（`issue-workflow.md` §4）。
 - 需求有多種合理解讀，且選錯會造成明顯返工。
@@ -263,7 +265,7 @@ paths:
    - 比對批次 diff 與 `adr.md` 的觸發條件；命中卻沒有新增 ADR 時，在回報中獨立列出「ADR 觸發未記錄」。
 2. 開批次 PR：內文每個 task 一行 `Closes #<編號>`，並列出需要核對的 task 與重點。回報各 task 改了什麼、驗證結果、README 改了哪裡、合併部署後需要核對的重點。🛑 等使用者合併並在部署環境核對。
 3. 依核對結果處理：
-   - 合併前要求修改 → 在批次 branch 修改並 push；子對話開發的批次由修正子對話修改（`issue-workflow.md` §8）。🛑 繼續等待。
+   - 合併前要求修改 → 在批次 branch 修改並 push；子對話開發的批次由修正子對話修改（`.claude/skills/req/references/subsession.md`）。🛑 繼續等待。
    - 合併後核對發現問題 → 重新開啟該 issue，併入下一批修正。
    - 使用者回覆核對沒問題（例如「確認」「沒問題」） → 移除該批所有 `needs-confirmation`，在各 issue 驗收條件打勾，關閉 milestone。
 4. 結案後說明「<批次名稱> 已完成」；還有下一批時，不停下、不等使用者輸入「繼續」，直接開始執行下一批。例：使用者核對第一批後回覆「沒問題」，結案第一批後直接執行第二批，到第二批的 PR 開好才停下。

@@ -2,7 +2,7 @@
 
 個人使用的網頁版心智圖工具，桌面與手機瀏覽器都能使用全部功能。
 
-任務以 GitHub Issues 管理，規則見 [.claude/rules/issue-workflow.md](.claude/rules/issue-workflow.md)
+任務以 GitHub Issues 管理，規則見 [issue-workflow.md](.claude/skills/req/references/issue-workflow.md)
 
 ## 核心原則
 
@@ -26,7 +26,7 @@
 - `src/store/`：應用狀態與復原／重做
 - `src/storage/`：資料存取層
 - `src/export/`：匯入／匯出（JSON、Markdown）
-- `src/modules/`：可給其他工具重用的模組（純邏輯，規則見 [.claude/rules/module-workflow.md](.claude/rules/module-workflow.md)）；目前沒有模組，建立下一個時才會出現
+- `src/modules/`：可給其他工具重用的模組（目前沒有）
 - `vendor/`：已搬到獨立 repo 的模組打包檔，不直接修改內容（[ADR 0017](docs/adr/0017-vendored-module-package.md)）
 - `docs/specs/`：功能規格，一個功能一份，只寫現況（格式見 `.claude/skills/req/templates/spec.md`）
 - `docs/adr/`：架構決策紀錄（格式與觸發條件見 `.claude/skills/req/templates/adr.md`與本檔的「專案專屬（不同步）」）
@@ -43,7 +43,7 @@
 - 所有功能都要能設定快捷鍵：新增功能時，在 `src/core/shortcuts.ts` 的 `SHORTCUTS` 登記動作（情境、名稱、預設按鍵），並同步更新 `docs/specs/shortcuts.md` 的預設按鍵表（測試會比對兩者，不一致即失敗）；使用者可在快捷鍵設定自訂；預設按鍵可以是「無」。預設按鍵只在有通用軟體慣例、且不撞瀏覽器保留鍵時才給，其餘為「無」。固定按鍵的例外見 `docs/specs/shortcuts.md`「不包含」
 - 顏色、圓角、間距統一用 `src/index.css` 的 `@theme` token，元件不寫死數值（[ADR 0001](docs/adr/0001-tailwind-css.md)）
 - 圖示以內嵌 SVG 繪製，不引入圖示套件
-- 可給其他工具重用的功能以模組開發，規則見 [.claude/rules/module-workflow.md](.claude/rules/module-workflow.md)（[ADR 0016](docs/adr/0016-markdown-module.md)）
+- 可給其他工具重用的功能以模組開發。規劃新功能，或修改 `src/modules/`、`vendor/` 前，先讀 [docs/module-workflow.md](docs/module-workflow.md)
 
 ## Commit 規範
 
@@ -73,7 +73,7 @@
 
 以下內容只在本專案有效，不同步到 `claude-config`。
 
-- `.claude/rules/module-workflow.md`：Sprout 專屬規則檔，`claude-config` 不放同名檔案
+- 為節省 token，`.claude/rules/` 只放 `global-rules.md`（精簡版）。執行 `/sync-config` 時，不覆蓋 `global-rules.md`、`skills/req/`、`hooks/guard-github.mjs` 與引用 `references/` 的 skill，也不新增 `rules/issue-workflow.md`、`rules/report-style.md`；差異先列出，等使用者決定
 
 ### ADR 觸發條件
 

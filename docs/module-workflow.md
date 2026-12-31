@@ -52,7 +52,7 @@ Sprout 中可給其他工具重用的功能以「模組」開發，目標是模�
 1. 搬出條件：模組在 Sprout 內通過 §6 的邊界檢查，且 Sprout 只透過入口與轉接層使用該模組。
 2. 新 repo：以模組名稱命名，建立時使用 private；套件名稱為 `@zhuang1954dev/<模組名稱>`。
 3. git 歷史：保留模組目錄的 commit、作者與日期，標題中的 issue 編號改寫成完整名稱，例如 `(#482)` 改成 `(zhuang1954dev/sprout#482)`（#497）。
-4. 發佈方式：在新 repo 執行 `npm pack` 打包成 `.tgz`，放進 Sprout 的 `vendor/`（[ADR 0017](../../docs/adr/0017-vendored-module-package.md)）。Sprout 是 public repo，放進來的版本會公開。
+4. 發佈方式：在新 repo 執行 `npm pack` 打包成 `.tgz`，放進 Sprout 的 `vendor/`（[ADR 0017](adr/0017-vendored-module-package.md)）。Sprout 是 public repo，放進來的版本會公開。
 5. 版本號：語意化版本，從 `0.1.0` 開始；只修正錯誤加第三碼，新增或變更 API 加第二碼，升到 `1.0.0` 的時間由使用者決定（#495）。
 6. Sprout 引用方式：`package.json` 以 `file:` 依賴打包檔，刪除 Sprout 內的模組目錄，import 改指向套件，例如 `import { parseMarkdown } from '@zhuang1954dev/markdown'`。
 7. 更新版本：把新的打包檔放進 `vendor/`、刪除舊檔，執行 `npm install ./vendor/<打包檔>`，和呼叫端的修改放在同一個 commit。

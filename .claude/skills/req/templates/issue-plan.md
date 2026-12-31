@@ -1,6 +1,6 @@
 # Issue 拆解規則與確認清單
 
-issue 格式、label 與開發流程見 `.claude/rules/issue-workflow.md`。本檔只規範如何拆解與如何列給使用者確認。
+issue 格式、label 與開發流程見 `.claude/skills/req/references/issue-workflow.md`。本檔只規範如何拆解與如何列給使用者確認。
 
 ## 拆解規則
 
@@ -38,5 +38,5 @@ milestone 2：<需求標題>：<批次目標>
 ```
 
 - 依賴以清單序號表示，建立後轉成 `#<編號>`。
-- 批次有 2 個以上 task 時，在 milestone 後面標示「（子對話開發）」，規則見 `issue-workflow.md` §8。
+- 批次有 2 個以上 task 時，在 milestone 後面標示「（子對話開發）」，規則見 `.claude/skills/req/references/subsession.md`。
 - 不需確認的 task 省略「需確認」，沒有依賴的省略「依賴」。
