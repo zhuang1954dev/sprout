@@ -511,7 +511,8 @@ const DS=[
 ['209. 編輯方式：面板在畫面左側，打字區在上','左邊的範例換成面板在左側，打字區在上、結果在下',ways('左側，上下')],
 ['212. 編輯中換方式：維持兩個按鈕','例：把面板從右側換到左側，打字區從左邊換到上面。要按「左右」選「上下」，再按「位置」選「左」，共按四下',rs()+dk('左右')],
 ['213. 編輯中換方式：改成一個按鈕（待確認）','按「編輯方式」，點一張卡片，共按兩下；卡片和設定頁的相同',rs()+dk('左右').replace('style="','style="overflow:visible;').replace(dd('左右')+dd('位置'),dd('編輯方式',1).replace('class="b','style="position:relative" class="b').replace(/<\/span>$/,`<div style="position:absolute;top:calc(100% + 6px);right:-98px;width:372px;z-index:9;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #1f1e1c33;padding:8px;white-space:normal;font-weight:400">${cards('右側，左右',50)}</div></span>`))]];
-const MS=[['192. 手機：原始碼','功能按鈕在標題列下方，不再貼著鍵盤（待確認）',mob('原始碼')],['193. 手機：上下','上面原始碼、下面渲染結果',mob('上下')],['194. 手機：左右','每一邊約 186px（待確認要不要提供）',mob('左右')],['211. 手機：編輯方式','面板固定佔滿畫面，卡片只有顯示方式不同；點卡片時上面的範例跟著改變',waysm('上下')]];
+const MS=[['192. 手機：原始碼','功能按鈕在標題列下方，不再貼著鍵盤（待確認）',mob('原始碼')],['193. 手機：上下','上面原始碼、下面渲染結果',mob('上下')],['194. 手機：左右','每一邊約 186px（待確認要不要提供）',mob('左右')],['211. 手機：編輯方式','面板固定佔滿畫面，卡片只有顯示方式不同；點卡片時上面的範例跟著改變',waysm('上下')],
+['214. 手機：編輯中換方式（待確認）','按「編輯方式」，點一張卡片，共按兩下；卡片和設定頁的相同',mob('上下').replace('style="','style="overflow:visible;z-index:9;').replace(dd('上下'),dd('編輯方式',1).replace('class="b','style="position:relative" class="b').replace(/<\/span>$/,`<div style="position:absolute;top:calc(100% + 6px);right:-50px;width:348px;z-index:9;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #1f1e1c33;padding:8px;white-space:normal;font-weight:400;text-align:left;display:grid;gap:8px">${['原始碼','上下','左右'].map(md=>pick1(md,md==='上下',sml(real(mob(md)),372,664,.242),90,76)).join('')}</div></span>`))]];
 B.insertAdjacentHTML('beforeend',DS.map(([c,u,h])=>cell(c,u,h,'')).join('')+`<div class="mob">${MS.map(([c,u,h])=>cell(c,u,h,'m')).join('')}</div>`);}
 </script><script>
 /** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
@@ -522,7 +523,7 @@ const GROUPS=[
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
 ['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
 ['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
-['選擇編輯方式（評估中）',[184,185,187,188,189,190,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209,212,213],[192,193,194,211]],
+['選擇編輯方式（評估中）',[184,185,187,188,189,190,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209,212,213],[192,193,194,211,214]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
 ['樣式與關聯線',[26,32,33,34,42,170,171,159,160,35],[28,163,57,41]],
