@@ -870,7 +870,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const label = target.closest<HTMLElement>('.mind-relation-label')
     if ((handle || label) && pointers.size === 0 && !connecting) {
       pointers.set(e.pointerId, localPoint(e))
-      e.currentTarget.setPointerCapture(e.pointerId)
+      // 標籤開始拖曳後才接手滑鼠事件，否則雙擊會落在畫布上，標籤收不到
+      if (handle) e.currentTarget.setPointerCapture(e.pointerId)
       gestureRef.current = handle
         ? { kind: 'handle', pointerId: e.pointerId, relationId: handle.dataset.relationId!, end: handle.dataset.end as 'source' | 'target' }
         : { kind: 'label', pointerId: e.pointerId, relationId: label!.dataset.relationId!, start: localPoint(e), moved: false, touch: e.pointerType === 'touch' }
@@ -932,6 +933,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       }))
     } else if (gesture?.kind === 'label' && gesture.pointerId === e.pointerId) {
       if (!gesture.moved && Math.abs(point.x - gesture.start.x) + Math.abs(point.y - gesture.start.y) <= CLICK_TOLERANCE) return
+      if (!gesture.moved) e.currentTarget.setPointerCapture(e.pointerId)
       gesture.moved = true
       const relation = relationsOf(canvas)[gesture.relationId]
       const source = relation && boxes[relation.sourceId]
