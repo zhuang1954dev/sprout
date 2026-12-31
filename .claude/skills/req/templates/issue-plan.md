@@ -1,42 +1,52 @@
-# Issue 拆解規則與確認清單
+# Task splitting and confirmation list
 
-issue 格式、label 與開發流程見 `.claude/rules/issue-workflow.md`。本檔只規範如何拆解與如何列給使用者確認。
+Issue format and development flow: `.claude/skills/req/references/issue-workflow.md`. This file only covers how to split and how to list for confirmation.
 
-## 拆解規則
+## Splitting
 
-- 需求 issue 下的討論 issue 全部關閉後才拆解 task；每個結論都要對應到至少一個 task 的內容或驗收條件，或列在「本次不包含」。
-- 每個 task 的粒度為「可單獨完成並驗證的一件事」，一個 task 至少一個 commit。
-- 產出需要使用者核對的 task（例如 UI、資料整理、設計文件）標為需確認，執行時加上 `needs-confirmation`。
-- 依賴只寫真正的先後關係。
+- Split only after 「待決定」 is empty; every decision maps to at least one task's content or 「驗收」, or to 「本次不包含」.
+- A task is one thing that can be completed and verified on its own, with at least one commit and one line of 「驗收」.
+- Tasks whose output the user must check (e.g. UI, data clean-up, design documents) are marked 「（需確認）」.
+- List tasks in execution order. Mention a dependency only when the order doesn't make it obvious.
 
-## 批次切分
+## Batches
 
-每個需求至少一個批次，一個批次一個 milestone、一個 PR。切分條件：
+Default to one batch. Split into several only when needed to meet these conditions; one batch = one PR:
 
-1. 合併部署後，要能在部署環境核對到一個完整可用的功能，不留半成品畫面。
-2. 每批的需確認 task 以 1～3 個為原則，讓問題能盡早在部署環境被發現。
-3. 同一批內，task 不依賴同批的需確認 task；需要依賴時，把被依賴的 task 放到前一批。
+1. After deployment, a complete usable feature can be checked; no half-finished screens.
+2. Aim for 1–3 需確認 tasks per batch so problems show up early in the deployment.
+3. Within a batch, no task depends on a 需確認 task of the same batch; move the depended-on task to the previous batch.
 
-milestone 命名：`<需求標題>：<批次目標>`。
+## Confirmation list
 
-## 確認清單格式
-
-建立 issue 前，先顯示以下清單給使用者確認：
+Show everything in full before creating the issue; omit sections without content:
 
 ```
-需求 issue：<需求標題>
-規格變更：<受影響的功能規格檔名，例如 view.md、canvases.md>
+需求：<需求標題>｜<類型>｜<scope>
 
-milestone 1：<需求標題>：<批次目標>（子對話開發）
-1. <task 標題>｜<類型>｜<scope>｜需確認
-2. <task 標題>｜<類型>｜<scope>｜依賴 1
+規範增補
+- <存放位置>：<完整內容>
 
-milestone 2：<需求標題>：<批次目標>
-3. <task 標題>｜<類型>｜<scope>｜依賴 1
+ADR
+- 命中：<觸發條件>。要不要寫 ADR？推薦<寫／不寫>：<理由>
+- 決定草稿：<內容>
+
+規格變更
+- <功能>.md
+  - 新增：<條目>
+  - 修改：<原條目> → <新條目>
+  - 移除：<條目>
+
+第一批：<目標>
+1. <task>（需確認）
+   驗收：<可驗證的結果>
+2. <task>
+   驗收：<可驗證的結果>
+
+本次不包含
+- <項目>
 
 輸入「確認」建立 issue，或告知需要調整的地方。
 ```
 
-- 依賴以清單序號表示，建立後轉成 `#<編號>`。
-- 批次有 2 個以上 task 時，在 milestone 後面標示「（子對話開發）」，規則見 `issue-workflow.md` §8。
-- 不需確認的 task 省略「需確認」，沒有依賴的省略「依賴」。
+- One batch: the last line is 「輸入「確認」建立 issue 並直接開始執行，完成後會開 PR；或告知需要調整的地方。」

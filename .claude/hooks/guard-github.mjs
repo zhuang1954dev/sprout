@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 
-const RULES = '見 .claude/rules/issue-workflow.md';
+const RULES = '見 .claude/skills/req/references/issue-workflow.md';
 
 function readStdin() {
   return new Promise((resolve) => {
