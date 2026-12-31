@@ -116,7 +116,7 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
           </>
         )}
       </div>
-      <div className={`min-h-0 overflow-y-auto pt-1 pb-1.5 ${variant === 'sheet' ? 'box-border min-h-37 pb-0' : ''}`}>
+      <div className="min-h-0 overflow-y-auto pt-1 pb-1.5">
         {item?.note !== undefined && <TargetSwitch itemLabel={relation ? '關聯線' : '節點'} value={note ? 'note' : 'item'} onChange={view.setTarget} />}
         {!item && <p className="m-0 px-3.5 pt-2 text-13 text-subtle">請先選取節點</p>}
         <fieldset disabled={!item} className="contents">
@@ -125,7 +125,8 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
           ) : showAll ? (
             <StyleGroupList>{(_, group) => rows(group)}</StyleGroupList>
           ) : (
-            rows(view.group)
+            // 手機四組的高度相同（以最多的三列為準），切換時面板不跳動
+            <div className={variant === 'sheet' ? 'min-h-34.5' : ''}>{rows(view.group)}</div>
           )}
         </fieldset>
         {note && <p className="m-0 px-3.5 pt-1 text-12 text-muted">「預設」沿用備註類型的樣式（在「設定」的「備註類型」調整）。</p>}
