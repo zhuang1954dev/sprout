@@ -23,6 +23,8 @@ interface Props {
   folders: FolderSession
   anchor: RefObject<HTMLElement | null>
   onOpenFile: (id: string) => void
+  /** 改完畫布名稱，清單仍開著 */
+  onRenamed: () => void
   onClose: () => void
 }
 
@@ -63,7 +65,7 @@ function Row({ icon, name, current, renaming, onSelect, children }: { icon: Icon
 }
 
 /** 按名稱旁的箭頭展開：切換最近的檔案，切換、新增、改名與刪除畫布 */
-export function Switcher({ store, session, folders, anchor, onOpenFile, onClose }: Props) {
+export function Switcher({ store, session, folders, anchor, onOpenFile, onRenamed, onClose }: Props) {
   const state = useEditorState(store)
   const file = currentFile(state)
   const canvas = currentCanvas(state)
@@ -125,6 +127,7 @@ export function Switcher({ store, session, folders, anchor, onOpenFile, onClose 
                         onDone={(title) => {
                           setRenaming(null)
                           if (title) renameCanvas(store, item.id, title)
+                          onRenamed()
                         }}
                       />
                     ) : undefined

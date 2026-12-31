@@ -40,11 +40,18 @@ export function Names({ store, session, folders, onOpenFile, onRenameInFiles }: 
     saveEditing()
     setRenaming(target)
   }
-  /** 修改完成後，編輯中的游標回到編輯區 */
+  /** 編輯中的游標回到編輯區；已經移到其他輸入框時不變 */
+  const returnToEditing = () => {
+    if (store.getState().session) setTimeout(() => document.activeElement === document.body && focusEditing())
+  }
   const done = (rename: (title: string) => void) => (title: string | null) => {
     setRenaming(null)
     if (title) rename(title)
-    if (store.getState().session) setTimeout(() => document.activeElement === document.body && focusEditing())
+    returnToEditing()
+  }
+  const closeList = () => {
+    setOpen(false)
+    returnToEditing()
   }
   useShortcutCommand('newCanvas', () => addCanvas(store))
   useShortcutCommand('openFileList', () => setOpen(true))
@@ -93,7 +100,7 @@ export function Names({ store, session, folders, onOpenFile, onRenameInFiles }: 
         expanded={open}
         onClick={() => setOpen(true)}
       />
-      {open && <Switcher store={store} session={session} folders={folders} anchor={arrow} onOpenFile={onOpenFile} onClose={() => setOpen(false)} />}
+      {open && <Switcher store={store} session={session} folders={folders} anchor={arrow} onOpenFile={onOpenFile} onRenamed={returnToEditing} onClose={closeList} />}
     </>
   )
 }
