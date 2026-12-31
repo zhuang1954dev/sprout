@@ -37,7 +37,7 @@ interface Props {
   /** 收合時換到上一個、下一個 */
   onStep: (offset: 1 | -1) => void
   onClose: () => void
-  /** 編輯中的「連結節點」：選節點後加入到編輯區 */
+  /** 編輯中的「連結節點」：選節點或畫布後加入到編輯區 */
   link?: LinkPickControls
   /** 清單或標籤選單，用來量蓋住畫布的高度 */
   listRef: Ref<HTMLDivElement>
@@ -187,7 +187,7 @@ export function SearchBox(props: Props) {
           ref={inputRef}
           type="text"
           aria-label="搜尋"
-          placeholder={link ? '搜尋節點' : isMobile() ? '搜尋，或輸入動作' : '搜尋節點、檔案，或輸入動作'}
+          placeholder={link ? '搜尋節點或畫布' : isMobile() ? '搜尋，或輸入動作' : '搜尋節點、檔案，或輸入動作'}
           enterKeyHint="search"
           autoComplete="off"
           className="h-9 min-w-0 flex-1 border-none bg-transparent px-2 font-family-inherit text-14 text-ink outline-none placeholder:text-subtle mobile:h-11 mobile:text-16"
