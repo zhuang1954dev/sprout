@@ -146,6 +146,8 @@ const GHOST_LIFT = 24
 const DOUBLE_CLICK_GUARD_MS = 600
 /** 關聯線箭頭大小（畫布座標） */
 const ARROW_SIZE = 9
+/** 收合按鈕與節點（含節點外的標籤）的距離：不蓋住節點與選取框，節點整塊都能點選與拖曳 */
+const TOGGLE_GAP = 5
 /** 關聯線標籤的高度（px），對應標籤的 leading-5 */
 const RELATION_LABEL_HEIGHT = 20
 /** 關聯線可點選的寬度（畫布座標） */
@@ -1488,6 +1490,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         {relationLayer}
         {Object.entries(boxes).map(([id, box]) => {
           const node = canvas.nodes[id]
+          const { margin } = frameOf(node)
           const collapsible = box.side !== 'root' && node.children.length > 0
           const shown = id === editingId ? undefined : shownNote(node)
           const noteRect = shown ? frameOf(node).note : undefined
@@ -1531,13 +1534,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               <button
                 key={`${id}-toggle`}
                 type="button"
-                className={`mind-toggle absolute box-border h-4.5 min-w-4.5 -translate-1/2 cursor-pointer rounded-full border border-faint bg-white px-1 py-0 font-family-inherit text-11 leading-4 text-muted mobile:h-6 mobile:min-w-6 mobile:text-12 mobile:leading-5.5 ${
-                  node.collapsed || id === selectedId
-                    ? 'opacity-100'
-                    : 'opacity-0 hover:opacity-100 pointer-hover:[.mind-node:hover+&]:opacity-100'
-                }`}
+                className={`mind-toggle absolute box-border h-5.5 min-w-5.5 -translate-y-1/2 cursor-pointer rounded-full border px-1 py-0 font-family-inherit text-12 leading-5 mobile:h-6 mobile:min-w-6 mobile:leading-5.5 ${
+                  box.side === 'left' ? '-translate-x-full' : ''
+                } ${node.collapsed ? 'border-accent bg-accent font-semibold text-white' : 'border-faint bg-white text-muted'}${dimmed(id) ? ' opacity-30' : ''}`}
                 style={{
-                  left: box.side === 'left' ? box.x : box.x + box.width,
+                  left: box.side === 'left' ? box.x - margin.left - TOGGLE_GAP : box.x + box.width + margin.right + TOGGLE_GAP,
                   top: box.y + box.height / 2,
                 }}
                 title={node.collapsed ? '展開' : '收合'}
