@@ -1,31 +1,31 @@
-# ADR 範本
+# ADR template
 
-存放位置：`docs/adr/<四位編號>-<英文 kebab-case>.md`（例如 `0001-tailwind-css.md`），編號依序遞增，不重複使用。專案 `CLAUDE.md`「專案專屬（不同步）」的 `### ADR 觸發條件` 指定其他存放位置或格式時，依專案的規定。
+Location: `docs/adr/<4-digit number>-<english-kebab-case>.md` (e.g. `0001-tailwind-css.md`), numbers increasing and never reused. If `### ADR 觸發條件` in 「專案專屬（不同步）」 of the project `CLAUDE.md` sets another location or format, follow it. ADRs are written in Traditional Chinese.
 
-ADR 只記錄架構層級的決策：為什麼這樣決定、當時考慮過哪些選項。要遵守的規則仍寫在 `CLAUDE.md`，對應條目後附 ADR 連結。
+ADRs record only architecture-level decisions: why, and which options were considered. Rules to follow still go in `CLAUDE.md`, with an ADR link after the entry.
 
-## 觸發條件
+## Triggers
 
-變更命中任一條時，必須詢問使用者「要不要寫 ADR」，不可自行判斷略過：
+If a change hits any of these, ask the user 「要不要寫 ADR」; never skip on your own judgement:
 
-1. 依賴套件有新增或移除（例如 `package.json` 的 dependencies／devDependencies、`.csproj` 的 `PackageReference`）
-2. `CLAUDE.md` 的「技術選型」「目錄結構」「開發規範」「req 設定」有修改
-3. `src/` 底下新增或移除頂層目錄
-4. 使用者明確說「記成 ADR」
-5. 專案 `CLAUDE.md`「專案專屬（不同步）」的 `### ADR 觸發條件` 列出的條件（沒有此段落則略過），例如：
+1. A dependency is added or removed (e.g. dependencies/devDependencies in `package.json`, `PackageReference` in `.csproj`)
+2. 「技術選型」「目錄結構」「開發規範」 or 「req 設定」 in `CLAUDE.md` changes
+3. A top-level directory under `src/` is added or removed
+4. The user explicitly says 「記成 ADR」
+5. A condition listed in `### ADR 觸發條件` in 「專案專屬（不同步）」 of the project `CLAUDE.md` (skip if absent), e.g.:
 
    ```markdown
    ## 專案專屬（不同步）
 
    ### ADR 觸發條件
 
-   - 資料格式變更：`src/core/model.ts` 的型別
+   - Data format change: types in `src/core/model.ts`
    ```
 
-## 規則
+## Rules
 
-- 「背景」「選項」「決定」只寫使用者說過或有來源（`#編號`）的內容；沒有來源的段落寫「未記錄」，不推測。
-- 已採用的 ADR 內容不修改。推翻時新增 ADR，舊 ADR 只把「狀態」改為「已被 <編號> 取代」。
+- 「背景」「選項」「決定」 contain only what the user said or what has a source (`#number`); sections without a source say 「未記錄」, no guessing.
+- Adopted ADRs are never edited. To overturn one, add a new ADR and change only the old one's 「狀態」 to 「已被 <編號> 取代」.
 
 ---
 

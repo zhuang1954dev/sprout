@@ -1,40 +1,42 @@
 ---
 name: push-config
-description: 把目前專案 .claude/ 中改好的共用規則、skills、hooks 送回 claude-config repo，先用表格列出差異，由使用者選擇要送回的項目，確認後才套用、commit、push 並開 PR。
+description: 'Send improved shared rules, skills and hooks from this project''s .claude/ back to the claude-config repo; list the differences in a table, let the user choose, then apply, commit, push and open a PR once confirmed.'
 disable-model-invocation: true
 ---
 
-# push-config：目前的專案 → `claude-config`
+# push-config: current project → `claude-config`
 
-方向與 `/sync-config` 相反：`/sync-config` 把共用版本複製到專案，`/push-config` 把專案裡的改進送回共用版本。標示 🛑 的地方必須停下，等使用者回覆後才繼續。
+The opposite of `/sync-config`: that copies the shared version into a project, this sends a project's improvements back. At 🛑 stop and wait for the user's reply.
 
-## 送回規則
+Read `## 專案專屬（不同步）` in the root `CLAUDE.md` first and mention any layout or language differences it describes.
 
-| 內容 | 處理方式 |
+## Rules
+
+| Content | Handling |
 |---|---|
-| `skills/`、`hooks/`、`rules/` 的同名檔案 | 只送回使用者選擇的差異；`claude-config` 才有的內容保留 |
-| 只存在於專案的檔案 | 預設不送回，使用者選擇後才新增 |
-| 只存在於 `claude-config` 的檔案 | 不處理，不刪除 |
-| `settings.json` | 只補上使用者選擇的 hook，其他設定不送回 |
-| `settings.local.json`、根目錄 `CLAUDE.md` | 不送回 |
+| Same-named files in `skills/`, `hooks/`, `rules/` | send back only the differences the user chooses; keep what only `claude-config` has |
+| Only in the project | not sent by default; added only if the user chooses it |
+| Only in `claude-config` | leave it, don't delete |
+| `settings.json` | add only the hooks the user chooses; send no other settings |
+| `settings.local.json`, root `CLAUDE.md` | not sent |
 
-- 比對的是專案 `origin/main` 的版本。還沒合併到 `main` 的修改不送回；有這種修改時，在表格下方列出。
-- 只修改 `claude-config`，不修改目前的專案。
+- Compare the project's `origin/main`. Changes not merged to `main` are not sent; list them below the table if any.
+- Change only `claude-config`, never the current project.
 
-## 第一步：取得 `claude-config`
+## Step 1: Get `claude-config`
 
-- clone 到新的暫存目錄（以下稱 `<clone>`），需要完整的修改紀錄，不加 `--depth`：
+- Clone into a new temporary directory (`<clone>` below) with full history, no `--depth`:
 
   ```bash
   git clone https://github.com/zhuang1954dev/claude-config <clone>
   ```
 
-- 雲端 session 沒有存取權限時，先用 `add_repo` 加入 `zhuang1954dev/claude-config`（`access: push`）。
-- 仍然失敗時，回報錯誤訊息並停下。🛑
+- If a cloud session has no access, first add `zhuang1954dev/claude-config` with `add_repo` (`access: push`).
+- If it still fails, report the error and stop. 🛑
 
-## 第二步：列出差異（唯讀）
+## Step 2: List differences (read-only)
 
-在專案根目錄執行（把 `<clone>` 換成實際路徑）：
+Run in the project root (replace `<clone>` with the real path):
 
 ```bash
 CONFIG="<clone>"
@@ -52,35 +54,35 @@ git diff --stat "$(git merge-base HEAD origin/main)" -- .claude
 git status -s .claude
 ```
 
-- `專案較舊`：專案的內容是 `claude-config` 以前的版本，不送回，建議執行 `/sync-config`。
-- `修改`：diff 中 `+` 是專案才有的內容，`-` 是 `claude-config` 才有的內容。
-- 最後兩個指令列出還沒合併到 `main` 的修改。
+- `專案較舊`: the project has an older `claude-config` version; don't send it, suggest `/sync-config`.
+- `修改`: in the diff, `+` is only in the project, `-` only in `claude-config`.
+- The last two commands list changes not merged to `main` yet.
 
-沒有 `修改`、`專案才有`，`settings.json` 也沒有專案才有的 hook 時，回報「沒有需要送回的內容」並結束。
+If there is no `修改` or `專案才有`, and `settings.json` has no project-only hook, report 「沒有需要送回的內容」 and finish.
 
-有差異時，用一張表格列出，每個差異一列並編號。🛑 等使用者選擇要送回的編號。
+Otherwise list them in one numbered table, one row per difference. 🛑 Wait for the user to choose numbers.
 
 | 編號 | 檔案 | 狀態 | 現在（`claude-config`） | 改成（本專案） | 建議 |
 |---|---|---|---|---|---|
 | 1 | `rules/report-style.md` | 修改 | 只寫 issue 編號 | issue 和 PR 一律附連結 | 送回 |
 | 2 | `skills/deploy/SKILL.md` | 專案才有 | 無 | 本專案的部署流程 | 不送回：只適用本專案 |
 
-- 上表是範例，實際內容依 diff 填寫；「現在」「改成」各用一句話寫出具體差別，不寫「有更新」「內容調整」。
-- 「建議」依內容判斷：其他專案也適用的寫「送回」；含有專案名稱、專案目錄（例如 `src/core/`）或專案專屬流程的寫「不送回」，並附一句理由。
-- `claude-config` 才有、送回時會保留的內容，在表格下方逐條列出。兩邊改了同一段時，列出兩種內容，請使用者選擇。
+- The table is an example; fill it from the diff. 「現在」 and 「改成」 each state the concrete difference in one sentence, never 「有更新」 or 「內容調整」.
+- 「建議」: 「送回」 if other projects can use it; 「不送回」 with a one-sentence reason if it contains the project name, project directories (e.g. `src/core/`) or a project-specific flow.
+- Below the table, list what only `claude-config` has and will be kept. If both sides changed the same passage, show both and let the user choose.
 
-## 第三步：套用並 commit
+## Step 3: Apply and commit
 
-1. 在 `<clone>` 從 `origin/main` 建立 branch `claude/push-config-<日期時間>`，例如 `claude/push-config-20261228123000`。
-2. 套用使用者選擇的項目：
-   - 整個檔案的差異都要送回，而且沒有 `claude-config` 才有的內容時，用 `git show "origin/main:<檔案>"` 的輸出覆蓋。
-   - 其他情況只修改選擇的段落，不覆蓋整個檔案。
-   - `settings.json` 只加入選擇的 hook。
-3. 執行 `git -C "<clone>" diff` 與 `git -C "<clone>" status -s`，確認只包含使用者選擇的項目。
-4. commit，subject 寫出送回的內容，例如 `docs(rules): 回覆提到 issue 和 PR 時一律附連結`。🛑 等使用者確認 push 並開 PR。
+1. In `<clone>`, branch from `origin/main` as `claude/push-config-<datetime>`, e.g. `claude/push-config-20261228123000`.
+2. Apply the chosen items:
+   - If the whole file's differences are chosen and `claude-config` has nothing of its own there, overwrite with the output of `git show "origin/main:<file>"`.
+   - Otherwise change only the chosen passages.
+   - In `settings.json`, add only the chosen hooks.
+3. Run `git -C "<clone>" diff` and `git -C "<clone>" status -s` to confirm only the chosen items are included.
+4. Commit with a subject stating what was sent back, e.g. `docs(rules): 回覆提到 issue 和 PR 時一律附連結`. 🛑 Wait for confirmation to push and open a PR.
 
-## 第四步：push 並開 PR
+## Step 4: Push and open a PR
 
-- 在 `<clone>` push 到工作 branch，不直接 push 到 `main`、不 force push。
-- 用 REST 開 PR（`gh api repos/zhuang1954dev/claude-config/pulls`），內文附上送回項目的差異表。
-- 回報 PR 連結，由使用者合併。合併後，其他專案執行 `/sync-config` 取得更新。
+- In `<clone>`, push to the working branch; never push to `main` or force push.
+- Open the PR with REST (`gh api repos/zhuang1954dev/claude-config/pulls`), with the table of sent items in the body.
+- Report the PR link; the user merges. After merging, other projects run `/sync-config` to update.
