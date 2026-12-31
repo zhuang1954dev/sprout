@@ -41,6 +41,8 @@ export interface FileSessionOptions {
   delay?: number
   /** 目前開啟的檔案被刪除而關閉時呼叫；elsewhere 為在其他裝置刪除 */
   onClose?: (file: MindFile, elsewhere: boolean) => void
+  /** 換成其他檔案前呼叫：編輯區把還沒記錄的輸入送出並結束編輯 */
+  onLeave?: () => void
 }
 
 export function newFile(now: number = Date.now()): MindFile {
@@ -50,7 +52,7 @@ export function newFile(now: number = Date.now()): MindFile {
 export function createFileSession(
   store: EditorStore,
   storage: MindStorage,
-  { delay = SAVE_DELAY, onClose }: FileSessionOptions = {},
+  { delay = SAVE_DELAY, onClose, onLeave }: FileSessionOptions = {},
 ): FileSession {
   let saved: MindFile | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -71,7 +73,13 @@ export function createFileSession(
     await storage.saveFile(file)
   }
 
-  const show = (file: MindFile) => {
+  /** 換成另一個檔案；準備期間（例如匯入圖片時）繼續編輯的內容先存進原本的檔案 */
+  const show = async (file: MindFile) => {
+    while (saved !== null && (store.getState().session !== null || store.getState().document !== null || present() !== saved)) {
+      onLeave?.()
+      store.stopEditing()
+      await settle()
+    }
     cancelPending()
     saved = file
     store.loadFile(file)
@@ -87,7 +95,7 @@ export function createFileSession(
     await settle()
     const file = newFile()
     await storage.saveFile(file)
-    show(file)
+    await show(file)
   }
 
   /** 關閉目前的檔案；之後的變更不再存檔 */
@@ -111,7 +119,7 @@ export function createFileSession(
       if (isOpen(id)) return
       await settle()
       const file = await storage.getFile(id)
-      if (file) show(file)
+      if (file) await show(file)
     },
     create,
     async rename(id, title) {
@@ -143,7 +151,7 @@ export function createFileSession(
         await storage.saveAsset({ id, fileId: file.id, blob, updatedAt: file.updatedAt })
       }
       await storage.saveFile(file)
-      if (open) show(file)
+      if (open) await show(file)
     },
     async read(id) {
       await settle()

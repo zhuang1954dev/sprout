@@ -138,6 +138,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         setStatus('closed')
         if (elsewhere) showToast(`「${file.title}」已在其他裝置刪除`)
       },
+      onLeave: commitEditing,
     }),
   )
   const [folders] = useState(() => createFolderSession(folderSync?.storage ?? local, session))
