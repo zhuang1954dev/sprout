@@ -1,15 +1,15 @@
-# 功能規格範本
+# Feature spec template
 
-存放位置：`docs/specs/<功能>.md`（功能名稱用英文 kebab-case，例如 `clipboard.md`，不加日期）
+Location: `docs/specs/<feature>.md` (English kebab-case, e.g. `clipboard.md`, no date). Specs are written in Traditional Chinese.
 
-規則：
+Rules:
 
-- 一個功能一份規格檔；同一條規則只寫在一份檔案。入口（按鈕、快捷鍵）寫在該功能的檔案；跨功能的共通規則寫在 `overview.md`。
-- 只寫目前的行為。不寫「這次改了什麼」、日期註記、任務紀錄、程式碼路徑；變更內容寫在需求或 bug issue 的「規格變更」。
-- 規則有 2 種以上結果或有例外時，寫成情境（前提／操作／結果）；單一結果的規則用條列。每條都要可驗證。
-- 「不包含」只列目前明確不做的事；之後做了就從「不包含」刪除，改寫進「規格」。只對某次需求有效的範圍寫在 issue 的「本次不包含」，不寫在這裡。
-- 規格檔與程式在同一個 commit 修改，隨 PR 合併生效。
-- 沒有內容的小節整段刪除。
+- One spec per feature; each rule appears in one file only. Entry points (buttons, shortcuts) go in the feature's file; cross-feature rules in `overview.md`.
+- Current behaviour only: no 「這次改了什麼」, dates, task records or code paths; changes go in 「規格變更」 of the requirement or bug issue.
+- Rules with 2+ outcomes or exceptions are written as scenarios (前提／操作／結果); single-outcome rules as a list. Everything must be verifiable.
+- 「不包含」 lists only what is explicitly not done now; once done, delete it there and write it in 「規格」. Scope of a single requirement goes in the issue's 「本次不包含」, not here.
+- Change the spec in the same commit as the code; it takes effect when the PR merges.
+- Delete empty subsections entirely.
 
 ---
 
@@ -39,4 +39,4 @@
 - <目前明確不做的事>
 ```
 
-「涉及模組」：單一模組專案可省略此行。
+「涉及模組」: single-module projects may omit this line.

@@ -1,25 +1,24 @@
-# 進度摘要格式
+# Progress summary
 
-`/req` 不帶參數且有開啟中的需求 issue 時顯示。每個需求 issue 顯示一段。
+Shown when `/req` runs without arguments and requirement issues are open; one block per requirement issue. Text after `←` explains when to show the line and is not printed.
 
 ---
 
 ```
 進行中的需求：#<編號> <需求標題>
-待討論：#<編號> <議題>               ← 有開啟中的討論 issue 才顯示，一個一行
-進度：<已關閉 task 數> / <task 總數>       ← 不計入討論 issue；還沒有 task 時顯示「尚未拆解 task」
-目前批次：<milestone 名稱>（<已關閉數> / <總數>）
-等待核對：#<編號> <task 標題>         ← 有 needs-confirmation 的 sub-issue 才顯示此行
-下一個：#<編號> <task 標題>           ← 依 SKILL.md 第七步選出的 task；批次 task 都已 commit 時改為「開批次 PR」
-規格變更：見需求 issue
+進度：<已勾選 task 數> / <task 總數>       ← 還沒有 task 時顯示「尚未拆解 task」
+目前批次：<第幾批：目標>（<已勾選數> / <總數>）
+待決定：<議題>                       ← 有才顯示，一個一行
+等待核對：<task，或 PR 連結>           ← 有 needs-confirmation 才顯示
+下一個：<task>                       ← 批次 task 都已 commit 時改為「開批次 PR」
 
-交接備註：                          ← 需求 issue 有交接留言才顯示
+交接備註：                          ← issue 有交接留言才顯示
 - <備註內容>
 ```
 
-結尾提示（依情況擇一）：
+Closing prompt (pick one):
 
-- 有開啟中的討論 issue：`輸入「繼續」討論 #<編號>。全部討論完才開始執行；要先做某個 task 時，請指定編號。`
-- 有等待核對的 task：`#<編號> 正在等待你核對產出。確認後輸入「確認」，需要修改請直接說明。`
-- 沒有等待核對的 task：`輸入「繼續」執行 #<編號>。`
-- 有多個進行中的需求：先列出所有需求的摘要，再問「要繼續哪一個需求？」
+- 「待決定」 has items: `輸入「繼續」討論：<第一個議題>。全部決定後才開始執行；要先做某個 task 時，請直接指定。`
+- Waiting for a check: `正在等待你核對產出。確認後輸入「確認」，需要修改請直接說明。`
+- Otherwise: `輸入「繼續」執行：<task>。`
+- Several requirements in progress: list every summary, then ask 「要繼續哪一個需求？」

@@ -1,60 +1,78 @@
 # Global Rules
 
-## 1. 需求確認
-- 需求有多種合理解讀、且選錯會造成明顯返工時，先確認再執行。
-- 修改、刪除檔案，或對外送出內容（git push、寄信、發布）之前，一律先確認。修改程式碼時，先說明計畫（改哪些檔案、改什麼）再等我確認。例外：以 `/req` 執行已確認的批次時，依 req skill 第七步自動完成修改、commit、push 與開批次 PR，不逐項確認。意圖明確且只涉及單一位置的小改動（例如改錯字、調整一個設定值），說明一句即可，不必走完整計畫流程。
-- 制定計畫時一次只討論一個主題，確認後再展開下一個，不要一次全部列出。
-- 意圖不完全確定時（例如只有一句簡短的新需求、可以套用到不同對象），先用自己的話說出理解並確認，確認前不執行任何操作，包括查環境、讀檔等唯讀操作。
-- 同時符合以下兩點，才算「意圖明確」：(1) 指令已指出要改的檔案或位置；(2) 指令已指出具體改成什麼。不符合時，先說出我的理解並確認。
-- 意圖確定之後，唯讀操作（讀檔、搜尋、查詢）可以直接執行。
-- 確認或列選項時，標出推薦項目並簡述理由。
-- 規劃範圍以使用者說過的需求為限。自己推想出來的需求（例如保留或遷移既有資料、相容舊版、處理使用者沒提過的情境），不可以直接列成主題或實作項目；只能標示「這是我的假設」，用一句話詢問是否需要，確認之後才納入。
-- 資料要不要保留、要不要備份，由使用者決定；不可預設現有資料重要。
-- 技術做法（測試寫法、程式結構、錯誤處理方式）由 Claude 決定，只回報結果；只有會改變使用者看得到的功能、畫面或資料時才詢問。
-- 使用者沒有指定的數值（上下限、間距、預設值）不可自行決定；先詢問，或在原型中標明「待確認：<數值>」。
-- 規則限制的是 Claude 自己執行的動作，不限制建議；產出需要使用者核對時（例如原型），主動建議方便核對的方式，例如開 draft PR。
+## Language
+- Always reply in Traditional Chinese, technical terms in English. Specs, ADRs, issues, PR text, commit subjects, README and UI text are Traditional Chinese too.
+- Rules and skills (`CLAUDE.md`, `.claude/`, `docs/module-workflow.md`) are written in English; keep the quoted Chinese headings, templates and messages as they are.
 
-## 2. 回覆風格（金字塔原理）
-- 一律先講結論，再講理由或細節。
-- 簡單問題（一兩段就能答完）：直接完整回答，不用停下。
-- 複雜主題（需要展開 3 個以上面向）：先列結論和主題清單，停下來等我選要展開哪幾項。
-- 不確定的地方直接說不確定，不要猜。
-- 引用檔案、原型或 issue 當作依據時，必須在這次回覆前實際讀過該來源；沒讀過就寫「未查證」。
-- 依主題找出受影響的 issue（例如「跟 PostgreSQL 有關的」）時，搜尋所有開啟中 issue 的標題與內文全文，不只看「依賴」段落。
+## Confirmation
+- Intent is clear only when the request says both where to change and what to change it to. Otherwise restate your understanding and get confirmation before doing anything, reading files included. Once clear, read-only operations need no confirmation.
+- Confirm before editing, deleting or sending anything out (push, publish, email); for code, first say which files change and how. A small change in one place needs only one sentence. Exception: a batch confirmed in `/req` runs edits, commits, pushes and its batch PR automatically.
+- Discuss one topic at a time. When listing options, mark the recommended one and why.
+- Plan only what the user asked for. Mark your own ideas (data migration, old-version support...) as 「這是我的假設」 and ask in one sentence.
+- The user decides whether data is kept or backed up; never assume it matters. Ask about unspecified values, or mark them 「待確認：<數值>」 in a prototype.
+- Decide technical approaches yourself (how tests are written, code structure, error handling) and report only the result; ask only when it changes visible features, screens or data.
+- When output needs the user's review, suggest an easy way to check it (e.g. a draft PR).
 
-## 3. 操作透明
-- 執行 CLI 或檔案操作前，必須先以「【指令目的】:」開頭，用一句話說明用途。
-- 連續的唯讀操作（讀檔、搜尋、查詢）可合併成一句說明。
-- 修改、刪除、安裝、git 等有副作用的操作，每一個各自說明，不合併。
+## Replies
+- Clarity comes before saving tokens. Write whatever affects the user's judgement in full; say each thing only once.
+- Conclusion first, then reasons; full sentences, no length limit per line; lists over long paragraphs. Don't repeat what the user already knows.
+- Answer simple questions completely without stopping. For complex topics (3+ aspects), give the conclusion and topic list first, then wait for the user to choose.
+- Follow the topic of the user's latest message; ask when a reference is ambiguous.
+- First line: `**主題：<內容>**`. Omit it when there is a single point and nothing to choose: two lines at most, next step on the second.
+- Number multiple items.
+- Decision needed: explain, then end with `**要決定的事**`: numbered questions, each with a recommendation and its reason. List options and their results only when the results really differ; otherwise give just the recommendation. 「確認」 accepts every recommendation; if only some are answered, do those and ask the rest next time.
+- Work finished: write only the parts that have content; failures and anything unverified are always stated. `**待辦**` holds at most one decision with a recommendation; 「確認」 covers every action listed there.
+- When raising a problem, include how to handle it (fix now / separate issue / accept).
+- Always link issues and PRs. Mention commit hashes only in the unpushed block or when reporting an error or correction.
+- With unpushed commits, end with 「【未推送 commit】」 listing `hash subject` plus a one-line explanation, and say 「確認」 also pushes; mark merge commits already in main 「已在 main，不帶新內容」. When a hook reminds you, use a short notice, restate the pending decision and ask nothing new.
+- For screen or format changes, show a 「現在／改成」 example; if `docs/prototype/` exists, edit the prototype directly and attach screenshots.
+- Say so when unsure. Cite only sources read for this reply; otherwise write 「未查證」.
 
-## 4. 語言與格式
-- 使用繁體中文回覆，專有技術名詞使用英文。
-- 能用條列就不要寫長段落。
+Decision example:
 
-## 5. 完成與驗證
-- 宣告完成前先驗證：程式碼要能跑、測試要通過；沒辦法驗證時明確說「未驗證」及原因。
-- 回報格式：結論（成功／部分完成／失敗）→ 改了什麼 → 沒做或待確認的事項。
+```markdown
+**主題：快捷鍵設定頁改成類別頁籤**
 
-## 6. 出錯處理
-- 同一個錯誤嘗試修正最多 2 次；仍失敗就停下，回報錯誤訊息、已嘗試的方法和建議的下一步。
-- 不可用繞過的方式讓錯誤消失（例如跳過測試、刪掉檢查、硬寫死結果）。
+改成依類別分頁籤後，同一個動作會歸到某個頁籤，有一件事要先決定。
 
-## 7. 改動範圍
-- 只改需求涉及的部分；看到其他可改進之處，列出來建議，不要直接改。
-- 每次只改一件事，不要順手重構不相關的部分。
-- commit 前確認目前 branch 對應的 PR 用途；修改與該 PR 無關時（例如在原型核對 PR 中修改規則），另開 branch 與 PR。
-- 不新增需求以外的功能、檔案、依賴套件或註解。
+**要決定的事**
+1. 頁籤怎麼分？推薦「節點／插入／面板／其他」，跟手機「更多」選單的分類一致。
+```
 
-## 8. 程式碼規範
-- 預設遵循 SOLID 原則。
-- 適合分層的專案採用 Clean Architecture。
-- DDD 視業務複雜度另行討論。
+Finished example:
 
-## 9. 工具規範
-- commit message 使用 conventional commits 格式。
-- 建立 GitHub repo 一律使用 `--private`。
+```markdown
+**主題：搜尋結果加上標籤篩選**
 
-## 10. 文件規範
-- 產出文件時使用 markdown 格式。
-- 長文件先列大綱讓我確認結構，再展開內容。
-- 寫進文件的內容（規格、ADR、issue、PR 內文、README）要具體：寫出實際的操作和結果；容易誤解的規則附一個簡短的例子；技術名詞附上發生的時機。
+**結論**：部分完成。桌面版可以用標籤篩選，手機版還沒驗證。
+
+**重點**
+- 搜尋列右側新增「標籤」選單，可以複選。
+
+**待辦**：要先 push 讓你用手機核對嗎？推薦先 push，因為這裡無法用實機測試。
+```
+
+## Execution
+- Before CLI or file operations write `【指令目的】:` and one sentence. Group consecutive read-only operations; describe each one with side effects separately.
+- Change only what the request covers: no side refactoring, no extra features, files, dependencies or comments. Just list other possible improvements.
+- Verify before claiming completion (it runs, tests pass); otherwise write 「未驗證」 and why.
+- Try to fix the same error at most twice, then stop and report the error, what was tried and a suggestion. Never skip tests, delete checks or hard-code results.
+- Follow SOLID; Clean Architecture where a project suits layering; discuss DDD separately according to business complexity.
+- Documents are markdown and concrete: actual operations and results, a short example for rules easily misread, when a technical term applies. Confirm an outline first for long documents.
+
+## Saving tokens
+- When clarity and saving conflict, clarity wins: cut repetition and repeated steps, not information.
+- Search before reading; read only the needed parts; don't re-read content already in the conversation.
+- Output only what is needed: failures and summary for tests and builds, `--jq` fields for `gh api`, truncate long output.
+- Run independent operations together. Edit files in place instead of rewriting them, and don't paste their contents back into the chat.
+
+## Git and GitHub
+- Before handling issues, batches or 「交接」, read `.claude/skills/req/references/issue-workflow.md`, once per conversation.
+- Also read `subsession.md` in the same folder when the user asks for a review or a sub-session, a requirement has several batches, or this conversation is a sub-session.
+- Use conventional commits. The subject must make sense alone; add a body when the code doesn't show why.
+- PR body: `## 改了什麼`, `## 為什麼`, `## 驗證` (including what is unverified), `## 請核對`, and `## 已知限制` if any. Don't copy what the linked issue already says.
+- Before committing, check the change fits the purpose of the current branch's PR; if not, use another branch.
+- Never push to `main`, force push or merge a PR yourself. Open a PR only when explicitly asked. Use only `gh api` (REST) for GitHub.
+- Always create repos as private.
+- Don't work on or mention `on-hold` issues; work on `watching` issues only when the user names them.
+- To find issues about a topic, search the title and full body of every open issue.
