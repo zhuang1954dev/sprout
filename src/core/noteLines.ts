@@ -1,10 +1,10 @@
-import { normalizeContent } from './content'
+import { normalizeContent, textContent } from './content'
 import type { Canvas, MindNode, Relation, Segment } from './model'
 import { setNote, setNoteType } from './note'
 import type { NoteTarget } from './note'
 import { NOTE_MARKER, isNoteText } from './noteMarker'
 import { updateContent } from './operations'
-import { formulaToText } from './plainTextFormula'
+import { formulaToText, textToFormula } from './plainTextFormula'
 import { relationsOf, updateRelation } from './relations'
 
 /** 一行內容（不含換行） */
@@ -143,17 +143,22 @@ export function imageOrder(content: Segment[]): number[] {
   return [...body, ...notes]
 }
 
-/** 關聯線標籤（純文字）接上備註，作為編輯面板的內容 */
+/** 關聯線標籤（純文字，公式寫成 `$...$`）接上備註，作為編輯面板的內容 */
 export function mergeLabelNote(label: string, note: Segment[] | undefined): Segment[] {
-  return mergeNoteLines(label ? [{ type: 'text', text: label }] : [], note)
+  return mergeNoteLines(textToFormula(textContent(label)), note)
 }
 
 /** 編輯面板的內容中，`>` 行以外的部分轉成純文字標籤（公式寫成 `$...$`，圖片略過） */
 export function labelOf(edited: Segment[]): string {
-  return formulaToText(splitNoteLines(edited).content)
-    .map((segment) => (segment.type === 'text' ? segment.text : ''))
-    .join('')
+  return textOnly(formulaToText(splitNoteLines(edited).content))
 }
+
+/** 編輯區的原文（公式已寫成 `$...$`）中的標籤 */
+export function labelSource(source: Segment[]): string {
+  return textOnly(splitNoteLines(source).content)
+}
+
+const textOnly = (content: Segment[]) => content.map((segment) => (segment.type === 'text' ? segment.text : '')).join('')
 
 /** 結束關聯線標籤的編輯：標籤與備註一起保存；沒有備註時類型一併移除；沒有改變時回傳原畫布 */
 export function updateRelationWithNote(canvas: Canvas, relationId: string, edited: Segment[], now: number = Date.now()): Canvas {

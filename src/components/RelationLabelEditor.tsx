@@ -8,7 +8,9 @@ import { useShortcutStore } from './shortcutKeys'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
 import { currentDraft, escapeEditing, focusEditor, labelEditor, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
-import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
+import { contentEquals, normalizeContent, textContent } from '../core/content'
+import { labelOf, labelSource, mergeLabelNote, mergeNoteLines, splitNoteLines } from '../core/noteLines'
+import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { runShortcutCommand } from './shortcutCommands'
 
 interface Props {
@@ -19,17 +21,20 @@ interface Props {
   onFinish: () => void
 }
 
-/** 記錄標籤輸入框的每次輸入；內容為標籤加上編輯面板中的 > 備註行 */
+/** 編輯面板中的 > 備註行 */
+const draftNote = () => {
+  const draft = currentDraft()
+  return draft ? splitNoteLines(draft).note : undefined
+}
+
+/** 記錄標籤輸入框的每次輸入；內容為標籤加上編輯面板中的 > 備註行，和面板一樣以原文（公式寫成 `$...$`）記錄 */
 function createLabelActions(publish: (content: Segment[], edit?: Edit) => void) {
   let el: HTMLTextAreaElement | null = null
   const tracker = createEditTracker(
-    () => {
-      const draft = currentDraft()
-      return {
-        content: mergeLabelNote(el?.value ?? '', draft ? splitNoteLines(draft).note : undefined),
-        selection: [el?.selectionStart ?? 0, el?.selectionEnd ?? 0],
-      }
-    },
+    () => ({
+      content: mergeNoteLines(textContent(el?.value ?? ''), formulaToText(draftNote() ?? [])),
+      selection: [el?.selectionStart ?? 0, el?.selectionEnd ?? 0],
+    }),
     (edit) => publish(edit.after.content, edit),
     publish,
   )
@@ -67,7 +72,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
 
   const [self] = useState(() => ({}))
 
-  const [{ tracker, attach }] = useState(() => createLabelActions((content, edit) => publishDraft(content, self, edit)))
+  const [{ tracker, attach }] = useState(() => createLabelActions((content, edit) => publishDraft(textToFormula(content), self, edit)))
 
   useEffect(() => {
     if (ref.current) return attach(ref.current)
@@ -95,9 +100,9 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
       subscribeDraft((content, source) => {
         const el = ref.current
         if (source === self || !el) return
-        const next = labelOf(content)
-        if (el.value !== next) {
-          el.value = next
+        // 內容相同時保留原本的寫法，例如輸入到一半的 `\$`
+        if (!contentEquals(normalizeContent(content), mergeLabelNote(el.value, draftNote()))) {
+          el.value = labelOf(content)
           resize()
         }
         tracker.reset()
@@ -111,7 +116,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
       subscribeRestore((state) => {
         const el = ref.current
         if (!el) return
-        el.value = labelOf(state.content)
+        el.value = labelSource(state.content)
         el.setSelectionRange(...state.selection)
         resize()
       }),

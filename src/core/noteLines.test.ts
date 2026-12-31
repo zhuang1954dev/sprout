@@ -3,7 +3,7 @@ import type { Segment } from './model'
 import { addChild, createFile } from './operations'
 import { setNoteType } from './note'
 import { plainText } from './content'
-import { appendNoteLine, convertNoteLines, hasNoteLines, imageOrder, labelOf, mergeLabelNote, mergeNoteLines, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
+import { appendNoteLine, convertNoteLines, hasNoteLines, imageOrder, labelOf, labelSource, mergeLabelNote, mergeNoteLines, splitNoteLines, updateContentWithNote, updateRelationWithNote } from './noteLines'
 import { addRelation, relationsOf } from './relations'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
@@ -124,6 +124,19 @@ describe('關聯線標籤與備註', () => {
 
   it('> 行以外轉成純文字標籤，公式寫成 $...$', () => {
     expect(labelOf([{ type: 'text', text: '依據 ' }, { type: 'formula', latex: 'x' }, { type: 'text', text: '\n> 出處' }])).toBe('依據 $x$')
+  })
+
+  it('標籤的 $...$ 轉成公式，再轉回標籤時不會多出反斜線（#645）', () => {
+    expect(mergeLabelNote('依據價$x$', text('出處'))).toEqual([
+      { type: 'text', text: '依據價' },
+      { type: 'formula', latex: 'x' },
+      { type: 'text', text: '\n\n> 出處' },
+    ])
+    for (const label of ['依據價$x$', '價格 $5', '\\$x\\$', '$$a^2$$']) expect(labelOf(mergeLabelNote(label, undefined))).toBe(label)
+  })
+
+  it('編輯區原文中的標籤照原樣取出', () => {
+    expect(labelSource(text('價$x$ \\$5\n\n> 出處'))).toBe('價$x$ \\$5')
   })
 
   it('標籤與備註一起保存；沒有改變時回傳原畫布；刪掉 > 行時移除備註', () => {
