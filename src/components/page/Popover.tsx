@@ -14,6 +14,8 @@ interface Props {
   className?: string
   /** 內容為選項清單時，四周留白 */
   list?: boolean
+  /** 與按鈕的距離 */
+  gap?: number
   children: ReactNode
 }
 
@@ -21,7 +23,7 @@ const GAP = 16
 const MARGIN = 8
 
 /** 展開的小視窗：電腦在按鈕旁邊、手機從底部展開；點其他地方或按 Esc 關閉 */
-export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', list, children }: Props) {
+export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', list, gap = GAP, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
   useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS })
@@ -31,20 +33,20 @@ export function Popover({ label, anchor, placement, onClose, sheetTitle, classNa
       if (!anchor.current || !panel.current) return
       const rect = anchor.current.getBoundingClientRect()
       const need = panel.current.scrollHeight
-      const room = { above: rect.top - GAP - MARGIN, below: window.innerHeight - rect.bottom - GAP - MARGIN }
+      const room = { above: rect.top - gap - MARGIN, below: window.innerHeight - rect.bottom - gap - MARGIN }
       const other = placement === 'above' ? 'below' : 'above'
       const side = need > room[placement] && room[other] > room[placement] ? other : placement
       const left = Math.max(MARGIN, Math.min(rect.left - MARGIN, window.innerWidth - panel.current.offsetWidth - MARGIN))
       setPosition(
         side === 'above'
-          ? { left, bottom: window.innerHeight - rect.top + GAP, maxHeight: room.above }
-          : { left, top: rect.bottom + GAP, maxHeight: room.below },
+          ? { left, bottom: window.innerHeight - rect.top + gap, maxHeight: room.above }
+          : { left, top: rect.bottom + gap, maxHeight: room.below },
       )
     }
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [anchor, placement])
+  }, [anchor, placement, gap])
 
   return (
     <>

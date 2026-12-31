@@ -15,6 +15,8 @@ export interface AvailableActions {
   moveDown: boolean
   /** 搬到…：選取非根節點 */
   moveTo: boolean
+  /** 恢復自動寬度：選取的節點有固定寬度 */
+  resetWidth: boolean
   toggleCollapse: boolean
   collapsed: boolean
   expandAll: boolean
@@ -39,6 +41,7 @@ export function getAvailableActions(state: EditorState): AvailableActions {
     moveUp: index > 0,
     moveDown: index >= 0 && index < siblings.length - 1,
     moveTo: nonRoot,
+    resetWidth: node?.width !== undefined,
     toggleCollapse: nonRoot && node.children.length > 0,
     collapsed: node?.collapsed ?? false,
     expandAll: canSetAllCollapsed(file, false),

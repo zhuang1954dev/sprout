@@ -14,6 +14,9 @@ import { arrowPath, controlFrom, curvePath, nearestT, pointAt, relationCurve } f
 import type { NodeBox } from '../core/layout'
 import type { Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
 import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { NodeActionBar, RelationActionBar } from './actions/ActionBar'
+import { PickPrompt } from './actions/PickPrompt'
+import type { ItemActions } from './actions/useItemActions'
 import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
 import type { EditorStore } from '../store/editorStore'
@@ -97,6 +100,13 @@ const TAG_LIST_GAP = 12
 const TAG_INPUT_WIDTH = 100
 /** 面板與畫布邊緣的間距；下方留給縮放按鈕 */
 const BESIDE_MARGIN = 12
+/** 關聯線的樣式面板與動作列的間距 */
+const BAR_PANEL_GAP = 12
+/** 手機底部的動作列或輸入框蓋住畫布的高度 */
+const MOBILE_BOTTOM_RESERVE = 88
+/** 下方中間（手機為底部）的位置：動作列、點選提示共用 */
+const BOTTOM_SLOT =
+  'mind-controls absolute bottom-4 left-1/2 z-4 w-95 max-w-[calc(100%-(--spacing(8)))] -translate-x-1/2 cursor-default mobile:inset-x-3 mobile:bottom-[calc(--spacing(4.5)+env(safe-area-inset-bottom))] mobile:w-auto mobile:max-w-none mobile:translate-x-0'
 /** 拖曳時分支上下的容許範圍（螢幕座標） */
 const DROP_MARGIN = 32
 /** 拖曳時沒有子節點的節點，往子節點方向的有效距離（螢幕座標） */
@@ -164,6 +174,10 @@ interface Props {
   onViewChange?: (view: ViewCenter) => void
   /** 掛載時的畫面位置；沒有時置中 */
   initialView?: ViewCenter
+  /** 選取的節點或關聯線的動作 */
+  actions: ItemActions
+  /** 樣式或標籤開啟中：手機底部的動作列換成面板 */
+  panelOpen: boolean
   search: SearchState
   onSearchChange: Dispatch<SetStateAction<SearchState>>
   /** 顯示在選取的節點或關聯線旁邊的面板；沒有選取，或正在拖曳、點選目標時不顯示 */
@@ -172,7 +186,7 @@ interface Props {
   tagInput?: ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, search, onSearchChange, beside, tagInput }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, onSearchChange, beside, tagInput }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
@@ -426,8 +440,13 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   useEffect(() => (linkingWhileEditing ? registerEscapeLayer(store.cancelConnecting) : undefined), [linkingWhileEditing, store])
 
   useShortcuts(store, boxes, startEditingAtEnd, startLabelEditing, openSearch, finishUnifyWidth)
-  // 頂端列加入公式、圖片時以同樣方式進入編輯
-  useEffect(() => registerEditAtEnd(startEditingAtEnd))
+  // 動作列的「編輯」、加入公式與圖片時以同樣方式進入編輯
+  useEffect(() =>
+    registerEditAtEnd((id) => {
+      if (currentCanvas(store.getState()).nodes[id]) startEditingAtEnd(id)
+      else startLabelEditing(id)
+    }),
+  )
 
   const center = useCallback(() => {
     const el = containerRef.current
@@ -508,8 +527,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (session && !(e.target as Element).closest('.mind-editor, input, textarea, [contenteditable="true"]')) e.preventDefault()
   }
 
-  /** 可見區域：扣掉手機底部面板與鍵盤 */
-  const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomInset) }
+  /** 可見區域：扣掉手機底部的動作列、面板與鍵盤 */
+  const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
+  const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
   const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean } | null>(null)
 
   // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
@@ -1033,22 +1053,60 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     </svg>
   )
   const selectedShape = shapes.find((shape) => shape.selected)
-  /** 節點旁邊的面板的位置：樣式面板避開子節點（關聯線避開兩端的節點），也盡量不蓋住其他節點 */
+  const picking = connecting || moving || widthPicks !== null
+  const toScreen = (rect: Rect): Rect => ({
+    x: viewport.x + rect.x * viewport.scale,
+    y: viewport.y + rect.y * viewport.scale,
+    width: rect.width * viewport.scale,
+    height: rect.height * viewport.scale,
+  })
+  const selectedBox = selectedId ? boxes[selectedId] : undefined
+  /** 節點旁邊的動作列與面板可以放的範圍（螢幕座標） */
+  const besideBottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
+  const besideArea: Rect = { x: BESIDE_MARGIN, y: BESIDE_MARGIN, width: size.width - BESIDE_MARGIN * 2, height: besideBottom - BESIDE_MARGIN }
+  /** 選取的節點要避開的子節點；關聯線為兩端的節點 */
+  const avoidBoxes = selectedBox
+    ? canvas.nodes[selectedId!].children.flatMap((id) => boxes[id] ?? [])
+    : selectedShape
+      ? [boxes[selectedShape.relation.sourceId], boxes[selectedShape.relation.targetId]]
+      : []
+
+  const [barSize, setBarSize] = useState<{ width: number; height: number } | null>(null)
+  const measureBar = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const observer = new ResizeObserver(() => setBarSize({ width: el.offsetWidth, height: el.offsetHeight }))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const barShown = (selectedBox !== undefined || selectedShape !== undefined) && !picking && !dragging && size.width > 0
+  /** 電腦動作列的位置：節點上方（避開子節點）、關聯線旁邊；項目完全移出畫面時不顯示 */
+  const barRect = (): Rect | null => {
+    if (!barShown || !barSize || isMobile()) return null
+    const anchor = toScreen(selectedBox ?? curveBounds(selectedShape!.curve))
+    const outside = anchor.x > size.width || anchor.y > size.height || anchor.x + anchor.width < 0 || anchor.y + anchor.height < 0
+    if (outside) return null
+    const at = placeBeside({
+      anchor,
+      avoid: avoidBoxes.map(toScreen),
+      others: Object.values(boxes).map(toScreen),
+      size: barSize,
+      area: besideArea,
+      gap: BESIDE_GAP,
+      prefer: selectedBox ? 'above' : 'right',
+      align: 'center',
+    })
+    return { ...at, ...barSize }
+  }
+  const barAt = barRect()
+  /** 節點旁邊的面板的位置：樣式面板避開動作列與子節點（關聯線開在動作列下方），也盡量不蓋住其他節點 */
   const besideStyle = (): CSSProperties | null => {
-    if (!beside || size.width === 0 || dragging || connecting || moving || widthPicks) return null
-    const box = selectedId ? boxes[selectedId] : undefined
-    const ends = selectedShape ? [boxes[selectedShape.relation.sourceId], boxes[selectedShape.relation.targetId]] : []
+    if (!beside || size.width === 0 || dragging || picking) return null
+    const box = selectedBox
     const target = box ?? (selectedShape && curveBounds(selectedShape.curve))
     if (!target) return null
-    const avoid = box ? canvas.nodes[selectedId!].children.flatMap((id) => boxes[id] ?? []) : ends
-    const toScreen = (rect: Rect): Rect => ({
-      x: viewport.x + rect.x * viewport.scale,
-      y: viewport.y + rect.y * viewport.scale,
-      width: rect.width * viewport.scale,
-      height: rect.height * viewport.scale,
-    })
-    const bottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
-    const area = { x: BESIDE_MARGIN, y: BESIDE_MARGIN, width: size.width - BESIDE_MARGIN * 2, height: bottom - BESIDE_MARGIN }
+    const bottom = besideBottom
+    const area = besideArea
+    const bar = barAt ? [barAt] : []
     if (beside.kind === 'tags') {
       if (!box) return null
       const { margin } = frameOf(canvas.nodes[selectedId!])
@@ -1059,7 +1117,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         height: box.height + margin.top + margin.bottom,
       })
       const list = { width: Math.min(TAG_LIST_SIZE.width, area.width), height: Math.min(TAG_LIST_SIZE.height, area.height) }
-      const at = placeBeside({ anchor, avoid: [], size: list, area, gap: TAG_LIST_GAP, prefer: 'below' })
+      const at = placeBeside({ anchor, avoid: bar, size: list, area, gap: TAG_LIST_GAP, prefer: 'below' })
       const isAbove = at.y + list.height <= anchor.y
       return isAbove
         ? { left: at.x, bottom: size.height - at.y - list.height, width: list.width, maxHeight: at.y + list.height - area.y }
@@ -1069,15 +1127,19 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const item = box ? live.nodes[selectedId!] : relationsOf(live)[selectedShape!.relation.id]
     const height = BESIDE_SIZE.height + (box ? 0 : BESIDE_EXTRA.relation) + (item?.note ? BESIDE_EXTRA.note : 0)
     const panel = { width: Math.min(BESIDE_SIZE.width, area.width), height: Math.min(height, area.height) }
-    const at = placeBeside({
-      anchor: toScreen(target),
-      avoid: avoid.map(toScreen),
-      others: Object.values(boxes).map(toScreen),
-      size: panel,
-      area,
-      gap: BESIDE_GAP,
-      prefer: box?.side === 'left' ? 'left' : 'right',
-    })
+    const others = Object.values(boxes).map(toScreen)
+    const at =
+      !box && barAt
+        ? placeBeside({ anchor: barAt, avoid: [], others, size: panel, area, gap: BAR_PANEL_GAP, prefer: 'below' })
+        : placeBeside({
+            anchor: toScreen(target),
+            avoid: [...avoidBoxes.map(toScreen), ...bar],
+            others,
+            size: panel,
+            area,
+            gap: BESIDE_GAP,
+            prefer: box?.side === 'left' ? 'left' : 'right',
+          })
     return { left: at.x, top: at.y, width: panel.width, maxHeight: bottom - at.y }
   }
   const besideAt = besideStyle()
@@ -1301,7 +1363,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           />
         )}
       </div>
-      <div className="mind-controls absolute right-4 bottom-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line-soft bg-white p-0.75 text-13 text-icon shadow-controls mobile:right-3 mobile:bottom-3 mobile:p-0">
+      <div className="mind-controls absolute right-4 bottom-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line-soft bg-white p-0.75 text-13 text-icon shadow-controls mobile:right-3 mobile:bottom-24 mobile:p-0">
         <button
           type="button"
           aria-label="縮小"
@@ -1365,38 +1427,32 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           <Icon name="search" size={18} />
         </button>
       )}
-      {connecting && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">點選要連到的節點（點空白處或按 Esc 取消）</div>
+      {barShown && !isMobile() && (
+        <div
+          ref={measureBar}
+          className="mind-controls absolute z-4 cursor-default"
+          style={{ left: barAt?.x ?? 0, top: barAt?.y ?? 0, maxWidth: besideArea.width, visibility: barAt ? undefined : 'hidden' }}
+        >
+          {selectedBox ? <NodeActionBar actions={actions} /> : <RelationActionBar actions={actions} />}
         </div>
       )}
-      {moving && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="rounded-lg bg-ink-soft px-4 py-2 text-14 text-white shadow-toast">請選擇目標節點（點空白處或按 Esc 取消）</div>
+      {barShown && isMobile() && !panelOpen && !session && (
+        <div className={BOTTOM_SLOT}>{selectedBox ? <NodeActionBar actions={actions} /> : <RelationActionBar actions={actions} />}</div>
+      )}
+      {picking && (
+        <div className={BOTTOM_SLOT}>
+          {connecting && <PickPrompt text="點選要連到的節點" onCancel={store.cancelConnecting} />}
+          {moving && <PickPrompt text="點選要搬到的節點" onCancel={store.cancelMoving} />}
+          {widthPicks && (
+            <PickPrompt
+              text="點選要統一寬度的節點"
+              onCancel={store.cancelUnifyWidth}
+              finish={{ run: finishUnifyWidth, disabled: widthPicks.length === 0 }}
+            />
+          )}
         </div>
       )}
-      {widthPicks && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3">
-          <div className="mind-controls pointer-events-auto flex items-center gap-2 rounded-lg bg-ink-soft py-1 pr-1 pl-4 text-14 text-white shadow-toast">
-            點選要統一寬度的節點
-            <button
-              type="button"
-              className="min-h-9 cursor-pointer rounded-md border-none bg-transparent px-3 font-family-inherit text-14 text-white"
-              onClick={store.cancelUnifyWidth}
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              className="min-h-9 cursor-pointer rounded-md border-none bg-white px-3 font-family-inherit text-14 text-ink disabled:cursor-default disabled:opacity-50"
-              disabled={widthPicks.length === 0}
-              onClick={finishUnifyWidth}
-            >
-              完成
-            </button>
-          </div>
-        </div>
-      )}
+      {actions.imageInput}
       {besideAt && beside?.render(besideAt)}
       {preview && <ImagePreview assetId={preview} loadImage={loadImage} onClose={() => setPreview(null)} />}
     </div>

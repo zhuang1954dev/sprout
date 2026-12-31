@@ -170,7 +170,7 @@ export function inputEditor(): InputEditor | null {
 /** 頂端列加入的內容：編輯中插入在游標位置；否則等進入編輯、編輯器取得焦點後插入（游標在內容最後） */
 export const insertWhenEditing = (content: Segment[]) => whenEditing((editor) => editor.insertContent?.(content))
 
-/** 頂端列的「公式」：插入空的公式，時機同 insertWhenEditing */
+/** 動作列的「公式」：插入空的公式，時機同 insertWhenEditing */
 export const insertFormulaWhenEditing = () => whenEditing((editor) => editor.insertFormula?.())
 
 function whenEditing(insert: (editor: InputEditor) => void) {
@@ -186,7 +186,7 @@ export function registerEditAtEnd(start: (id: string) => void): () => void {
   }
 }
 
-/** 進入節點編輯，游標放在內容最後（同快捷鍵進入編輯） */
+/** 進入節點或關聯線的編輯，游標放在內容最後（同快捷鍵進入編輯） */
 export function startEditingAtEnd(id: string) {
   editAtEnd?.(id)
 }

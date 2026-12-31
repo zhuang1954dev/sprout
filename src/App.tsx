@@ -43,7 +43,9 @@ import { NodeTagInput } from './components/tags/NodeTagInput'
 import { TagPickerPanel } from './components/tags/TagPickerPanel'
 import { ManageTagsPage } from './components/tags/manage/ManageTagsPage'
 import { useTagPicker } from './components/tags/useTagPicker'
-import { MobileHistory, Toolbar, type Panel } from './components/Toolbar'
+import { MobileHistory, Toolbar } from './components/Toolbar'
+import type { Panel } from './components/actions/useItemActions'
+import { useItemActions } from './components/actions/useItemActions'
 import { useShortcutCommand } from './components/shortcutCommands'
 import { ToastHost } from './components/ToastHost'
 import { showToast } from './components/toast'
@@ -156,7 +158,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [noteOpen, setNoteOpenState] = useState(false)
   /** 手機一次只顯示一個面板：開啟備註時關閉其他面板，反之亦然 */
   const setPanel = useCallback((next: Panel | null) => {
-    if (next !== null && next !== 'more' && isMobile()) setNoteOpenState(false)
+    if (next !== null && isMobile()) setNoteOpenState(false)
     setPanelState(next)
   }, [])
   const setNoteOpen = useCallback((open: boolean) => {
@@ -273,11 +275,15 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     commitEditing()
     closeNote()
   }
+  const itemActions = useItemActions({ store, session, shortcuts, panel, onPanelChange: setPanel })
+  /** 點選節點中（關聯線、搬到…、統一寬度） */
+  const picking = editorState.connecting || editorState.moving || editorState.widthPicks !== null
   const mobileTabs = NOTE_PANEL ? <MobileSideTabs view={sideView} onChange={setSideView} /> : undefined
   const showEdit = editingNode !== undefined && sideView !== 'note'
   const showNote = NOTE_PANEL && noteOpen && (editingNode === undefined || sideView !== 'edit')
   const styleView = useStylePanel()
-  const styleOpen = panel === 'style'
+  /** 手機點選節點時暫時不顯示，露出畫布與提示 */
+  const styleOpen = panel === 'style' && !(picking && isMobile())
   /** 電腦固定在右側，手機從底部展開 */
   const styleVariant = isMobile() ? 'sheet' : styleView.position === 'right' ? 'docked' : 'beside'
   // 開始編輯或換成編輯其他項目時結束貼標籤；編輯中再開啟時兩個面板同時顯示
@@ -547,7 +553,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           listKey={String(filesShown)}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
-          <Toolbar store={store} session={session} panel={panel} onPanelChange={setPanel} noteOpen={noteOpen} onNoteOpenChange={setNoteOpen} />
+          <Toolbar store={store} />
           <ToastHost />
           {tooLarge.length > 0 && (
             <p className="m-0 border-b border-b-warn-line bg-warn-bg px-3 py-1.5 text-13 text-warn-text">
@@ -572,6 +578,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 bottomInset={cover}
                 onViewChange={recorder.setView}
                 initialView={restored?.view}
+                actions={itemActions}
+                panelOpen={panel !== null}
                 search={search}
                 onSearchChange={setSearch}
                 beside={beside}

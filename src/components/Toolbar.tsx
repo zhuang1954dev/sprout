@@ -1,28 +1,16 @@
-import { useCallback, useState } from 'react'
-import type { ChangeEvent } from 'react'
 import type { Layout } from '../core/model'
 import type { ShortcutSettings } from '../core/shortcuts'
 import type { EditorStore } from '../store/editorStore'
-import type { FileSession } from '../store/fileSession'
-import { NOTE_PANEL } from '../core/features'
 import { getAvailableActions, getNoteDisplayActions } from '../store/availableActions'
 import { currentCanvas, currentFile } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
-import { commitEditing, indentEditing, insertFormulaWhenEditing, insertWhenEditing, moveEditing, openLinkEditing, saveEditing, startEditingAtEnd } from './editorBridge'
-import { storeImage } from './imageFile'
+import { indentEditing, moveEditing, openLinkEditing, saveEditing } from './editorBridge'
 import { Icon, type IconName } from './Icon'
-import { MoreSheet, type MoreGroup } from './MoreSheet'
 import { useShortcutCommand } from './shortcutCommands'
 import { useShortcutKeys, withKey } from './shortcutKeys'
-import { cutSelected, pasteAsChildren, selectedClipData } from './nodeClipboard'
-import { readClipboard, writeClipboard } from './clipboardContent'
-import { showToast } from './toast'
 
 const LAYOUT_NAMES: Record<Layout, string> = { mindmap: '心智圖', logic: '邏輯圖' }
 const LAYOUTS: Layout[] = ['mindmap', 'logic']
-
-/** 樣式、標籤在側欄，更多在手機底部 */
-export type Panel = 'style' | 'tag' | 'more'
 
 interface ActionSpec {
   icon: IconName
@@ -30,9 +18,6 @@ interface ActionSpec {
   title: string
   enabled: boolean
   run: () => void
-  pressed?: boolean
-  /** 編輯中按下時先結束目前的編輯（換成新節點，或刪除節點）；其他動作保存內容後仍在編輯中 */
-  endsEditing?: boolean
 }
 
 /** 桌面頂端列的圖示按鈕 */
@@ -47,9 +32,9 @@ const barButton =
 const headerButton =
   'flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border-none bg-transparent p-0 text-icon disabled:cursor-default disabled:text-faint'
 
+/** 編輯中按下時保存內容，仍在編輯中 */
 function press(action: ActionSpec) {
-  if (action.endsEditing) commitEditing()
-  else saveEditing()
+  saveEditing()
   action.run()
 }
 
@@ -61,7 +46,6 @@ function ActionButton({ action, className, withLabel, size }: { action: ActionSp
       aria-label={withLabel ? undefined : action.label}
       className={className}
       disabled={!action.enabled}
-      aria-pressed={action.pressed}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => press(action)}
     >
@@ -97,259 +81,41 @@ export function MobileHistory({ store }: { store: EditorStore }) {
   )
 }
 
-interface Props {
-  store: EditorStore
-  session: FileSession
-  panel: Panel | null
-  onPanelChange: (panel: Panel | null) => void
-  noteOpen: boolean
-  onNoteOpenChange: (open: boolean) => void
-}
-
-export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOpen, onNoteOpenChange: setNoteOpen }: Props) {
+export function Toolbar({ store }: { store: EditorStore }) {
   const state = useEditorState(store)
   const available = getAvailableActions(state)
   const noteDisplay = getNoteDisplayActions(state)
   const keys = useShortcutKeys()
-  const toggleLabel = available.collapsed ? '展開' : '收合'
   const canvas = currentCanvas(state)
   const otherLayout: Layout = canvas.layout === 'mindmap' ? 'logic' : 'mindmap'
   const editing = state.editingId !== null
-  const close = useCallback(() => setPanel(null), [setPanel])
 
-  const toggleCollapse = () => {
-    const { selectedId } = store.getState()
-    if (selectedId) store.setCollapsed(selectedId, !available.collapsed)
-  }
-
-  const togglePanel = (next: Panel) => setPanel(panel === next ? null : next)
-  const hasTarget = state.selectedId !== null || state.selectedRelationId !== null
-  /** 公式、圖片：編輯中插入在游標位置；只選取節點時進入編輯，插入在內容最後 */
-  const canInsert = editing || state.selectedId !== null
-  const [imageInput, setImageInput] = useState<HTMLInputElement | null>(null)
-  const startEditingSelected = () => {
-    const { editingId, selectedId } = store.getState()
-    if (editingId === null && selectedId !== null) startEditingAtEnd(selectedId)
-  }
-  const addFormula = () => {
-    insertFormulaWhenEditing()
-    startEditingSelected()
-  }
-  const pickImage = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    storeImage(session.saveImage, file).then(
-      (image) => {
-        insertWhenEditing([image])
-        startEditingSelected()
-      },
-      () => showToast('無法加入圖片，請換一張圖片再試一次。'),
-    )
-  }
-
-  useShortcutCommand('toggleStylePanel', () => {
-    if (!hasTarget && panel !== 'style') return false
-    togglePanel('style')
-  })
-  const hasNode = state.selectedId !== null
-  useShortcutCommand('tagNode', () => {
-    if (!hasNode) return false
-    togglePanel('tag')
-  })
-  useShortcutCommand('insertFormula', () => {
-    if (!canInsert) return false
-    addFormula()
-  })
   useShortcutCommand('toggleLayout', () => store.setLayout(otherLayout))
-  useShortcutCommand('insertImage', () => {
-    if (!canInsert || !imageInput) return false
-    imageInput.click()
-  })
 
-  const nodeActions: ActionSpec[] = [
-    { icon: 'child', label: '子節點', title: withKey('新增子節點', keys, 'addChild'), enabled: available.addChild, endsEditing: true, run: store.addChild },
-    { icon: 'sibling', label: '同層', title: withKey('新增同層節點', keys, 'addSibling'), enabled: available.addSibling, endsEditing: true, run: store.addSibling },
-    { icon: 'delete', label: '刪除', title: withKey('刪除', keys, 'deleteNode'), enabled: available.delete, endsEditing: true, run: store.deleteSelected },
-  ]
-  const collapseAction: ActionSpec = {
-    icon: available.collapsed ? 'expand' : 'collapse',
-    label: toggleLabel,
-    title: withKey(toggleLabel, keys, 'toggleCollapsed'),
-    enabled: available.toggleCollapse,
-    run: toggleCollapse,
-  }
   const editingActions: ActionSpec[] = [
     { icon: 'indent', label: '增加縮排', title: withKey('增加行首縮排', keys, 'indent'), enabled: true, run: () => indentEditing('indent') },
     { icon: 'outdent', label: '減少縮排', title: withKey('減少行首縮排', keys, 'outdent'), enabled: true, run: () => indentEditing('outdent') },
     { icon: 'link', label: '連結', title: withKey('插入或修改連結', keys, 'insertLink'), enabled: true, run: openLinkEditing },
   ]
-  const relationAction: ActionSpec = {
-    icon: 'relation',
-    label: '關聯線',
-    title: withKey('新增關聯線', keys, 'addRelation'),
-    enabled: available.addRelation,
-    pressed: available.connecting,
-    run: () => (available.connecting ? store.cancelConnecting() : store.startConnecting()),
-  }
-  const panelActions: ActionSpec[] = [
-    { icon: 'style', label: '樣式', title: withKey('樣式', keys, 'toggleStylePanel'), enabled: hasTarget || panel === 'style', pressed: panel === 'style', run: () => togglePanel('style') },
-    {
-      icon: 'formula',
-      label: '公式',
-      title: editing ? '插入公式' : withKey('加入公式（進入編輯，加在內容最後）', keys, 'insertFormula'),
-      enabled: canInsert,
-      run: addFormula,
-    },
-    {
-      icon: 'image',
-      label: '圖片',
-      title: editing ? '插入圖片' : withKey('加入圖片（進入編輯，加在內容最後）', keys, 'insertImage'),
-      enabled: canInsert,
-      run: () => imageInput?.click(),
-    },
-    ...(NOTE_PANEL
-      ? [
-          {
-            icon: 'note' as const,
-            label: '備註',
-            title: '備註',
-            enabled: hasTarget,
-            pressed: noteOpen,
-            run: () => setNoteOpen(!noteOpen),
-          },
-        ]
-      : []),
-    { icon: 'tag', label: '標籤', title: withKey('標籤', keys, 'tagNode'), enabled: hasNode, pressed: panel === 'tag', run: () => togglePanel('tag') },
+  const collapseActions: ActionSpec[] = [
+    { icon: 'expandAll', label: '全部展開', title: withKey('全部展開', keys, 'toggleAllCollapsed'), enabled: available.expandAll, run: () => store.setAllCollapsed(false) },
+    { icon: 'collapseAll', label: '全部收合', title: withKey('全部收合', keys, 'toggleAllCollapsed'), enabled: available.collapseAll, run: () => store.setAllCollapsed(true) },
   ]
-
-  const noteToggleLabel = noteDisplay.shown ? '隱藏備註' : '顯示備註'
-  const subtreeLabel = noteDisplay.subtreeExpand ? '展開子節點及其備註' : '收合子節點及其備註'
-  const subtreeAction: ActionSpec = {
-    icon: noteDisplay.subtreeExpand ? 'noteShow' : 'noteHide',
-    label: subtreeLabel,
-    title: withKey(subtreeLabel, keys, 'toggleSubtreeExpanded'),
-    enabled: noteDisplay.subtree,
-    run: store.toggleSubtree,
-  }
-  const subtreeAllLabel = noteDisplay.subtreeAllExpand ? '展開全部子節點及其備註' : '收合全部子節點及其備註'
-  const subtreeAllAction: ActionSpec = {
-    icon: noteDisplay.subtreeAllExpand ? 'subtreeAllShow' : 'subtreeAllHide',
-    label: subtreeAllLabel,
-    title: withKey(subtreeAllLabel, keys, 'toggleSubtreeAllExpanded'),
-    enabled: noteDisplay.subtree,
-    run: store.toggleSubtreeAll,
-  }
   const noteActions: ActionSpec[] = [
-    { icon: 'note', label: noteToggleLabel, title: withKey(noteToggleLabel, keys, 'toggleNoteShown'), enabled: noteDisplay.toggle, run: store.toggleNoteShown },
-    { icon: 'noteShowAll', label: '全部展開備註', title: withKey('全部展開備註', keys, 'showAllNotes'), enabled: noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
-    { icon: 'noteHideAll', label: '全部收起備註', title: withKey('全部收起備註', keys, 'hideAllNotes'), enabled: noteDisplay.hideAll, run: () => store.setAllNoteShown(false) },
+    { icon: 'noteShowAll', label: '展開備註', title: withKey('全部展開備註', keys, 'showAllNotes'), enabled: noteDisplay.showAll, run: () => store.setAllNoteShown(true) },
+    { icon: 'noteHideAll', label: '收起備註', title: withKey('全部收起備註', keys, 'hideAllNotes'), enabled: noteDisplay.hideAll, run: () => store.setAllNoteShown(false) },
   ]
 
   const desktopGroups: { name: string; actions: ActionSpec[] }[] = [
-    { name: '節點', actions: nodeActions },
-    { name: '子節點及其備註', actions: [subtreeAction, subtreeAllAction] },
-    {
-      name: '收合',
-      actions: [
-        collapseAction,
-        { icon: 'expandAll', label: '全部展開', title: withKey('全部展開', keys, 'toggleAllCollapsed'), enabled: available.expandAll, run: () => store.setAllCollapsed(false) },
-        { icon: 'collapseAll', label: '全部收合', title: withKey('全部收合', keys, 'toggleAllCollapsed'), enabled: available.collapseAll, run: () => store.setAllCollapsed(true) },
-      ],
-    },
+    { name: '收合', actions: collapseActions },
     { name: '備註顯示', actions: noteActions },
     { name: '歷史', actions: historyActions(store, available, state.session !== null, keys) },
     ...(editing ? [{ name: '編輯', actions: editingActions }] : []),
   ]
-
   const mobileActions: ActionSpec[] = [
-    ...nodeActions,
-    collapseAction,
-    panelActions[0],
-    {
-      icon: 'more',
-      label: '更多',
-      title: '更多功能',
-      enabled: true,
-      pressed: panel === 'more',
-      run: () => setPanel(panel === 'more' ? null : 'more'),
-    },
-  ]
-
-  const imageIo = { load: session.loadImage, save: session.saveImage }
-  const copyToClipboard = (data: ReturnType<typeof selectedClipData>) => {
-    close()
-    if (data) writeClipboard(data).catch(() => showToast('無法寫入剪貼簿'))
-  }
-  const pasteFromClipboard = () => {
-    close()
-    readClipboard()
-      .then((data) => pasteAsChildren(store, imageIo, data))
-      .catch(() => showToast('無法讀取剪貼簿，請允許網站讀取剪貼簿'))
-  }
-  const hasSelection = state.selectedId !== null
-  const thenClose = (run: () => void) => () => {
-    run()
-    close()
-  }
-  const moreGroups: MoreGroup[] = [
-    {
-      name: '收合',
-      items: [
-        { icon: subtreeAction.icon, label: '子節點及備註', title: subtreeLabel, disabled: !noteDisplay.subtree, run: thenClose(store.toggleSubtree) },
-        { icon: subtreeAllAction.icon, label: '全部子節點及備註', title: subtreeAllLabel, disabled: !noteDisplay.subtree, run: thenClose(store.toggleSubtreeAll) },
-        { icon: 'expandAll', label: '全部展開', disabled: !available.expandAll, run: thenClose(() => store.setAllCollapsed(false)) },
-        { icon: 'collapseAll', label: '全部收合', disabled: !available.collapseAll, run: thenClose(() => store.setAllCollapsed(true)) },
-      ],
-    },
-    {
-      name: '備註顯示',
-      items: [
-        { icon: 'note', label: noteDisplay.shown ? '隱藏' : '顯示', title: noteToggleLabel, disabled: !noteDisplay.toggle, run: thenClose(store.toggleNoteShown) },
-        { icon: 'noteShowAll', label: '全部展開', title: '全部展開備註', disabled: !noteDisplay.showAll, run: thenClose(() => store.setAllNoteShown(true)) },
-        { icon: 'noteHideAll', label: '全部收起', title: '全部收起備註', disabled: !noteDisplay.hideAll, run: thenClose(() => store.setAllNoteShown(false)) },
-      ],
-    },
-    {
-      name: '剪貼簿',
-      items: [
-        { icon: 'copy', label: '複製', disabled: !hasSelection, run: () => copyToClipboard(selectedClipData(store)) },
-        { icon: 'cut', label: '剪下', disabled: !hasSelection || !available.delete, run: () => copyToClipboard(cutSelected(store)) },
-        { icon: 'paste', label: '貼上', disabled: !hasSelection, run: pasteFromClipboard },
-      ],
-    },
-    {
-      name: '移動節點',
-      items: [
-        { icon: 'moveUp', label: '上移', disabled: !available.moveUp, run: () => store.moveSelected(-1) },
-        { icon: 'moveDown', label: '下移', disabled: !available.moveDown, run: () => store.moveSelected(1) },
-        { icon: 'moveTo', label: '搬到…', title: withKey('搬到…', keys, 'moveTo'), disabled: !available.moveTo, run: thenClose(() => {
-          commitEditing()
-          store.startMoving()
-        }) },
-      ],
-    },
-    {
-      name: '插入內容',
-      items: [
-        { icon: 'formula', label: '公式', disabled: !canInsert, run: thenClose(addFormula) },
-        { icon: 'image', label: '圖片', disabled: !canInsert, run: thenClose(() => imageInput?.click()) },
-        { icon: 'relation', label: '關聯線', disabled: !available.addRelation, run: thenClose(store.startConnecting) },
-        ...(NOTE_PANEL ? [{ icon: 'note' as const, label: '備註', disabled: !hasTarget, run: thenClose(() => setNoteOpen(true)) }] : []),
-        { icon: 'tag', label: '標籤', disabled: !hasNode, run: () => setPanel('tag') },
-      ],
-    },
-    {
-      name: '畫布',
-      items: [
-        {
-          icon: 'layout',
-          label: `版面：${LAYOUT_NAMES[canvas.layout]}`,
-          title: `切換為${LAYOUT_NAMES[otherLayout]}`,
-          run: thenClose(() => store.setLayout(otherLayout)),
-        },
-      ],
-    },
+    ...collapseActions,
+    ...noteActions,
+    { icon: 'layout', label: LAYOUT_NAMES[canvas.layout], title: `切換為${LAYOUT_NAMES[otherLayout]}`, enabled: true, run: () => store.setLayout(otherLayout) },
   ]
 
   const chooseLayout = (layout: Layout) => {
@@ -389,11 +155,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
               </button>
             ))}
           </div>
-          <div role="group" aria-label="面板" className="flex gap-0.5 border-l border-l-line-soft pl-2.5">
-            {[relationAction, ...panelActions].map((action) => (
-              <ActionButton key={action.label} action={action} className={iconButton} />
-            ))}
-          </div>
         </div>
       </div>
       <div className="hidden mobile:block">
@@ -403,8 +164,6 @@ export function Toolbar({ store, session, panel, onPanelChange: setPanel, noteOp
           ))}
         </div>
       </div>
-      {panel === 'more' && <MoreSheet groups={moreGroups} onClose={close} />}
-      <input ref={setImageInput} type="file" accept="image/*" hidden onChange={pickImage} />
     </div>
   )
 }

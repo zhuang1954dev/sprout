@@ -18,6 +18,8 @@ interface Props {
   active?: boolean
   /** 開關按鈕目前是否開啟 */
   pressed?: boolean
+  /** 主要的動作：主色底 */
+  primary?: boolean
   /** 右上角的小圓點 */
   dot?: boolean
   expanded?: boolean
@@ -36,8 +38,12 @@ const LAYOUTS = {
 }
 
 /** 整頁與動作列的按鈕：圖示加文字 */
-export function ActionButton({ icon, label, shortLabel, onClick, ref, title = label, layout = 'row', active, pressed, dot, expanded, disabled }: Props) {
-  const on = active || pressed
+export function ActionButton({ icon, label, shortLabel, onClick, ref, title = label, layout = 'row', active, pressed, primary, dot, expanded, disabled }: Props) {
+  const tone = primary
+    ? 'bg-accent font-semibold text-white disabled:text-white disabled:opacity-50'
+    : active || pressed
+      ? 'bg-accent-soft font-semibold text-accent-strong'
+      : 'bg-transparent text-ink hover:enabled:bg-hover'
   return (
     <button
       ref={ref}
@@ -47,7 +53,7 @@ export function ActionButton({ icon, label, shortLabel, onClick, ref, title = la
       aria-expanded={expanded}
       title={title}
       disabled={disabled}
-      className={`${base} ${LAYOUTS[layout]} ${on ? 'bg-accent-soft font-semibold text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'}`}
+      className={`${base} ${LAYOUTS[layout]} ${tone}`}
       onClick={onClick}
     >
       {icon && <Icon name={icon} size={18} />}

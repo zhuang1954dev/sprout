@@ -47,4 +47,14 @@ describe('placeBeside', () => {
     expect(at.x).toBeLessThanOrEqual(800)
     expect(at.y).toBeGreaterThanOrEqual(0)
   })
+
+  it('優先放在上方並置中對齊，上方放不下時放在下方', () => {
+    const bar = { ...base, size: { width: 200, height: 40 }, prefer: 'above' as const, align: 'center' as const }
+    expect(placeBeside(bar)).toEqual({ x: 340, y: 150 })
+    expect(placeBeside({ ...bar, anchor: { ...anchor, y: 10 } })).toEqual({ x: 340, y: 60 })
+  })
+
+  it('放在旁邊並置中對齊時，中間和項目的中間同高', () => {
+    expect(placeBeside({ ...base, size: { width: 200, height: 20 }, align: 'center' })).toEqual({ x: 490, y: 210 })
+  })
 })

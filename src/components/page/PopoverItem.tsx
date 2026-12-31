@@ -11,15 +11,17 @@ interface Props {
   disabled?: boolean
   /** 目前的選項：以底色標示 */
   active?: boolean
+  /** 選項多時每一列較矮 */
+  dense?: boolean
   onClick: () => void
 }
 
 /** 小視窗中的一列選項 */
-export function PopoverItem({ icon, iconColor, label, note, disabled, active, onClick }: Props) {
+export function PopoverItem({ icon, iconColor, label, note, disabled, active, dense, onClick }: Props) {
   return (
     <button
       type="button"
-      className={`flex min-h-10 w-full flex-none cursor-pointer items-center gap-2.75 rounded-lg border-none px-3 text-left font-family-inherit text-14 ${
+      className={`flex ${dense ? 'min-h-9' : 'min-h-10'} w-full flex-none cursor-pointer items-center gap-2.75 rounded-lg border-none px-3 text-left font-family-inherit text-14 ${
         active ? 'bg-accent-soft text-accent-strong' : 'bg-transparent text-ink hover:enabled:bg-hover'
       } disabled:cursor-default disabled:text-subtle mobile:min-h-11`}
       aria-current={active || undefined}
