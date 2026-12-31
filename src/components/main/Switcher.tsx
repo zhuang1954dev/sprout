@@ -80,8 +80,9 @@ export function Switcher({ store, session, folders, anchor, onOpenFile, onRename
   return (
     <>
       <DropMenu label="檔案與畫布" anchor={anchor} onClose={onClose} className="w-125 mobile:right-3 mobile:w-auto">
-        <div className="flex min-h-0 mobile:flex-col-reverse mobile:overflow-y-auto">
-          <section aria-label="最近的檔案" className="min-h-0 min-w-0 flex-1 overflow-y-auto border-r border-r-line p-2 mobile:flex-none mobile:overflow-visible mobile:border-r-0 mobile:pt-0">
+        {/* 手機畫布在上、檔案在下；以 order 調整順序，打開時從最上面開始 */}
+        <div className="flex min-h-0 mobile:flex-col mobile:overflow-y-auto">
+          <section aria-label="最近的檔案" className="min-h-0 min-w-0 flex-1 overflow-y-auto border-r border-r-line p-2 mobile:order-last mobile:flex-none mobile:overflow-visible mobile:border-r-0 mobile:pt-0">
             <h2 className="m-0 flex h-9 items-center px-3 text-12 font-normal text-subtle mobile:border-t mobile:border-t-line">最近的檔案</h2>
             <ul className="m-0 list-none p-0">
               {recent.map((item) => (
