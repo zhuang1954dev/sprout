@@ -1,6 +1,6 @@
-# README.md 結構
+# README.md structure
 
-README.md 給「使用這個專案的人」看：能做什麼、怎麼操作、有什麼限制、怎麼開發。只寫已完成的功能，未完成的放在「目前限制」。
+For people who use the project: what it does, how to operate it, its limits, how to develop it. Only finished features; unfinished ones go in 「目前限制」.
 
 ---
 
@@ -36,8 +36,8 @@ README.md 給「使用這個專案的人」看：能做什麼、怎麼操作、�
 - 部署：<流程>
 ```
 
-## 規則
+## Rules
 
-- 沒有快捷鍵的專案省略「快捷鍵」段落。
-- 功能完成或改變時更新「功能」與「快捷鍵」；新增限制或解除限制時更新「目前限制」。
-- 使用繁體中文，技術專有名詞保留英文。
+- Omit 「快捷鍵」 if the project has none.
+- Update 「功能」 and 「快捷鍵」 when a feature is finished or changes; update 「目前限制」 when a limit is added or lifted.
+- Written in Traditional Chinese, technical terms in English.
