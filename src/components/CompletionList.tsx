@@ -3,6 +3,7 @@ import type { SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { LatexCommand } from '../core/latexCommands'
 import { FONT_FAMILY } from './nodeAppearance'
+import { usePanelMenuKeys } from './page/menuKeys'
 import { previewTextSize, renderFormula } from './formula'
 
 const GAP = 4
@@ -47,6 +48,8 @@ export function CompletionList({ commands, selected, anchor, bottom, onChoose }:
   const latest = useRef({ anchor, bottom })
   const row = useRef<HTMLButtonElement>(null)
   const current = commands[selected]
+  // 比展開的選項晚打開：按鍵留給編輯區的「自動完成清單」情境
+  usePanelMenuKeys({ accepts: () => true })
 
   // 節點隨輸入變寬時位置也會改變，每次更新都重新對齊
   useLayoutEffect(() => {

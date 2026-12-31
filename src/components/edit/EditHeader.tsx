@@ -69,8 +69,8 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
   useShortcutCommand('floatEdit', onDesktop(() => onPositionChange('floating')))
   useShortcutCommand('toggleMaximized', onDesktop(onToggleMaximized))
   useShortcutCommand('maximizePanel', onDesktop(onToggleMaximized))
-  useShortcutCommand('openModeMenu', () => menu.toggle('mode', true))
-  useShortcutCommand('openPositionMenu', onDesktop(() => menu.toggle('position', true)))
+  useShortcutCommand('openModeMenu', () => menu.toggle('mode'))
+  useShortcutCommand('openPositionMenu', onDesktop(() => menu.toggle('position')))
 
   const currentMode = MODES.find((item) => item.mode === mode)!
   const sizeLabel = maximized ? '縮回' : '放大'
@@ -131,7 +131,6 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
         <OptionStrip
           key="mode"
           label="顯示模式"
-          byKey={menu.byKey}
           onClose={menu.close}
           className="border-b border-b-line"
           groups={[
@@ -148,7 +147,6 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
         <OptionStrip
           key="position"
           label="面板位置"
-          byKey={menu.byKey}
           onClose={menu.close}
           className="border-b border-b-line"
           groups={[

@@ -209,3 +209,9 @@ export function filterLatexCommands(prefix: string): LatexCommand[] {
   const matches = LATEX_COMMANDS.filter((command) => command.name.startsWith(prefix))
   return [...matches.filter((command) => command.name === prefix), ...matches.filter((command) => command.name !== prefix)]
 }
+
+/** 自動完成清單剛出現的內容：標示第一個，直接按「選取指令」就能選；沒有符合的指令時為 null */
+export function latexCompletion(prefix: string): { commands: LatexCommand[]; selected: number } | null {
+  const commands = filterLatexCommands(prefix)
+  return commands.length > 0 ? { commands, selected: 0 } : null
+}

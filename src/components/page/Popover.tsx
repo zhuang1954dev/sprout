@@ -12,7 +12,7 @@ interface Props {
   /** 手機底部面板的標題列；省略時由 children 自己提供 */
   sheetTitle?: string
   className?: string
-  /** 內容為選項清單時，四周留白 */
+  /** 內容為選項清單：四周留白，可以用鍵盤選擇 */
   list?: boolean
   /** 與按鈕的距離 */
   gap?: number
@@ -28,7 +28,7 @@ const MARGIN = 8
 export function Popover({ label, anchor, placement, onClose, sheetTitle, className = '', list, gap = GAP, bar, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
-  useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS })
+  useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS, menu: list ? panel : undefined })
 
   useLayoutEffect(() => {
     const place = () => {

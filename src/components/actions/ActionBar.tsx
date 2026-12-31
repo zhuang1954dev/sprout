@@ -16,12 +16,10 @@ export const DESKTOP = 'w-max max-w-full flex-wrap gap-0.5'
 
 interface BarButtonProps {
   action: ItemAction
-  /** 主要的動作：電腦為主色底、手機為淺色底 */
-  primary?: boolean
   onRun?: () => void
 }
 
-function BarButton({ action, primary, onRun }: BarButtonProps) {
+function BarButton({ action, onRun }: BarButtonProps) {
   return (
     <ActionButton
       icon={action.icon}
@@ -29,8 +27,7 @@ function BarButton({ action, primary, onRun }: BarButtonProps) {
       shortLabel={action.shortLabel}
       title={titleOf(action)}
       layout="stack"
-      primary={primary && !action.pressed && !isMobile()}
-      active={action.pressed || (primary && isMobile())}
+      active={action.pressed}
       disabled={!action.enabled}
       onClick={() => {
         onRun?.()
@@ -63,9 +60,7 @@ export function NodeActionBar({ actions }: { actions: ItemActions }) {
   const close = () => setOpen(false)
   const mobile = isMobile()
   const ids = useToolbar()[mobile ? 'mobile' : 'desktop'].actions
-  /** 樣式、標籤或手機的「更多」開著時，標示改到那一個按鈕 */
-  const marked = actions.node.style.pressed || actions.node.tag.pressed || (mobile && open)
-  const buttons = ids.map((id) => <BarButton key={id} action={actions.node[id]} primary={id === 'edit' && !marked} onRun={close} />)
+  const buttons = ids.map((id) => <BarButton key={id} action={actions.node[id]} onRun={close} />)
   const more = (
     <ActionButton ref={moreButton} icon="more" label={mobile ? '更多' : '更多動作'} layout={mobile ? 'stack' : 'icon'} active={open} expanded={open} onClick={() => setOpen(!open)} />
   )

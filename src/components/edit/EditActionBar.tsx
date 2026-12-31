@@ -75,11 +75,11 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
   }, [inUrl])
   useShortcutCommand('openConvertMenu', () => {
     if (place !== 'selection' || disabled) return false
-    menu.toggle('convert', true)
+    menu.toggle('convert')
   })
   useShortcutCommand('openNoteTypeMenu', () => {
     if (place !== 'note' || !note) return false
-    menu.toggle('noteType', true)
+    menu.toggle('noteType')
   })
 
   useShortcutCommand('toggleFormulaDisplay', () => {
@@ -186,7 +186,6 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
         <OptionStrip
           key="convert"
           label="轉為"
-          byKey={menu.byKey}
           onClose={menu.close}
           className="border-t border-t-line"
           groups={[
@@ -207,7 +206,6 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
         <OptionStrip
           key="noteType"
           label="備註類型"
-          byKey={menu.byKey}
           onClose={menu.close}
           className="border-t border-t-line"
           groups={[

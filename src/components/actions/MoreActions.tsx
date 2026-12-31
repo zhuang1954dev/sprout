@@ -1,7 +1,9 @@
+import { useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { ActionGroup, NodeActionId } from '../../core/actionLayout'
 import { groupColumns } from '../../core/actionLayout'
 import { Icon } from '../Icon'
+import { MARKED, MENU_ITEM } from '../page/menuKeys'
 import { NO_SHORTCUTS, useOverlay } from '../page/overlays'
 import { Popover } from '../page/Popover'
 import { PopoverItem } from '../page/PopoverItem'
@@ -19,7 +21,7 @@ interface Props {
 export function DesktopMore({ groups, actions, editToolbar, onClose, anchor, bar }: Props & { anchor: RefObject<HTMLElement | null>; bar: RefObject<HTMLElement | null> }) {
   return (
     <Popover label="更多動作" anchor={anchor} bar={bar} placement="below" gap={8} className="w-120" list onClose={onClose}>
-      <div data-panel="more" className="grid grid-cols-2 gap-x-1">
+      <div data-panel="more" className="grid grid-cols-2 gap-x-1 [&_button]:scroll-mb-14">
         {groupColumns(groups).map((column, index) => (
           <div key={index}>
             {column.map((group) => (
@@ -62,7 +64,6 @@ function EditToolbarItem({ action, onClose }: { action: ItemAction; onClose: () 
       icon={action.icon}
       label={action.label}
       note={action.keys}
-      accent
       dense
       onClick={() => {
         onClose()
@@ -97,11 +98,12 @@ export function MobileGroups({ groups, renderTile }: { groups: readonly ActionGr
 const KEEP_OPEN: readonly NodeActionId[] = ['moveUp', 'moveDown']
 
 export function MobileMore({ groups, actions, editToolbar, onClose }: Props) {
-  useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS })
+  const panel = useRef<HTMLDivElement>(null)
+  useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS, menu: panel })
   return (
     <>
       <div className="fixed inset-0 z-10" onClick={onClose} />
-      <div role="dialog" aria-label="更多動作" data-panel="more" className={MOBILE_PANEL}>
+      <div ref={panel} role="dialog" aria-label="更多動作" data-panel="more" className={MOBILE_PANEL}>
         <MobileGroups
           groups={groups}
           renderTile={(id) => {
@@ -110,9 +112,10 @@ export function MobileMore({ groups, actions, editToolbar, onClose }: Props) {
               <button
                 key={id}
                 type="button"
+                {...MENU_ITEM}
                 aria-label={action.label}
                 disabled={!action.enabled}
-                className={`${MOBILE_TILE} border-none bg-tile text-ink disabled:cursor-default disabled:text-faint`}
+                className={`${MOBILE_TILE} ${MARKED} border-none bg-tile text-ink disabled:cursor-default disabled:text-faint`}
                 onClick={() => {
                   if (!KEEP_OPEN.includes(id)) onClose()
                   action.run()

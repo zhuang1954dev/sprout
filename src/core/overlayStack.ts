@@ -11,11 +11,11 @@ export interface OverlayLayer {
 }
 
 /** 開啟中的各層，依開啟順序排列；按 Esc 時由後往前關閉，一次一層 */
-export function createOverlayStack() {
-  const layers: OverlayLayer[] = []
+export function createOverlayStack<Layer extends OverlayLayer>() {
+  const layers: Layer[] = []
   return {
     /** 加到最上層；回傳的函式移除這一層 */
-    push(layer: OverlayLayer): () => void {
+    push(layer: Layer): () => void {
       layers.push(layer)
       return () => {
         const index = layers.indexOf(layer)
@@ -23,7 +23,7 @@ export function createOverlayStack() {
       }
     },
     isEmpty: () => layers.length === 0,
-    top: (): OverlayLayer | undefined => layers.at(-1),
+    top: (): Layer | undefined => layers.at(-1),
     closeTop: () => layers.at(-1)?.close?.(),
     /** 快捷鍵目前有沒有作用：以最上面有指定的那一層為準 */
     allows: (action: ShortcutAction): boolean => layers.findLast((layer) => layer.shortcuts !== undefined)?.shortcuts?.includes(action) ?? false,

@@ -239,7 +239,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
 export const CONTEXT_LABELS: Record<ShortcutContext, string> = {
   node: '未編輯（已選取節點）',
   editing: '編輯中',
-  editMenu: '編輯選單',
+  editMenu: '選單',
   completion: '自動完成清單',
   template: '公式範本',
   target: '選擇目標（搬到…、統一寬度之後）',

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { EditKind } from '../core/editStep'
 import type { LatexCommand } from '../core/latexCommands'
-import { filterLatexCommands } from '../core/latexCommands'
+import { latexCompletion } from '../core/latexCommands'
 import { deleteBracketPairIn, deleteEmptyFormula, typeBracketIn, typeDollar } from '../core/latexContext'
 import type { LatexQuery, TemplateFrame, TextEdit } from '../core/latexInput'
 import { editBetween, framesAt, insertCommand, latexQueryAt, nextSlot, shiftFrames } from '../core/latexInput'
@@ -149,8 +149,8 @@ export function useLatexAssist(
       return
     }
     if (open && completion.prefix === query.prefix) return
-    const commands = filterLatexCommands(query.prefix)
-    setCompletion(commands.length > 0 ? { ...query, commands, selected: 0 } : null)
+    const list = latexCompletion(query.prefix)
+    setCompletion(list && { ...query, ...list })
   }
 
   /** 括號與 $ 補上、跳過與一起刪除；手機虛擬鍵盤的 keydown 沒有字元，所以在 beforeinput 處理 */
