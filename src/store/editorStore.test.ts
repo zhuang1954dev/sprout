@@ -1003,6 +1003,21 @@ describe('reveal', () => {
   })
 })
 
+describe('expandTo', () => {
+  it('展開上層算一步，選取與編輯狀態不變；已經看得到時不新增紀錄', () => {
+    const { store, a, a1, b } = setup()
+    store.setCollapsed(a, true)
+    store.startEditing(b)
+    const past = store.getState().history.past.length
+    store.expandTo({ kind: 'node', id: a1 })
+    expect(file(store).nodes[a].collapsed).toBe(false)
+    expect(store.getState()).toMatchObject({ selectedId: b, editingId: b })
+    expect(store.getState().history.past).toHaveLength(past + 1)
+    store.expandTo({ kind: 'node', id: a1 })
+    expect(store.getState().history.past).toHaveLength(past + 1)
+  })
+})
+
 describe('節點上限（#150）', () => {
   const tree = (children: ClipNode[] = []): ClipNode => ({
     content: [{ type: 'text', text: '節點' }],

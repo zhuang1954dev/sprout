@@ -51,8 +51,6 @@ interface Props {
   saveImage: SaveImage
   /** 進入編輯時點擊的內容位置；沒有時全選 */
   caretPos: ContentPos | null
-  /** 進入編輯時取得焦點；從搜尋跳過來時留在搜尋框 */
-  autoFocus: boolean
   /** 節點的標籤名稱：顯示在編輯器下方（節點本身），編輯器對齊內容區 */
   /** 編輯內容在節點框中的位置（扣掉標籤膠囊） */
   contentRect: Rect
@@ -66,12 +64,12 @@ interface Props {
 
 const ENTER_GUARD_MS = 600
 
-export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, autoFocus, startEditingAtEnd, contentRect, editKey, onDraft }: Props) {
+export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect, editKey, onDraft }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const [merged] = useState(() => mergeNoteLines(node.content, node.note))
-  const initial = useRef({ content: merged, caretPos, loadImage, focus: autoFocus && !isMobile() })
+  const initial = useRef({ content: merged, caretPos, loadImage, focus: !isMobile() })
   const [link, setLink] = useState<LinkTarget | null>(null)
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))

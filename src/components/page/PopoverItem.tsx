@@ -34,7 +34,7 @@ export function PopoverItem({ icon, iconColor, label, note, disabled, active, de
         </span>
       )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {note && <span className="flex-none text-13 text-subtle">{note}</span>}
+      {note && <span className="max-w-3/5 flex-none truncate text-13 text-subtle">{note}</span>}
     </button>
   )
 }

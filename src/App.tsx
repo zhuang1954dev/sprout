@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { MindMapCanvas } from './components/MindMapCanvas'
-import type { BesidePanel } from './components/MindMapCanvas'
-import type { SearchState } from './components/searchState'
-import { CLOSED_SEARCH } from './components/searchState'
+import type { BesidePanel, SearchSources } from './components/MindMapCanvas'
+import { commandAction } from './components/search/searchActions'
+import type { SearchState } from './components/search/searchState'
+import { CLOSED_SEARCH, searchInOtherCanvas } from './components/search/searchState'
 import { useNodeClipboard } from './components/nodeClipboard'
 import { SignInScreen } from './components/SignInScreen'
 import { FilesPage } from './components/files/FilesPage'
@@ -340,12 +341,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       : undefined
   const viewKey = `${fileId}:${canvasId}:${layout}`
   const canvasKey = `${fileId}:${canvasId}`
-  // 切換畫布或開啟其他檔案時清除搜尋條件
   const [search, setSearch] = useState<SearchState>(CLOSED_SEARCH)
-  const [searchFor, setSearchFor] = useState(canvasKey)
-  if (searchFor !== canvasKey) {
-    setSearchFor(canvasKey)
-    setSearch((prev) => ({ ...CLOSED_SEARCH, open: prev.open }))
+  const [searchFor, setSearchFor] = useState({ fileId, canvasId })
+  if (searchFor.fileId !== fileId || searchFor.canvasId !== canvasId) {
+    setSearchFor({ fileId, canvasId })
+    setSearch((prev) => searchInOtherCanvas(prev, searchFor.fileId === fileId))
   }
   // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
   if (maximized && (!editing || beside || editorState.connecting || search.open)) setMaximized(false)
@@ -360,7 +360,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       onToggleMaximized: () => {
         if (!maximized) {
           if (beside) closePanel()
-          setSearch((prev) => ({ ...prev, open: false }))
+          setSearch(CLOSED_SEARCH)
         }
         setMaximized(!maximized)
       },
@@ -523,6 +523,22 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         },
       ]
 
+  const searchSources: SearchSources = {
+    actions: [
+      commandAction('newCanvas', 'canvas'),
+      commandAction('newFile', 'plus'),
+      commandAction('importFile', 'importFile'),
+      commandAction('allFiles', 'folder'),
+      commandAction('fileFilter', 'filter'),
+      commandAction('currentFolderOnly', 'folderScope'),
+      commandAction('manageTags', 'tag'),
+      { id: 'settings', icon: 'gear', label: '設定', run: openSettings },
+      ...accountActions.map(({ label, run }) => ({ id: label, label, run })),
+    ],
+    listFiles: session.list,
+    onOpenFile: (id) => void openFile(id),
+  }
+
   /** 帳號選單：設定，以及切換帳號、登出或使用 Google 登入 */
   const accountMenu = [{ label: '設定', run: openSettings }, ...accountActions]
 
@@ -581,6 +597,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 actions={itemActions}
                 panelOpen={panel !== null}
                 search={search}
+                searchSources={searchSources}
                 onSearchChange={setSearch}
                 beside={beside}
                 tagInput={tagOnNode ? <NodeTagInput picker={tagPicker} /> : undefined}

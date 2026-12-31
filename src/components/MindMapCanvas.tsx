@@ -12,21 +12,27 @@ import { relationsOf } from '../core/relations'
 import type { Rect, RelationCurve } from '../core/relationPath'
 import { arrowPath, controlFrom, curvePath, nearestT, pointAt, relationCurve } from '../core/relationPath'
 import type { NodeBox } from '../core/layout'
-import type { Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
+import type { FocusViewMove, Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
 import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
 import { NodeActionBar, RelationActionBar } from './actions/ActionBar'
 import { PickPrompt } from './actions/PickPrompt'
 import type { ItemActions } from './actions/useItemActions'
 import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
+import type { FileSummary } from '../storage/storage'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
-import { defaultTagTypeId, tagTypesOf } from '../core/tagTypes'
+import { defaultTagTypeId, tagTypesOf, typeOfTag } from '../core/tagTypes'
+import type { SearchHit } from '../core/search'
 import { isSearchActive, searchCanvas } from '../core/search'
-import { SearchBar } from './SearchBar'
-import type { SearchState } from './searchState'
-import { CLOSED_SEARCH } from './searchState'
+import { canvasSearchActions } from './search/searchActions'
+import type { SearchAction } from './search/searchActions'
+import { SearchBox } from './search/SearchBox'
+import { rowIdOf, searchRows } from './search/searchRows'
+import { useSearchFiles } from './search/useSearchFiles'
+import type { SearchState } from './search/searchState'
+import { CLOSED_SEARCH } from './search/searchState'
 import { TagChips } from './TagChips'
 import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
@@ -57,6 +63,7 @@ import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
 import { mergeLabelNote, mergeNoteLines } from '../core/noteLines'
+import { useElementSize } from './useElementSize'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
 import { useShortcutCommand } from './shortcutCommands'
@@ -104,9 +111,16 @@ const BESIDE_MARGIN = 12
 const BAR_PANEL_GAP = 12
 /** 手機底部的動作列或輸入框蓋住畫布的高度 */
 const MOBILE_BOTTOM_RESERVE = 88
-/** 下方中間（手機為底部）的位置：動作列、點選提示共用 */
+/** 清單下方的輸入框、間距與邊距的高度 */
+const SEARCH_BOX_RESERVE = 72
+/** 電腦：輸入框的寬度（使用中較寬）、與畫布邊緣的距離、與縮放按鈕的間距 */
+const BOX_WIDTH = 380
+const BOX_OPEN_WIDTH = 520
+const BOX_MARGIN = 16
+const BOX_GAP = 12
+/** 下方的輸入框與點選提示、手機底部的動作列；電腦的左右位置另外計算 */
 const BOTTOM_SLOT =
-  'mind-controls absolute bottom-4 left-1/2 z-4 w-95 max-w-[calc(100%-(--spacing(8)))] -translate-x-1/2 cursor-default mobile:inset-x-3 mobile:bottom-[calc(--spacing(4.5)+env(safe-area-inset-bottom))] mobile:w-auto mobile:max-w-none mobile:translate-x-0'
+  'mind-controls absolute bottom-4 z-6 cursor-default mobile:inset-x-3 mobile:bottom-[calc(--spacing(4.5)+env(safe-area-inset-bottom))]'
 /** 拖曳時分支上下的容許範圍（螢幕座標） */
 const DROP_MARGIN = 32
 /** 拖曳時沒有子節點的節點，往子節點方向的有效距離（螢幕座標） */
@@ -165,6 +179,12 @@ export interface BesidePanel {
   render: (style: CSSProperties) => ReactNode
 }
 
+export interface SearchSources {
+  actions: readonly SearchAction[]
+  listFiles: () => Promise<FileSummary[]>
+  onOpenFile: (id: string) => void
+}
+
 interface Props {
   store: EditorStore
   loadImage: LoadImage
@@ -179,6 +199,8 @@ interface Props {
   /** 樣式或標籤開啟中：手機底部的動作列換成面板 */
   panelOpen: boolean
   search: SearchState
+  /** 輸入框可以執行的其他動作，以及可以開啟的檔案 */
+  searchSources: SearchSources
   onSearchChange: Dispatch<SetStateAction<SearchState>>
   /** 顯示在選取的節點或關聯線旁邊的面板；沒有選取，或正在拖曳、點選目標時不顯示 */
   beside?: BesidePanel
@@ -186,7 +208,7 @@ interface Props {
   tagInput?: ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, onSearchChange, beside, tagInput }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, searchSources, onSearchChange, beside, tagInput }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
@@ -210,8 +232,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   }
   /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
-  /** 從搜尋跳轉而直接編輯的項目：焦點留在搜尋框 */
-  const [searchedId, setSearchedId] = useState<string | null>(null)
   const editKey = editPos && editPos.id === state.editingId ? `${editPos.id}:${editPos.session}` : state.editingId
   /** 編輯框目前的原始碼；key 為所屬的那次編輯 */
   const [editDraft, setEditDraft] = useState<{ key: string; content: Segment[] } | null>(null)
@@ -235,7 +255,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return { ...frame.size, margin: frame.margin }
     })
   }, [canvas, measure, editingNode, editingContent, tagsOfNode])
-  const searching = isSearchActive(search.query)
+  const searching = search.open && isSearchActive(search.query)
   // 搜尋結果依全部展開時的版面排序
   const hits = useMemo(() => {
     if (!searching) return []
@@ -243,11 +263,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return searchCanvas(canvas, search.query, computeLayout({ ...canvas, nodes }, measure))
   }, [canvas, measure, search.query, searching])
   const hitIds = useMemo(() => new Set(hits.map((hit) => hit.id)), [hits])
-  const hitIndex = hits.findIndex((hit) => hit.id === search.currentId)
-  const dimmed = (id: string) => searching && !hitIds.has(id)
-  const currentHit = hitIndex >= 0 ? search.currentId : null
+  /** 沒有符合的項目變淡；正在編輯的節點除外 */
+  const dimmed = (id: string) => searching && !hitIds.has(id) && id !== state.editingId
   const keys = useShortcutKeys()
-  const searchTitle = withKey('搜尋', keys, 'search')
   const containerRef = useRef<HTMLDivElement>(null)
   const pointersRef = useRef(new Map<number, Point>())
   const gestureRef = useRef<Gesture | null>(null)
@@ -340,7 +358,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const node = currentCanvas(store.getState()).nodes[id]
     if (!node) return
     cancelPreview()
-    setSearchedId(null)
     setEditPos((prev) => ({ id, pos: { segment: mergeNoteLines(node.content, node.note).length, offset: 0 }, session: (prev?.session ?? 0) + 1 }))
     store.startEditing(id)
   }
@@ -380,7 +397,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
       const current = store.getState().session
       if (current?.target.kind === 'relation' && current.target.id === id) return
-      setSearchedId(null)
       commitEditing()
       store.startEditingRelation(id)
     },
@@ -409,22 +425,30 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     () => onSearchChange((prev) => ({ ...prev, open: true, focusRequest: prev.focusRequest + 1 })),
     [onSearchChange],
   )
-  const jumpSearch = (offset: 1 | -1) => {
-    if (hits.length === 0) return
-    const next = hitIndex < 0 ? (offset > 0 ? 0 : hits.length - 1) : (hitIndex + offset + hits.length) % hits.length
-    onSearchChange((prev) => ({ ...prev, currentId: hits[next].id }))
-    if (!store.getState().session) {
-      store.reveal(hits[next])
+  /** 跳到符合的項目：未編輯時選取；編輯中只移動畫面，結束搜尋後才換成編輯它 */
+  const visitHit = (hit: SearchHit) => {
+    onSearchChange((prev) => ({ ...prev, activeRow: rowIdOf(hit), visitedId: hit.id, jump: prev.jump + 1 }))
+    if (store.getState().session) {
+      saveEditing()
+      store.expandTo(hit)
+    } else store.reveal(hit)
+  }
+  const stepHit = (offset: 1 | -1) => {
+    if (hits.length > 0) visitHit(hits[(hitIndex + offset + hits.length) % hits.length])
+  }
+  const closeSearch = () => {
+    const found = hits.find((hit) => hit.id === search.visitedId)
+    onSearchChange(CLOSED_SEARCH)
+    const editing = store.getState().session
+    if (!editing) return
+    if (!found || found.id === editing.target.id) {
+      focusEditing()
       return
     }
-    // 編輯中：保存目前的內容後改編輯找到的項目，焦點留在搜尋框
-    const { kind, id } = hits[next]
-    if (store.getState().session?.target.id === id) return
     commitEditing()
-    store.reveal(hits[next])
-    if (kind === 'node') startEditingAtEnd(id)
-    else startLabelEditing(id)
-    setSearchedId(id)
+    store.reveal(found)
+    if (found.kind === 'node') startEditingAtEnd(found.id)
+    else startLabelEditing(found.id)
   }
 
   /** 統一寬度的「完成」：選取的節點與點選的節點固定為其中最寬的寬度 */
@@ -457,6 +481,25 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   const percent = Math.round(viewport.scale * 100)
 
+  const searchFiles = useSearchFiles(searchSources.listFiles, search.open, currentFile(state).id)
+  const rows = searching
+    ? searchRows({
+        canvas,
+        query: search.query,
+        hits,
+        actions: [
+          ...canvasSearchActions(store, state, actions, { max: viewport.scale >= MAX_SCALE, min: viewport.scale <= MIN_SCALE }),
+          ...searchSources.actions,
+        ],
+        files: searchFiles,
+        onOpenFile: searchSources.onOpenFile,
+      })
+    : []
+  const activeRow = rows.find((row) => row.id === search.activeRow) ?? rows.find((row) => !row.disabled)
+  /** 目前的節點或關聯線；清單收合時從第一個開始 */
+  const currentHit = activeRow?.hit ?? (search.expanded ? undefined : hits[0])
+  const hitIndex = currentHit ? hits.findIndex((hit) => hit.id === currentHit.id) : -1
+
   const zoomStep = (factor: number) => {
     const el = containerRef.current
     if (!el) return
@@ -466,7 +509,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   useShortcutCommand('centerView', center)
   useShortcutCommand('tagFilter', () =>
-    onSearchChange((prev) => ({ ...prev, open: true, tagMenuRequest: prev.tagMenuRequest + 1 })),
+    onSearchChange((prev) => ({ ...prev, open: true, tagMenu: true })),
   )
   useShortcutCommand('zoomIn', () => {
     if (viewport.scale >= MAX_SCALE) return false
@@ -530,7 +573,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 可見區域：扣掉手機底部的動作列、面板與鍵盤 */
   const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
-  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean } | null>(null)
+  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove } | null>(null)
 
   // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
   const currentId = editingId ?? (moving ? moveTargetId : null) ?? selectedId
@@ -540,7 +583,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [centeredKey, setCenteredKey] = useState<string | null | undefined>(undefined)
   if (size.width > 0 && currentKey !== centeredKey) {
     setCenteredKey(currentKey)
-    if (currentBox && centeredKey !== undefined) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
+    if (currentBox && centeredKey !== undefined && !(search.open && currentId === currentHit?.id)) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
   }
 
   // 跳轉連結後把目標節點移到畫面中央
@@ -558,11 +601,29 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   if (focusId === null && centeredFocus !== null) setCenteredFocus(null)
   if (focusId !== null && focusId !== centeredFocus && focusBox && size.width > 0) {
     setCenteredFocus(focusId)
-    setCenterRequest({ box: focusBox, visible, selecting: false, editing: false })
+    if (!search.open || focusId !== currentHit?.id) setCenterRequest({ box: focusBox, visible, selecting: false, editing: false })
   }
   useEffect(() => {
     if (centeredFocus !== null) store.clearFocus()
   }, [centeredFocus, store])
+
+  // 搜尋：目前的項目移到畫面中央；清單展開時移到清單上方空間的中央
+  const [listRef, listSize] = useElementSize()
+  const currentAt = currentHit && positionOf(currentHit.id)
+  const searchCover = search.expanded && listSize ? listSize.height + SEARCH_BOX_RESERVE : isMobile() ? MOBILE_BOTTOM_RESERVE : 0
+  const searchKey =
+    currentHit && currentAt && size.width > 0 && !(search.expanded && !listSize)
+      ? `${currentHit.id}:${search.jump}:${searchCover}:${size.width}x${size.height}`
+      : null
+  const [centeredSearch, setCenteredSearch] = useState<string | null>(null)
+  if (searchKey !== centeredSearch) {
+    setCenteredSearch(searchKey)
+    if (searchKey && currentAt) {
+      const box = boxes[currentHit!.id] ?? { ...currentAt, width: 0, height: 0 }
+      const area = { width: size.width, height: Math.max(0, size.height - searchCover) }
+      setCenterRequest({ box, visible: area, selecting: false, editing: false, move: 'center' })
+    }
+  }
 
   // 點選節點後等雙擊的時間過去才置中，避免第二下點到移走的位置
   useEffect(() => {
@@ -572,7 +633,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const run = () => {
       const from = viewportRef.current
       const to = focusViewport(from, centerRequest.box, centerRequest.visible, {
-        move: motion.focusMove,
+        move: centerRequest.move ?? motion.focusMove,
         margin: VISIBLE_MARGIN,
         scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
       })
@@ -694,6 +755,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const target = e.target as Element
     if (target.closest('.mind-toggle, .mind-editor, .mind-controls, .mind-relation, .mind-note-icon, .mind-note-box')) return
     suppressClickRef.current = false
+    // 搜尋中點畫布：收起鍵盤；還沒輸入時結束搜尋
+    if (search.open && document.activeElement instanceof HTMLInputElement && (isMobile() || !searching)) document.activeElement.blur()
     const pointers = pointersRef.current
     const handle = target.closest<SVGElement>('.mind-relation-handle')
     const label = target.closest<HTMLElement>('.mind-relation-label')
@@ -842,7 +905,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const startEditingAt = (id: string, e: { clientX: number; clientY: number; currentTarget: Element }) => {
     const pos = e.currentTarget instanceof HTMLElement ? contentPosAt(e.currentTarget, e.clientX, e.clientY) : null
     cancelPreview()
-    setSearchedId(null)
     commitEditing()
     setEditPos((prev) => ({ id, pos, session: (prev?.session ?? 0) + 1 }))
     store.startEditing(id)
@@ -951,8 +1013,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
       : drop?.nodeId === id
         ? ' opacity-50 outline-2 outline-offset-2 outline-dashed outline-muted'
-        : id === currentHit
-          ? ' outline-3 outline-offset-2 outline-warn-line'
+        : id === currentHit?.id
+          ? ' outline-3 outline-offset-2 outline-accent'
+          : hitIds.has(id)
+            ? ' outline-1 outline-accent'
           : (moving && id === moveTargetId) || widthPicks?.includes(id)
             ? ' outline-2 outline-offset-3 outline-dashed outline-accent'
             : id === selectedId
@@ -1013,13 +1077,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {shapes.map(({ relation, curve, d, selected }) => {
         // 自訂顏色時選取仍用原本的顏色，以加粗與把手表示選取
         const { color, arrow = 'target', lineStyle = 'dashed' } = relation.style
-        const stroke = color ? '' : selected ? 'stroke-accent' : 'stroke-muted'
-        const fill = color ? '' : selected ? 'fill-accent' : 'fill-muted'
+        const current = relation.id === currentHit?.id
+        const marked = selected || hitIds.has(relation.id)
+        const stroke = color ? '' : marked ? 'stroke-accent' : 'stroke-muted'
+        const fill = color ? '' : marked ? 'fill-accent' : 'fill-muted'
         const dash = DASH[lineStyle]
         return (
           <g key={relation.id} data-relation-id={relation.id} className={dimmed(relation.id) ? 'opacity-30' : undefined}>
             <path
-              className={`fill-none ${stroke} ${selected ? 'stroke-3' : 'stroke-2'}`}
+              className={`fill-none ${stroke} ${current ? 'stroke-5' : selected ? 'stroke-3' : 'stroke-2'}`}
               style={{ stroke: color, strokeDasharray: dash, strokeLinecap: lineStyle === 'dotted' ? 'round' : undefined }}
               d={d}
             />
@@ -1071,14 +1137,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       ? [boxes[selectedShape.relation.sourceId], boxes[selectedShape.relation.targetId]]
       : []
 
-  const [barSize, setBarSize] = useState<{ width: number; height: number } | null>(null)
-  const measureBar = useCallback((el: HTMLDivElement | null) => {
-    if (!el) return
-    const observer = new ResizeObserver(() => setBarSize({ width: el.offsetWidth, height: el.offsetHeight }))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  const barShown = (selectedBox !== undefined || selectedShape !== undefined) && !picking && !dragging && size.width > 0
+  const [measureBar, barSize] = useElementSize()
+  /** 搜尋中選取節點時不顯示，結束搜尋後才出現 */
+  const barShown = (selectedBox !== undefined || selectedShape !== undefined) && !picking && !dragging && !search.open && size.width > 0
   /** 電腦動作列的位置：節點上方（避開子節點）、關聯線旁邊；項目完全移出畫面時不顯示 */
   const barRect = (): Rect | null => {
     if (!barShown || !barSize || isMobile()) return null
@@ -1143,6 +1204,23 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return { left: at.x, top: at.y, width: panel.width, maxHeight: bottom - at.y }
   }
   const besideAt = besideStyle()
+  const [measureZoom, zoomSize] = useElementSize()
+  /** 電腦下方的位置：在畫布中間，不蓋住左下角的縮放按鈕；放不下時縮成按鈕，使用中則蓋住縮放按鈕 */
+  const slotPlace = (): { compact: boolean; style?: CSSProperties } => {
+    if (isMobile()) return { compact: false }
+    const start = BOX_MARGIN + (zoomSize?.width ?? 0) + BOX_GAP
+    const room = size.width - BOX_MARGIN - start
+    const want = search.open && !picking ? BOX_OPEN_WIDTH : BOX_WIDTH
+    if (room >= BOX_WIDTH) {
+      const width = Math.min(want, room)
+      return { compact: false, style: { width, left: Math.min(Math.max(start, (size.width - width) / 2), size.width - BOX_MARGIN - width) } }
+    }
+    if (search.open || picking) return { compact: true, style: { left: BOX_MARGIN, width: Math.min(want, size.width - BOX_MARGIN * 2) } }
+    return { compact: true, style: { left: start } }
+  }
+  const slot = slotPlace()
+  /** 手機底部依序為點選提示、面板、動作列、輸入框，一次只顯示一種 */
+  const boxShown = !picking && (!isMobile() || search.open || (!panelOpen && !barShown && !session))
   const relationOverlay = (
     <>
       {shapes.map(({ relation, curve }) => {
@@ -1157,7 +1235,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             data-relation-id={relation.id}
             className={`mind-relation-label absolute flex -translate-x-1/2 cursor-pointer flex-col rounded-sm bg-surface px-1 text-13 leading-5 ${
               relation.id === selectedRelationId ? 'text-accent-strong' : 'text-muted'
-            }${relation.id === currentHit ? ' outline-3 outline-offset-1 outline-warn-line' : dimmed(relation.id) ? ' opacity-30' : ''}`}
+            }${dimmed(relation.id) ? ' opacity-30' : ''}`}
             style={{ left: at.x, top: at.y - RELATION_LABEL_HEIGHT / 2 }}
             onDoubleClick={() => {
               if (!store.getState().connecting) startLabelEditing(relation.id)
@@ -1186,7 +1264,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           </div>
         )
       })}
-      {selectedShape && labelEditId === null && (
+      {selectedShape && labelEditId === null && !search.open && (
         <svg {...layerProps}>
           {(['source', 'target'] as const).map((end) => {
             const { curve, relation } = selectedShape
@@ -1220,7 +1298,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               key={labelSession}
               label={shape.relation.label}
               at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
-              autoFocus={searchedId !== labelEditId}
               onFinish={commitEditing}
             />
           )
@@ -1246,7 +1323,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         className="absolute top-0 left-0 origin-top-left"
         style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})` }}
       >
-        <svg className="pointer-events-none absolute top-0 left-0 h-px w-px overflow-visible">
+        <svg className={`pointer-events-none absolute top-0 left-0 h-px w-px overflow-visible${searching ? ' opacity-30' : ''}`}>
           {Object.entries(boxes).map(([id, box]) => {
             const parentId = canvas.nodes[id].parentId
             return parentId ? <path key={id} className="fill-none stroke-faint stroke-2" d={edgePath(boxes[parentId], box)} /> : null
@@ -1357,13 +1434,17 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             loadImage={loadImage}
             saveImage={saveImage}
             caretPos={editPos?.id === editingId ? editPos.pos : null}
-            autoFocus={searchedId !== editingId}
             contentRect={frameOf(canvas.nodes[editingId]).content}
             startEditingAtEnd={startEditingAtEnd}
           />
         )}
       </div>
-      <div className="mind-controls absolute right-4 bottom-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line-soft bg-white p-0.75 text-13 text-icon shadow-controls mobile:right-3 mobile:bottom-24 mobile:p-0">
+      <div
+        ref={measureZoom}
+        className={`mind-controls absolute bottom-4 left-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line bg-white p-1 text-13 text-icon shadow-panel mobile:right-3 mobile:bottom-24 mobile:left-auto mobile:p-0 ${
+          search.open || panelOpen ? 'mobile:hidden' : ''
+        }`}
+      >
         <button
           type="button"
           aria-label="縮小"
@@ -1399,33 +1480,24 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           <span className="hidden mobile:inline">{percent}%</span>
         </button>
       </div>
-      {search.open ? (
-        <SearchBar
-          query={search.query}
-          tags={sortedTags(currentFile(state))}
-          count={searching ? hits.length : null}
-          index={hitIndex >= 0 ? hitIndex : null}
-          focusRequest={search.focusRequest}
-          tagMenuRequest={search.tagMenuRequest}
-          onQueryChange={(query) => onSearchChange((prev) => ({ ...prev, query }))}
-          onNext={() => jumpSearch(1)}
-          onPrev={() => jumpSearch(-1)}
-          onClose={() => {
-            onSearchChange(CLOSED_SEARCH)
-            if (session) focusEditing()
-          }}
+      {boxShown && (
+        <SearchBox
+          store={store}
+          search={search}
+          onSearchChange={onSearchChange}
+          rows={rows}
+          activeRow={activeRow?.id ?? null}
+          count={hits.length}
+          index={hitIndex}
+          tags={sortedTags(currentFile(state)).map((tag) => ({ tag, style: typeOfTag(tagSource, tag).style }))}
+          compact={slot.compact}
+          onVisit={visitHit}
+          onStep={stepHit}
+          onClose={closeSearch}
+          listRef={listRef}
+          className={BOTTOM_SLOT}
+          style={slot.style}
         />
-      ) : (
-        <button
-          type="button"
-          aria-label="搜尋"
-          title={searchTitle}
-          className="mind-controls absolute top-3 right-3 flex size-10 cursor-pointer items-center justify-center rounded-xl border border-line-soft bg-white p-0 text-icon shadow-controls hover:bg-hover mobile:top-2 mobile:right-2"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={openSearch}
-        >
-          <Icon name="search" size={18} />
-        </button>
       )}
       {barShown && !isMobile() && (
         <div
@@ -1440,7 +1512,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         <div className={BOTTOM_SLOT}>{selectedBox ? <NodeActionBar actions={actions} /> : <RelationActionBar actions={actions} />}</div>
       )}
       {picking && (
-        <div className={BOTTOM_SLOT}>
+        <div className={BOTTOM_SLOT} style={slot.style}>
           {connecting && <PickPrompt text="點選要連到的節點" onCancel={store.cancelConnecting} />}
           {moving && <PickPrompt text="點選要搬到的節點" onCancel={store.cancelMoving} />}
           {widthPicks && (

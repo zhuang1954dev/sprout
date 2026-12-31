@@ -180,6 +180,8 @@ export interface EditorStore {
   goTo(target: CanvasTarget): GoToResult
   /** 跳到目前畫布的節點或關聯線：被收合隱藏時展開上層（算一步），選取並要求置中 */
   reveal(target: NoteTarget): void
+  /** 展開隱藏節點或關聯線的上層（算一步），選取與編輯狀態不變 */
+  expandTo(target: NoteTarget): void
   clearFocus(): void
   undo(): void
   redo(): void
@@ -420,6 +422,13 @@ export function createEditorStore(
       : state.selectedId
         ? { kind: 'node', id: state.selectedId }
         : null
+
+  /** 展開節點或關聯線兩端的所有上層；已經看得到或不存在時不變 */
+  const expandedTo = (current: Canvas, target: NoteTarget): Canvas => {
+    const relation = target.kind === 'relation' ? relationsOf(current)[target.id] : undefined
+    const ends = relation ? [relation.sourceId, relation.targetId] : target.kind === 'node' ? [target.id] : []
+    return ends.reduce((result, id) => ops.expandAncestors(result, id), current)
+  }
 
   const commitNoteDisplay = (next: Canvas) => {
     if (next === canvas()) return
@@ -934,8 +943,7 @@ export function createEditorStore(
       const current = canvas()
       const relation = target.kind === 'relation' ? relationsOf(current)[target.id] : undefined
       if (target.kind === 'node' ? !current.nodes[target.id] : !relation) return
-      const ends = relation ? [relation.sourceId, relation.targetId] : [target.id]
-      const expanded = ends.reduce((result, id) => ops.expandAncestors(result, id), current)
+      const expanded = expandedTo(current, target)
       const selectedId = relation ? null : target.id
       const selectedRelationId = relation ? relation.id : null
       if (expanded === current) {
@@ -953,6 +961,9 @@ export function createEditorStore(
         editingId: null,
         focusId: target.id,
       })
+    },
+    expandTo(target) {
+      commitNoteDisplay(expandedTo(canvas(), target))
     },
     clearFocus() {
       if (state.focusId !== null) setState({ ...state, focusId: null })
