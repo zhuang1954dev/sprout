@@ -1,6 +1,7 @@
 import { sameFolder } from '../core/folders'
 import { sameFile } from '../core/mergeFile'
 import type { Folder, MindFile } from '../core/model'
+import type { ToolbarLayouts } from '../core/actionLayout'
 import type { AnimationSettings } from '../core/animation'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import type { Palette } from '../core/palette'
@@ -20,6 +21,7 @@ import type {
   ShortcutSettingsStorage,
   SyncRecord,
   SyncStorage,
+  ToolbarStorage,
 } from './storage'
 
 const DB_NAME = 'sprout'
@@ -37,6 +39,7 @@ const SHORTCUTS = 'shortcuts'
 const PALETTE = 'palette'
 const NOTE_TYPES = 'noteTypes'
 const ANIMATION = 'animation'
+const TOOLBAR = 'toolbar'
 
 function result<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -93,7 +96,7 @@ function removeFile(t: IDBTransaction, id: string) {
 export function createIndexedDbStorage(
   factory: IDBFactory = indexedDB,
   name: string = DB_NAME,
-): MindStorage & FolderStorage & FolderSyncStorage & SyncStorage & LastSessionStorage & ShortcutSettingsStorage & PaletteStorage & NoteTypeStorage & AnimationStorage {
+): MindStorage & FolderStorage & FolderSyncStorage & SyncStorage & LastSessionStorage & ShortcutSettingsStorage & PaletteStorage & NoteTypeStorage & AnimationStorage & ToolbarStorage {
   let database: Promise<IDBDatabase> | null = null
   const db = () => (database ??= openDatabase(factory, name))
 
@@ -206,6 +209,8 @@ export function createIndexedDbStorage(
     savePalette: (palette) => write([META], (t) => t.objectStore(META).put(palette, PALETTE)),
     getAnimation: () => read<AnimationSettings | undefined>(META, (s) => s.get(ANIMATION)),
     saveAnimation: (settings) => write([META], (t) => t.objectStore(META).put(settings, ANIMATION)),
+    getToolbar: () => read<ToolbarLayouts | undefined>(META, (s) => s.get(TOOLBAR)),
+    saveToolbar: (layouts) => write([META], (t) => t.objectStore(META).put(layouts, TOOLBAR)),
     getNoteTypes: () => read<NoteTypeSettings | undefined>(META, (s) => s.get(NOTE_TYPES)),
     saveNoteTypes: (settings) => write([META], (t) => t.objectStore(META).put(settings, NOTE_TYPES)),
   }

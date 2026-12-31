@@ -45,6 +45,52 @@ export const DEFAULT_ACTION_BAR: Record<ActionDevice, readonly NodeActionId[]> =
   mobile: ['edit', 'addChild', 'addSibling', 'style', 'collapse'],
 }
 
+/** 一種裝置的排列；updatedAt 為 0 表示還沒調整過 */
+export interface BarLayout {
+  actions: readonly NodeActionId[]
+  updatedAt: number
+}
+
+/** 電腦與手機各一份排列，修改時間分開記錄（ADR 0018） */
+export type ToolbarLayouts = Record<ActionDevice, BarLayout>
+
+export const DEFAULT_TOOLBAR: ToolbarLayouts = {
+  desktop: { actions: DEFAULT_ACTION_BAR.desktop, updatedAt: 0 },
+  mobile: { actions: DEFAULT_ACTION_BAR.mobile, updatedAt: 0 },
+}
+
+const ALL_ACTIONS = new Set<unknown>(ACTION_GROUPS.flatMap(({ actions }) => actions))
+
+function parseBar(value: unknown): BarLayout | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { actions, updatedAt } = value as Record<string, unknown>
+  if (!Array.isArray(actions) || typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return undefined
+  return { actions: [...new Set(actions)].filter((id): id is NodeActionId => ALL_ACTIONS.has(id)), updatedAt }
+}
+
+/** 驗證儲存的排列：不認得或重複的動作略過，結構不符的那一份改用預設；兩份都不符時回傳 undefined */
+export function parseToolbar(value: unknown): ToolbarLayouts | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const desktop = parseBar((value as Record<string, unknown>).desktop)
+  const mobile = parseBar((value as Record<string, unknown>).mobile)
+  if (!desktop && !mobile) return undefined
+  return { desktop: desktop ?? DEFAULT_TOOLBAR.desktop, mobile: mobile ?? DEFAULT_TOOLBAR.mobile }
+}
+
+/** 電腦與手機分開比對，各自以修改時間較晚的為準；base 都較新（或相同）時回傳 base 本身 */
+export function mergeToolbar(base: ToolbarLayouts, other: ToolbarLayouts): ToolbarLayouts {
+  const desktop = other.desktop.updatedAt > base.desktop.updatedAt ? other.desktop : base.desktop
+  const mobile = other.mobile.updatedAt > base.mobile.updatedAt ? other.mobile : base.mobile
+  return desktop === base.desktop && mobile === base.mobile ? base : { desktop, mobile }
+}
+
+/** 更換一種裝置的排列；排列相同時回傳原本的設定 */
+export function setBar(layouts: ToolbarLayouts, device: ActionDevice, actions: readonly NodeActionId[], now: number): ToolbarLayouts {
+  const current = layouts[device].actions
+  if (current.length === actions.length && current.every((id, i) => id === actions[i])) return layouts
+  return { ...layouts, [device]: { actions, updatedAt: now } }
+}
+
 /** 「⋯」的內容：沒有放在動作列上的動作，沒有動作的分組不列出 */
 export function moreGroups(bar: readonly NodeActionId[]): ActionGroup[] {
   return ACTION_GROUPS.map(({ name, actions }) => ({ name, actions: actions.filter((id) => !bar.includes(id)) })).filter(

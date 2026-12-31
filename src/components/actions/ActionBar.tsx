@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { NodeActionId } from '../../core/actionLayout'
-import { DEFAULT_ACTION_BAR, moreGroups } from '../../core/actionLayout'
+import { moreGroups } from '../../core/actionLayout'
 import { isMobile } from '../mobile'
 import { ActionButton } from '../page/ActionButton'
 import { DesktopMore, MobileMore } from './MoreActions'
+import { useToolbar } from './toolbarContext'
 import type { ItemAction, ItemActions } from './useItemActions'
 
 /** 滑鼠停留時的說明：附上目前設定的按鍵 */
@@ -55,7 +55,7 @@ export function NodeActionBar({ actions }: { actions: ItemActions }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const mobile = isMobile()
-  const ids: readonly NodeActionId[] = DEFAULT_ACTION_BAR[mobile ? 'mobile' : 'desktop']
+  const ids = useToolbar()[mobile ? 'mobile' : 'desktop'].actions
   /** 樣式、標籤或手機的「更多」開著時，標示改到那一個按鈕 */
   const marked = actions.node.style.pressed || actions.node.tag.pressed || (mobile && open)
   const buttons = ids.map((id) => <BarButton key={id} action={actions.node[id]} primary={id === 'edit' && !marked} onRun={close} />)

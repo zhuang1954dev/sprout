@@ -47,6 +47,7 @@ import { ManageTagsPage } from './components/tags/manage/ManageTagsPage'
 import { useTagPicker } from './components/tags/useTagPicker'
 import type { Panel } from './components/actions/useItemActions'
 import { useItemActions } from './components/actions/useItemActions'
+import { ToolbarStoreContext } from './components/actions/toolbarContext'
 import { useShortcutCommand } from './components/shortcutCommands'
 import { ToastHost } from './components/ToastHost'
 import { showToast } from './components/toast'
@@ -70,6 +71,7 @@ import {
   createFirestorePaletteRemote,
   createFirestoreRemote,
   createFirestoreShortcutRemote,
+  createFirestoreToolbarRemote,
 } from './sync/firestoreRemote'
 import { createFolderSync } from './sync/folderSync'
 import { createFolderSession } from './store/folderSession'
@@ -80,8 +82,10 @@ import { parseNoteTypeSettings } from './core/noteTypes'
 import { createNoteTypeStore } from './store/noteTypeStore'
 import { createAnimationStore } from './store/animationStore'
 import { createPaletteStore } from './store/paletteStore'
+import { createToolbarStore } from './store/toolbarStore'
 import { newTagColors } from './core/tags'
 import { connectShortcutSync } from './sync/shortcutSync'
+import { connectToolbarSync } from './sync/toolbarSync'
 import { createSyncEngine } from './sync/syncEngine'
 import { FONT_FAMILY } from './components/nodeAppearance'
 import { useVisualViewport } from './components/useVisualViewport'
@@ -111,6 +115,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [palette] = useState(() => createPaletteStore(local))
   const [noteTypes] = useState(() => createNoteTypeStore(local))
   const [animation] = useState(() => createAnimationStore(local))
+  const [toolbar] = useState(() => createToolbarStore(local))
   const [store] = useState(() =>
     createEditorStore(newFile(), {
       onNodeLimit: () => showToast(NODE_LIMIT_TEXT),
@@ -467,6 +472,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [noteTypes, uid])
 
   useEffect(() => {
+    void toolbar.load().catch(() => undefined)
+    if (!uid) return
+    return connectToolbarSync(toolbar, createFirestoreToolbarRemote(firestore, uid))
+  }, [toolbar, uid])
+
+  useEffect(() => {
     const notice = noticeRef.current
     if (status !== 'ready' || !notice) return
     noticeRef.current = null
@@ -577,6 +588,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       <AnimationStoreContext value={animation}>
       <PaletteStoreContext value={palette}>
       <NoteTypeStoreContext value={noteTypes}>
+      <ToolbarStoreContext value={toolbar}>
         {status === 'ready' && (
         <div className="contents" inert={pageOpen}>
         <div className="relative flex min-w-0 flex-1 bg-surface">
@@ -733,6 +745,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             />
           </div>
         )}
+      </ToolbarStoreContext>
       </NoteTypeStoreContext>
       </PaletteStoreContext>
       </AnimationStoreContext>
