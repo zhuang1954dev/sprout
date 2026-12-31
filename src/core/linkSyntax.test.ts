@@ -10,6 +10,7 @@ import {
   insertUrlAt,
   parseCanvasLink,
   remapCanvasLinks,
+  sourceLinkLabel,
   unescapeLinkLabel,
 } from './linkSyntax'
 
@@ -49,6 +50,16 @@ describe('findLinkAt', () => {
 
   it('不合法的網址不算連結', () => {
     expect(findLinkAt('[a](ftp://x)', 1, 1)).toBeNull()
+  })
+})
+
+describe('sourceLinkLabel', () => {
+  it('保留行內格式與已有的跳脫，跳脫 ]、$ 與最後的 \\', () => {
+    expect(sourceLinkLabel(' **重點**說明 ')).toBe('**重點**說明')
+    expect(sourceLinkLabel('a\\]b')).toBe('a\\]b')
+    expect(sourceLinkLabel('[1] `x`')).toBe('[1\\] `x`')
+    expect(sourceLinkLabel('$a^2$ \\$5')).toBe('\\$a^2\\$ \\$5')
+    expect(sourceLinkLabel('a\\')).toBe('a\\\\')
   })
 })
 

@@ -4,7 +4,7 @@ import { MindMapCanvas } from './components/MindMapCanvas'
 import type { BesidePanel, SearchSources } from './components/MindMapCanvas'
 import { commandAction } from './components/search/searchActions'
 import type { SearchState } from './components/search/searchState'
-import { CLOSED_SEARCH, searchInOtherCanvas } from './components/search/searchState'
+import { CLOSED_SEARCH, searchInOtherCanvas, withClosed } from './components/search/searchState'
 import { useNodeClipboard } from './components/nodeClipboard'
 import { SignInScreen } from './components/SignInScreen'
 import { FilesPage } from './components/files/FilesPage'
@@ -373,7 +373,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     setSearch((prev) => searchInOtherCanvas(prev, searchFor.fileId === fileId))
   }
   // 「連結節點」只在原本的編輯中有作用
-  if (search.link && (!panelShown || search.link.owner !== editSession)) setSearch(CLOSED_SEARCH)
+  if (search.link && (!panelShown || search.link.owner !== editSession)) setSearch(withClosed)
   const linking = search.link !== null
   // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
   if (maximized && (!panelShown || beside || editorState.connecting || search.open)) setMaximized(false)
@@ -388,7 +388,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       onToggleMaximized: () => {
         if (!maximized) {
           if (beside) closePanel()
-          setSearch(CLOSED_SEARCH)
+          setSearch(withClosed)
         }
         setMaximized(!maximized)
       },

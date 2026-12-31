@@ -28,7 +28,7 @@ import { currentCanvas, currentFile, currentLive } from '../store/editorStore'
 import { sortedTags, styledNodeTags } from '../core/tags'
 import { defaultTagTypeId, tagTypesOf, typeOfTag } from '../core/tagTypes'
 import type { CanvasTarget } from '../core/linkSyntax'
-import { canvasLinkUrl, formatLink, parseCanvasLink } from '../core/linkSyntax'
+import { canvasLinkUrl, formatLink, parseCanvasLink, sourceLinkLabel } from '../core/linkSyntax'
 import type { HitDescription, SearchHit } from '../core/search'
 import { describeNode, isSearchActive, searchCanvas } from '../core/search'
 import { canvasSearchActions } from './search/searchActions'
@@ -38,7 +38,7 @@ import { SearchBox } from './search/SearchBox'
 import { linkRows, rowIdOf, searchRows } from './search/searchRows'
 import { useSearchFiles } from './search/useSearchFiles'
 import type { SearchState } from './search/searchState'
-import { CLOSED_SEARCH, withLinkPick } from './search/searchState'
+import { withClosed, withLinkPick } from './search/searchState'
 import { TagChips } from './TagChips'
 import { inputTag } from './tags/inputTag'
 import { useEditorState } from '../store/useEditor'
@@ -443,12 +443,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     [onSearchChange],
   )
   /** 手機的編輯面板在選節點時隱藏；先顯示回來，才能把游標放回去 */
-  const closeLinkPick = () => flushSync(() => onSearchChange(CLOSED_SEARCH))
+  const closeLinkPick = () => flushSync(() => onSearchChange(withClosed))
   // 回到編輯區輸入時結束選節點
   useEffect(() => {
     if (!linking) return
     const onFocusIn = (e: FocusEvent) => {
-      if ((e.target as Element).closest('.mind-editor, [contenteditable="true"]')) onSearchChange(CLOSED_SEARCH)
+      if ((e.target as Element).closest('.mind-editor, [contenteditable="true"]')) onSearchChange(withClosed)
     }
     document.addEventListener('focusin', onFocusIn)
     return () => document.removeEventListener('focusin', onFocusIn)
@@ -483,7 +483,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return
     }
     const found = hits.find((hit) => hit.id === search.visitedId)
-    onSearchChange(CLOSED_SEARCH)
+    onSearchChange(withClosed)
     const editing = store.getState().session
     if (!editing) return
     if (!found || found.id === editing.target.id) {
@@ -575,7 +575,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       text: link.text,
       defaultText,
       onTextChange: (text) => onSearchChange((prev) => ({ ...prev, link: prev.link && { ...prev.link, text } })),
-      onSubmit: target ? () => replaceLink(() => formatLink(link.text.trim() || defaultText, canvasLinkUrl(target)).replaceAll('$', '\\$')) : undefined,
+      onSubmit: target
+        ? () =>
+            replaceLink(({ label, rawLabel }) => {
+              const url = canvasLinkUrl(target)
+              // 顯示文字沒有改過時沿用原文，保留粗體等格式
+              if (link.text.trim() && link.text === label) return `[${sourceLinkLabel(rawLabel)}](${url})`
+              return formatLink(link.text.trim() || defaultText, url).replaceAll('$', '\\$')
+            })
+        : undefined,
       onRemove: () => replaceLink(({ rawLabel }) => rawLabel),
     }
   }

@@ -240,6 +240,8 @@ export function createActions(
   }
 
   return {
+    // 取得焦點時瀏覽器會把游標放到最前面；先放回原本的位置，復原時才會回到這裡
+    const range = currentRange()
     /** 編輯區的內容放好後呼叫；回傳解除事件的函式 */
     attach(el: HTMLElement): () => void {
       element = el

@@ -43,6 +43,11 @@ export function unescapeLinkLabel(label: string): string {
   return label.replace(LABEL_ESCAPED, '$1')
 }
 
+/** 以編輯區的原文作為連結的名稱：保留粗體等記號，只跳脫會結束名稱的 ] 與會變成公式的 $（連結裡不能放公式） */
+export function sourceLinkLabel(source: string): string {
+  return source.trim().replace(/\\[^]|[\]$\\]/g, (char) => (char.length > 1 ? char : `\\${char}`))
+}
+
 /** 產生 [名稱](網址) */
 export function formatLink(label: string, url: string): string {
   return `[${escapeLinkLabel(label.trim())}](${url})`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLOSED_SEARCH, searchInOtherCanvas, withLinkPick, withQuery } from './searchState'
+import { CLOSED_SEARCH, searchInOtherCanvas, withClosed, withLinkPick, withQuery } from './searchState'
 
 const searching = { ...withQuery(CLOSED_SEARCH, { keyword: '收合', tagIds: ['t1'] }), expanded: false, activeRow: 'node:a', visitedId: 'a' }
 
@@ -19,7 +19,7 @@ describe('searchInOtherCanvas', () => {
   })
 
   it('開啟其他檔案時只勾選標籤：結束搜尋', () => {
-    expect(searchInOtherCanvas({ ...searching, query: { keyword: '', tagIds: ['t1'] } }, false)).toBe(CLOSED_SEARCH)
+    expect(searchInOtherCanvas({ ...searching, query: { keyword: '', tagIds: ['t1'] } }, false)).toEqual(CLOSED_SEARCH)
   })
 })
 
@@ -31,6 +31,12 @@ describe('withLinkPick', () => {
   })
 
   it('換到其他畫布時結束', () => {
-    expect(searchInOtherCanvas(withQuery(picking, { keyword: 'a', tagIds: [] }), true)).toBe(CLOSED_SEARCH)
+    expect(searchInOtherCanvas(withQuery(picking, { keyword: 'a', tagIds: [] }), true)).toEqual(withClosed(picking))
+  })
+})
+
+describe('withClosed', () => {
+  it('清除搜尋；focusRequest 不變，游標不會移到輸入框', () => {
+    expect(withClosed({ ...searching, focusRequest: 3 })).toEqual({ ...CLOSED_SEARCH, focusRequest: 3 })
   })
 })
