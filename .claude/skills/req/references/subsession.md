@@ -1,87 +1,87 @@
-# 子對話開發與審查
+# Sub-session development and reviews
 
-「主對話」是使用者開始需求的對話；「子對話」是主對話另外建立的獨立雲端對話（`create_session`），會出現在使用者的對話清單。
+"Main session": the conversation where the user started the requirement. "Sub-session": a separate cloud session the main session creates (`create_session`); it appears in the user's conversation list.
 
-## 使用時機與分工
+## When and who
 
-- 使用時機：批次有 2 個以上 task 時，由主對話建立子對話開發，一個批次一個子對話。以下在目前的對話開發與修改，本節只適用「討論子對話」「審查」與「批次順序」：只有 1 個 task 的批次、`/req` 簡易流程、`/bugfix`、沒有 `create_session` 的環境（例如本機 CLI）。
-- 確認：要由子對話開發的批次標示在 issue 確認清單，隨清單一起確認，之後直接建立開發子對話，不再詢問。討論子對話在待決定的事有 3 件以上時直接建立，也不另外詢問。其他子對話都不主動建立：審查子對話等使用者要求，修正子對話等使用者指示要處理的 issue 或直接要求修改。
-- 分工：
+- When: the main session creates a sub-session for each batch with 2+ tasks, one per batch. The following are developed and fixed in the current conversation, and only "Discussion sub-session", "Reviews" and "Batch order" apply to them: batches with 1 task, the `/req` simple flow, `/bugfix`, and environments without `create_session` (e.g. local CLI).
+- Confirmation: batches to be developed by a sub-session are marked in the issue confirmation list and confirmed with it; then create the development sub-session without asking again. The discussion sub-session is created directly when 3+ decisions are pending, also without asking. Never create the others on your own: review waits for the user's request; fix waits for the user to name issues or directly ask for changes.
+- Roles:
 
-  | 對話 | 建立時機 | 負責 | 不做 |
+  | Session | Created | Does | Doesn't |
   |---|---|---|---|
-  | 主對話 | — | 建立子對話、追蹤進度、向使用者回報、轉達使用者的決定 | 不修改程式，也不代替審查子對話建立 issue；有討論子對話時不向使用者提問 |
-  | 討論子對話 | 同一個需求同時有 3 件以上待決定的事時 | 所有需要使用者確認與討論的事（見「討論子對話」） | 不修改程式、不建立其他子對話 |
-  | 開發子對話 | 開始該批時自動建立 | 該批的實作、驗證與批次 PR | 不處理審查建立的 issue |
-  | 審查子對話 | 使用者要求時 | 執行一種審查並建立 issue（見「審查」） | 不修正 |
-  | 修正子對話 | 使用者指示後 | 修正使用者指示要處理的 issue，以及批次 PR 開好後使用者直接要求的修改 | 不處理使用者沒有指示的 issue |
+  | Main | — | creates sub-sessions, tracks progress, reports to the user, relays the user's decisions | change code; create issues for a review sub-session; ask the user when a discussion sub-session exists |
+  | Discussion | when one requirement has 3+ pending decisions at once | everything needing the user's confirmation or discussion | change code; create other sub-sessions |
+  | Development | automatically when the batch starts | the batch's implementation, verification and PR | handle issues created by reviews |
+  | Review | when the user asks | one kind of review, and creates issues | fix |
+  | Fix | after the user's instruction | issues the user named, plus changes the user asks for directly once the batch PR is open | handle issues the user didn't name |
 
-- 使用者在主對話直接要求修改畫面細節時（`issue-workflow.md` §3），主對話不自己改：批次 PR 開好前轉給開發子對話，開好後交給修正子對話。
-- 指示：主對話建立子對話時寫明授權範圍、要先讀的 issue 與規則、完成條件；開發與修正子對話另外寫明起點 branch 與可沿用的共用元件，審查子對話另外寫明審查的 PR 或 branch。
-- 拆分：開發子對話判斷一個對話做不完時，先說明原因，再建立子對話分擔 task，不用等使用者回覆。
-- 同一個 branch 一次只由一個對話修改，開發與修正子對話都適用：前一個對話 push 並回報完成後，才交給下一個。
-- 提問：開發、修正、審查子對話需要使用者決定時，建立討論 issue（`issue-workflow.md` §4）並通知主對話，不直接問使用者；等待時先做不受影響的部分。有討論子對話時由它詢問使用者，沒有時由主對話詢問並把結論寫進 issue；有結論後，主對話通知提問的子對話繼續。
-- 回報：子對話完成後通知主對話，由主對話向使用者回報。
+- When the user asks the main session directly for visual detail changes (`issue-workflow.md` §3), it doesn't do them itself: before the batch PR is open pass them to the development sub-session, afterwards to a fix sub-session.
+- Instructions: when creating a sub-session, state the authorised scope, issues and rules to read first, and completion criteria. Development and fix also get the starting branch and shared components to reuse; review also gets the PR or branch to review.
+- Splitting: if a development sub-session finds one conversation is not enough, it explains why, then creates sub-sessions to share the tasks without waiting for a reply.
+- Only one session changes a branch at a time (development and fix alike): hand over only after the previous one has pushed and reported completion.
+- Questions: when a development, fix or review sub-session needs a decision, it creates a discussion issue (`issue-workflow.md` §4) and notifies the main session instead of asking the user, and does unaffected parts meanwhile. The discussion sub-session asks the user if there is one; otherwise the main session asks and writes the conclusion in the issue. The main session then tells the asking sub-session to continue.
+- Reporting: sub-sessions notify the main session when done; the main session reports to the user.
 
-## 討論子對話
+## Discussion sub-session
 
-- 建立時機：同一個需求同時有 3 件以上待決定的事時，由主對話建立；一個需求一個，需求結案後結束。不到 3 件，或環境沒有 `create_session` 時，由主對話詢問。已經建立後，待決定的事少於 3 件也繼續使用。例：掃描需求後列出 4 個討論 issue，主對話建立討論子對話；只有 2 個時，在主對話討論。
-- 待決定的事包含開啟中的討論 issue，以及流程中需要使用者確認的內容，例如規格變更、issue 清單、修正後的核對。
-- 有討論子對話時的分工：
-  1. 主對話把待決定的事傳給討論子對話，附上 issue 連結或要確認的完整內容。本檔與 `/req` 寫「詢問使用者」「等使用者確認」的步驟，都改由討論子對話詢問。
-  2. 討論子對話一次向使用者提出一件。使用者決定後，把結論寫進討論 issue，更新受影響的 issue 內文並關閉（結論需要修改程式時，依「審查」等修正後才關閉），再把結論、使用者的原話與當時的問題傳給主對話。沒有討論 issue 的確認（例如 issue 清單），只傳給主對話。
-  3. 主對話收到結論後，轉達給相關的子對話，或建立對應的子對話。
-- 主對話回報時，附上討論子對話的連結，並寫明還有幾件事等使用者決定。
-- 使用者直接在主對話下指示時，主對話照做，不要求使用者換地方；指示同時決定了某件待決定的事時，主對話把結論寫進討論 issue，並通知討論子對話不用再問。指示不清楚、需要再確認時，才交給討論子對話。
-- 合併 PR 仍由使用者執行，討論子對話也不合併。
+- Created by the main session when one requirement has 3+ pending decisions at once; one per requirement, ending when the requirement closes. With fewer than 3, or without `create_session`, the main session asks. Once created, keep using it even when fewer than 3 remain. E.g. 4 discussion issues after scanning: create it; only 2: discuss in the main session.
+- Pending decisions include open discussion issues and anything in the flow needing confirmation, e.g. spec changes, the issue list, review after fixes.
+- With a discussion sub-session:
+  1. The main session sends it the pending decisions with issue links or the full content to confirm. Every "ask the user" or "wait for confirmation" step here and in `/req` is asked by it instead.
+  2. It raises one item at a time. Once decided, it writes the conclusion in the discussion issue, updates affected issue bodies and closes it (if the conclusion needs code changes, close only after the fix, see "Reviews"), then sends the main session the conclusion, the user's exact words and the question asked. Confirmations without a discussion issue (e.g. the issue list) are only sent to the main session.
+  3. The main session passes the conclusion to the relevant sub-sessions or creates the needed one.
+- Main session reports include the discussion sub-session's link and how many decisions are waiting.
+- If the user gives instructions directly in the main session, follow them without redirecting the user. If that settles a pending decision, the main session writes the conclusion in the discussion issue and tells the discussion sub-session not to ask. Pass it on only when the instruction is unclear and needs confirming.
+- The user still merges PRs; the discussion sub-session doesn't.
 
-## 每個批次的流程
+## Flow of each batch
 
-1. 開發子對話完成該批的 task，開批次 PR，通知主對話，由主對話向使用者回報。
-2. 依下方「批次順序」可以開始下一批時，主對話建立下一批的開發子對話。
-3. 使用者要求審查時，依「審查」執行；沒有要求時略過。
-4. 使用者指示要處理的 issue，或直接要求修改時，主對話建立修正子對話；沒有指示的 issue 保持開啟。
-5. 修正子對話在該批的 branch 修正、驗證、commit 並 push，在批次 PR 內文為每個修正的 issue 加上一行 `Closes #<編號>`，在 issue 加上 `needs-confirmation`，再通知主對話。使用者的指示包含這些動作，不再逐項確認。該批的 PR 已合併時，改從 `main` 建立新的 branch 與 PR（`issue-workflow.md` §5）。
-6. 主對話通知後續批次目前負責修改 branch 的子對話，把修正合併進自己的 branch；多個批次時依批次順序逐批合併。
-7. 使用者核對修正後，主對話移除 `needs-confirmation` 並勾選該 issue 的勾選框。
+1. The development sub-session finishes the tasks, opens the batch PR and notifies the main session, which reports to the user.
+2. When "Batch order" allows the next batch, the main session creates its development sub-session.
+3. If the user asks for a review, follow "Reviews"; otherwise skip.
+4. When the user names issues to handle or directly asks for changes, the main session creates a fix sub-session; other issues stay open.
+5. The fix sub-session fixes, verifies, commits and pushes on the batch branch, adds a `Closes #<number>` line per fixed issue to the batch PR body, adds `needs-confirmation` to the issues, and notifies the main session. The user's instruction covers all of this; don't confirm each step. If the batch PR is already merged, use a new branch and PR from `main` (`issue-workflow.md` §5).
+6. The main session tells the sub-sessions now in charge of later batches' branches to merge the fix into theirs, batch by batch in order.
+7. After the user checks the fix, the main session removes `needs-confirmation` and ticks the issue's checkboxes.
 
-## 審查
+## Reviews
 
-審查有三種，都只在使用者要求時執行，主對話不主動建立審查子對話。例：第三批的 PR 開好後，主對話只回報；使用者說「檢查第三批」時，才建立檢查的子對話。
+Three kinds, all only when the user asks; the main session never creates review sub-sessions on its own. E.g. when the third batch's PR opens, only report it; create the 檢查 sub-session when the user says 「檢查第三批」.
 
-| 審查 | 範圍 | 做法 |
+| Review | Scope | How |
 |---|---|---|
-| 檢查 | 一個批次 PR | 在桌面與手機尺寸實際操作畫面，逐項對照原型、issue 的驗收條件、討論 issue 的結論，找出做錯、bug、少做，以及沒有確認就自己決定的項目；不審查程式寫法 |
-| code review | 一個批次 PR | 執行 `/batch-code-review`，審查程式差異；不操作畫面 |
-| 安全性檢查 | 整個程式碼庫 | 執行 `/security-audit` |
+| 檢查 | one batch PR | operate the real UI at desktop and mobile sizes, compare item by item with the prototype, acceptance criteria and discussion conclusions; find wrong work, bugs, omissions and things decided without confirmation; don't review code style |
+| code review | one batch PR | run `/batch-code-review` on the diff; don't operate the UI |
+| 安全性檢查 | whole codebase | run `/security-audit` |
 
-共通規則：
+Common rules:
 
-- 每個批次的每種審查各用一個新的子對話，使用者同時要求多種時可以同時進行，也可以和下一批的開發同時進行。沒有 `create_session` 的環境，在目前的對話執行。
-- 使用者沒有說要審查哪個 PR 或 branch，而且無法從對話確定時，先詢問使用者，確定後才建立審查子對話。
-- 只審查、不修正。審查完成後，子對話自己建立 issue，不用先經主對話或使用者確認，再把 issue 清單與摘要傳給主對話，由主對話向使用者回報。修正等使用者指示，依「每個批次的流程」第 4～7 步處理（不是由子對話開發的批次，在目前的對話修正）；`main` 原本就有的問題依 `issue-workflow.md` §5 另開 branch 與 PR。
-- 安全性檢查另外把報告傳給主對話；報告檔在使用者確認後才寫入，由主對話通知該子對話執行。
+- Each kind of review of each batch uses a new sub-session; several may run at the same time, also alongside the next batch's development. Without `create_session`, run it in the current conversation.
+- If the user didn't say which PR or branch and the conversation doesn't settle it, ask before creating the review sub-session.
+- Review only, no fixing. When done, the sub-session creates the issues itself without confirmation from the main session or the user, then sends the issue list and a summary to the main session, which reports to the user. Fixes wait for the user and follow "Flow of each batch" steps 4–7 (for batches not developed by a sub-session, fix in the current conversation). Problems already in `main` get their own branch and PR per `issue-workflow.md` §5.
+- 安全性檢查 also sends the report to the main session; the report file is written only after the user confirms, on the main session's notice.
 
-建立 issue：
+Creating issues:
 
-- 建立前先搜尋有沒有重複的 issue，已經有的不重複建立。建立 issue 不會讓開發停下。
-- 類型：
+- Search for duplicates first and don't create them again. Creating issues never stops development.
+- Types:
 
-  | 找到的問題 | issue |
+  | Found | Issue |
   |---|---|
-  | 做錯、bug、少做 | bug issue，內文依 `/bugfix` 的 `issue-body.md` |
-  | 程式結構的改進 | `enhancement`＋`scope:*`，內文用 task issue 格式 |
-  | 安全問題 | 標題、內文與 label 依 `/security-audit` 的「記錄流程」；secrets 只寫位置與類型，不寫原文 |
-  | 沒有確認就自己決定的項目、其他需要使用者決定的事 | 討論 issue |
+  | wrong work, bug, omission | bug issue, body per `/bugfix`'s `issue-body.md` |
+  | structural improvement | `enhancement` + `scope:*`, task issue body |
+  | security problem | title, body and label per "Recording" in `/security-audit`; for secrets give only location and type, never the value |
+  | decided without confirmation, or anything else the user must decide | discussion issue |
 
-- 批次 PR 的審查建立的 bug、`enhancement` 與安全問題 issue，內文寫上「相關需求：#<編號>」與「來源：PR #<編號> 的檢查」（或「code review」），不掛成 sub-issue，避免 `/req` 在使用者指示前自動執行。
-- 討論 issue 掛在需求 issue 下，「影響」第一行寫「來源：PR #<編號> 的檢查，不暫停開發」（或「code review」）。使用者決定後，把結論寫進 issue；結論需要修改程式時，由修正子對話處理，修改完才關閉。
-- bug issue 由修正子對話處理時，B2～B5 一次做完，不逐步停下；修正會改變功能規格，或有多種做法且使用者看得到差別時，先依「提問」處理。勾選框仍等使用者核對後才勾選。
+- Bug, `enhancement` and security issues from a batch PR review include 「相關需求：#<編號>」 and 「來源：PR #<編號> 的檢查」 (or 「code review」) in the body and are not added as sub-issues, so `/req` won't run them before the user says so.
+- Discussion issues go under the requirement issue, and the first line of 「影響」 is 「來源：PR #<編號> 的檢查，不暫停開發」 (or 「code review」). Once decided, write the conclusion in the issue; if it needs code changes, a fix sub-session does them and the issue closes afterwards.
+- A fix sub-session does B2–B5 of a bug issue in one go. If the fix changes a feature spec, or several approaches differ visibly to the user, follow "Questions" first. Checkboxes are still ticked only after the user's check.
 
-## 批次順序
+## Batch order
 
-- 批次依序開發，平常等前一批的 PR 合併後才開始下一批。使用者指定「全部批次完成後才合併」時：
-  - 前一批的 PR 開好後，從前一批的 branch 建立下一批的 branch，PR 的 base 也是前一批的 branch。例：從 `claude/milestone-89-style-and-tags` 建立第三批的 branch。
-  - 全部完成後依批次順序合併；每合併一批，就把下一批的 base 改成 `main`。
-- 使用者指示要處理的 issue 都修正完，才合併到 `main`。沒有執行審查，不影響合併。
-- 任何對話都不自行合併 PR。
+- Batches run in order, normally starting the next only after the previous PR is merged. When the user says 「全部批次完成後才合併」:
+  - Once the previous PR is open, branch the next batch from the previous batch's branch and use that branch as the PR base. E.g. create the third batch's branch from `claude/milestone-89-style-and-tags`.
+  - When all are done, merge in batch order; after each merge, change the next PR's base to `main`.
+- Merge to `main` only after every issue the user named is fixed. Not having run a review doesn't block merging.
+- No session ever merges a PR itself.

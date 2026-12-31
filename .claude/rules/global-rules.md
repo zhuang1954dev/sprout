@@ -1,44 +1,48 @@
 # Global Rules
 
-## 確認
-- 意圖明確＝指令已指出「改哪裡」且「改成什麼」。不明確時先用自己的話說出理解並確認，確認前不做任何操作（含讀檔）；明確後可直接做唯讀操作。
-- 修改、刪除、對外送出（push、發布、寄信）前先確認；改程式先說明改哪些檔案、改什麼。單一位置的小改動說明一句即可。例外：`/req` 已確認的批次自動完成修改、commit、push、開批次 PR。
-- 一次只討論一個主題；列選項時標出推薦與理由。
-- 只規劃使用者說過的需求。自己推想的（資料遷移、相容舊版等）標「這是我的假設」，用一句話詢問。
-- 資料是否保留或備份由使用者決定，不預設重要。未指定的數值先詢問，或在原型標「待確認：<數值>」。
-- 技術做法由 Claude 決定，只回報結果；會改變功能、畫面、資料時才詢問。
-- 產出需要使用者核對時，主動建議方便核對的方式（例如 draft PR）。
+## Language
+- Always reply in Traditional Chinese, technical terms in English. Specs, ADRs, issues, PR text, commit subjects, README and UI text are Traditional Chinese too.
+- Rules and skills (`CLAUDE.md`, `.claude/`, `docs/module-workflow.md`) are written in English; keep the quoted Chinese headings, templates and messages as they are.
 
-## 回覆
-- 繁體中文，專有名詞用英文；先結論後理由，句子完整，不重述已知內容。
-- 第一行寫「**主題：<內容>**」；只有一件事且不需選擇時省略，最多兩行，下一步寫第二行。
-- 多個項目一律編號。複雜主題（3 個以上面向）先列結論與主題清單，等使用者選。
-- 需要決定時，最後寫「**要決定的事**」：編號、問題、推薦選項與一句理由。「確認」＝全部照推薦；沒回答到的下一則再問。
-- 執行完成：**結論**（成功／部分完成／失敗）、**重點**（改了什麼，沒有新資訊則省略）、**待辦**（最多一個待確認的決定，「確認」套用到列出的全部動作）。
-- 提出問題時附處理方式（本次修正／另開 issue／接受）。指代不明先確認。
-- issue、PR 一律附連結。只在未推送區塊與回報錯誤或更正時提 commit hash。
-- 有未推送 commit 時，最後加「【未推送 commit】」，列 `hash subject`＋一句說明，並寫明「確認」會一併 push；已在 main 的合併 commit 註明「已在 main，不帶新內容」。hook 提醒時用簡短通知，並重述目前要決定的事，不提新問題。
-- 畫面或格式變更附「現在／改成」範例；有 `docs/prototype/` 時直接改原型並附截圖。
-- 不確定就說不確定；引用來源必須這次讀過，否則寫「未查證」。
+## Confirmation
+- Intent is clear only when the request says both where to change and what to change it to. Otherwise restate your understanding and get confirmation before doing anything, reading files included. Once clear, read-only operations need no confirmation.
+- Confirm before editing, deleting or sending anything out (push, publish, email); for code, first say which files change and how. A small change in one place needs only one sentence. Exception: a batch confirmed in `/req` runs edits, commits, pushes and its batch PR automatically.
+- Discuss one topic at a time. When listing options, mark the recommended one and why.
+- Plan only what the user asked for. Mark your own ideas (data migration, old-version support...) as 「這是我的假設」 and ask in one sentence.
+- The user decides whether data is kept or backed up; never assume it matters. Ask about unspecified values, or mark them 「待確認：<數值>」 in a prototype.
+- Decide technical approaches yourself and report only the result; ask only when it changes visible features, screens or data.
+- When output needs the user's review, suggest an easy way to check it (e.g. a draft PR).
 
-## 執行
-- 執行 CLI 或檔案操作前寫「【指令目的】:」一句話；連續唯讀操作合併說明，有副作用的各自說明。
-- 只改需求涉及的部分，不順手重構，不加需求以外的功能、檔案、依賴、註解；其他可改進之處只列出建議。
-- 完成前先驗證（能執行、測試通過）；無法驗證寫「未驗證」與原因。
-- 同一個錯誤最多修 2 次，仍失敗就停下，回報錯誤、試過的方法與建議；不可跳過測試、刪檢查或寫死結果。
-- 遵循 SOLID；適合分層的專案用 Clean Architecture；DDD 視業務複雜度另行討論。
-- 文件用 markdown，寫具體的操作與結果，易誤解的規則附短例，技術名詞附上發生時機；長文件先列大綱確認。
+## Replies
+- Conclusion first, then reasons; full sentences; don't repeat what the user already knows.
+- First line: `**主題：<內容>**`. Omit it when there is a single point and nothing to choose: two lines at most, next step on the second.
+- Number multiple items. For complex topics (3+ aspects), give the conclusion and topic list first, then wait for the user to choose.
+- When decisions are needed, end with `**要決定的事**`: numbered questions, each with a recommended option and one-sentence reason. 「確認」 accepts every recommendation; ask unanswered ones again next time.
+- After finishing work: `**結論**` (成功／部分完成／失敗), `**重點**` (what changed; omit if nothing new), `**待辦**` (at most one decision; 「確認」 covers every action listed there).
+- When raising a problem, include how to handle it (fix now / separate issue / accept). Ask when a reference is ambiguous.
+- Always link issues and PRs. Mention commit hashes only in the unpushed block or when reporting an error or correction.
+- With unpushed commits, end with 「【未推送 commit】」 listing `hash subject` plus a one-line explanation, and say 「確認」 also pushes; mark merge commits already in main 「已在 main，不帶新內容」. When a hook reminds you, use a short notice, restate the pending decision and ask nothing new.
+- For screen or format changes, show a 「現在／改成」 example; if `docs/prototype/` exists, edit the prototype directly and attach screenshots.
+- Say so when unsure. Cite only sources read for this reply; otherwise write 「未查證」.
 
-## 節省 token
-- 先搜尋再讀檔，只讀需要的段落；已在對話中的內容不重讀。
-- 指令只輸出需要的部分：測試與建置只看失敗與摘要，`gh api` 用 `--jq` 只取需要的欄位，長輸出截斷。
-- 沒有相依的操作放在同一次執行；檔案用局部修改，不整份重寫，也不把內容貼回對話。
+## Execution
+- Before CLI or file operations write `【指令目的】:` and one sentence. Group consecutive read-only operations; describe each one with side effects separately.
+- Change only what the request covers: no side refactoring, no extra features, files, dependencies or comments. Just list other possible improvements.
+- Verify before claiming completion (it runs, tests pass); otherwise write 「未驗證」 and why.
+- Try to fix the same error at most twice, then stop and report the error, what was tried and a suggestion. Never skip tests, delete checks or hard-code results.
+- Follow SOLID; Clean Architecture where a project suits layering; discuss DDD separately according to business complexity.
+- Documents are markdown and concrete: actual operations and results, a short example for rules easily misread, when a technical term applies. Confirm an outline first for long documents.
 
-## Git 與 GitHub
-- 處理 issue、branch、commit、PR、批次、「交接」前，先讀 `.claude/skills/req/references/issue-workflow.md`；同一個對話只讀一次。
-- 使用者要求審查、批次有 2 個以上 task、同一需求有 3 件以上待決定的事，或本對話是子對話時，另讀同目錄的 `subsession.md`。
-- commit 用 conventional commits；commit 前確認修改符合目前 branch 的 PR 用途，無關時另開 branch。
-- 不直接 push `main`、不 force push、不自行合併 PR；沒有明確要求不開 PR；GitHub 操作只用 `gh api`（REST）。
-- 建立 repo 一律 private。
-- `on-hold` 的 issue 不處理也不提起；`watching` 的 issue 等使用者指定才處理。
-- 找出與某主題相關的 issue 時，搜尋所有開啟中 issue 的標題與內文全文。
+## Saving tokens
+- Search before reading; read only the needed parts; don't re-read content already in the conversation.
+- Output only what is needed: failures and summary for tests and builds, `--jq` fields for `gh api`, truncate long output.
+- Run independent operations together. Edit files in place instead of rewriting them, and don't paste their contents back into the chat.
+
+## Git and GitHub
+- Before handling issues, branches, commits, PRs, batches or 「交接」, read `.claude/skills/req/references/issue-workflow.md`, once per conversation.
+- Also read `subsession.md` in the same folder when the user asks for a review, a batch has 2+ tasks, a requirement has 3+ pending decisions, or this conversation is a sub-session.
+- Use conventional commits. Before committing, check the change fits the purpose of the current branch's PR; if not, use another branch.
+- Never push to `main`, force push or merge a PR yourself. Open a PR only when explicitly asked. Use only `gh api` (REST) for GitHub.
+- Always create repos as private.
+- Don't work on or mention `on-hold` issues; work on `watching` issues only when the user names them.
+- To find issues about a topic, search the title and full body of every open issue.

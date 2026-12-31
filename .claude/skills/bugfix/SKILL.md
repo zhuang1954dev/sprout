@@ -1,115 +1,111 @@
 ---
 name: bugfix
-description: Bug 修正流程：描述 → 重現（失敗測試）→ 找出原因 → 修正方案 → 修正與驗證。進度記在 GitHub bug issue 的步驟勾選框，完成後關閉 issue。不帶參數時接續開啟中的 bug issue。
-argument-hint: [bug 描述]（不帶參數＝接續進度）
+description: 'Bug fix workflow: describe → reproduce (failing test) → find the cause → fix plan → fix and verify. Progress is kept in the step checkboxes of the GitHub bug issue, closed when done. Without arguments, resumes the open bug issue.'
+argument-hint: '[bug 描述]（不帶參數＝接續進度）'
 disable-model-invocation: true
 ---
 
-# bugfix：描述 → 重現 → 原因 → 方案 → 修正驗證
+# bugfix: describe → reproduce → cause → plan → fix and verify
 
-收到 bug 時**不要直接動手修**。依下列步驟進行；標示 🛑 的地方必須停下，等使用者回覆後才繼續。
+**Don't start fixing** when a bug arrives. Follow the steps below; at 🛑 stop and wait for the user's reply.
 
-使用者輸入：$ARGUMENTS
+User input: $ARGUMENTS
 
-範本檔位於 `${CLAUDE_SKILL_DIR}/templates/`，執行到對應步驟時才讀取：
+Template `${CLAUDE_SKILL_DIR}/templates/issue-body.md` (bug issue body format and marking rules): read it when creating the issue in step 2.
 
-| 範本 | 用途 |
-|---|---|
-| `issue-body.md` | bug issue 內文格式與標記規則（第一、二步） |
+**Core principles**
 
-**核心原則**
+- The step checkboxes in the bug issue body are the only record of progress; `- [x]` means the user confirmed. Issue format, labels, development flow, handover and closing follow `.claude/skills/req/references/issue-workflow.md` ("`issue-workflow.md`" below).
+- Minimal fix: only this bug; no side refactoring or unrelated changes.
+- Reproduce before fixing: write a failing test if it can be automated; the same test must pass after the fix.
+- Discuss first: while discussion issues are open, don't run the next step, except steps the user says can go first (`issue-workflow.md` §4).
+- State the origin: always there, or caused by a particular change (git log / blame as evidence).
 
-- bug issue 內文的步驟勾選框是進度的唯一依據。`- [x]` 只代表使用者確認過。issue 格式、label、開發流程、交接與結案規則一律依 `.claude/skills/req/references/issue-workflow.md`。
-- 最小修正：只修這個 bug，不順手重構、不改不相關的部分。
-- 先重現再修：能自動化就寫成失敗的測試；修正後同一個測試要由失敗轉為通過。
-- 先討論完再執行：有開啟中的討論 issue 時，不執行下一個步驟；使用者指定可以先做的步驟除外（`issue-workflow.md` §4）。
-- 說清楚來源：判斷 bug 是原本就有的，還是某次修改造成的（可用 git log / blame 佐證）。
+## Step 1: Determine the state
 
-## 第一步：判斷狀態
-
-先查詢開啟中、帶 `watching` label 的 issue（不含 PR），只顯示一行編號，不檢查是否完成、不詢問是否執行；沒有時不顯示：
+First query open issues labelled `watching` (excluding PRs) and show one line of numbers only; don't check completion or ask to run them; show nothing if there are none:
 
 ```
 watching: #<編號>、#<編號>
 ```
 
-再查詢開啟中、帶 `bug` label、沒有 `watching` label、且內文有 B1～B5 步驟清單的 issue：
+Then query open issues labelled `bug`, without `watching`, whose body has the B1–B5 step list:
 
-| 情況 | 行為 |
+| Situation | Action |
 |---|---|
-| 無參數，有進行中的 bug | 列出 bug issue（編號、標題）與目前步驟。有開啟中的討論 issue 時一併列出。🛑 等使用者輸入「繼續」後，先討論完開啟中的討論 issue，再從第一個未勾選的步驟接續 |
-| 無參數，沒有進行中的 bug | 詢問「請描述這個 bug」。🛑 取得後進入第二步 |
-| 有參數，有進行中的 bug | 提醒有進行中的 bug 並列出編號與標題，詢問要「先完成舊的」或「追加新 bug」。🛑 |
-| 有參數，沒有進行中的 bug | 進入第二步 |
+| No argument, bug in progress | List the bug issues (number, title), current step and any open discussion issues. 🛑 After 「繼續」, settle the open discussion issues first, then resume from the first unticked step |
+| No argument, none in progress | Ask 「請描述這個 bug」. 🛑 Then step 2 |
+| Argument, bug in progress | List numbers and titles in progress and ask 「先完成舊的」 or 「追加新 bug」. 🛑 |
+| Argument, none in progress | Step 2 |
 
-## 第二步：建立 bug issue（B1 描述）
+## Step 2: Create the bug issue (B1 描述)
 
-- 用一兩句話複述：現象、重現條件、預期結果、實際結果。看不懂現象、無法寫出 bug issue 時才提問，**一次只問一題**。🛑
-- 對照 `docs/specs/` 的功能規格，寫出「預期結果」的依據（哪份規格的哪一條；規格沒寫到時註明「規格未定義」）。
-- 規格明確寫的就是目前的實際結果時，說明這不是 bug，建議改用 `/req` 提出新需求。🛑
-- 使用者確認後，讀取 `issue-body.md`，建立 bug issue（`bug`＋`scope:*`）。
-- 有待討論的議題時（例如「規格未定義」，需要決定預期結果），全部建立成討論 issue，掛成 bug issue 的 sub-issue，逐一討論。🛑 全部關閉後，把結論補進 bug issue 內文。
-- 沒有待討論的議題，或已全部討論完，才勾選 B1。
-- 若和開啟中的需求 issue 有關，在內文寫上「相關需求：#<編號>」。
-- 勾選 B1 後回報 issue 連結，提示「輸入『繼續』執行 B2」。🛑
+- Restate in one or two sentences: symptom, conditions, expected result, actual result. Ask only if the symptom is unclear and the issue can't be written, **one question at a time**. 🛑
+- Check the feature specs in `docs/specs/` (search first, read only relevant sections) and give the basis for the expected result (which entry of which spec; 「規格未定義」 if not covered).
+- If the spec explicitly describes the actual result, say it is not a bug and suggest `/req`. 🛑
+- Once confirmed, read `issue-body.md` and create the bug issue (`bug` + `scope:*`).
+- If there are topics to discuss (e.g. 「規格未定義」 needs a decision on the expected result), create them all as discussion issues under the bug issue and discuss one by one. 🛑 When all are closed, add the conclusions to the bug issue body.
+- Tick B1 only when there is nothing to discuss or everything is settled.
+- If related to an open requirement issue, add 「相關需求：#<編號>」 to the body.
+- After ticking B1, report the issue link and 「輸入『繼續』執行 B2」. 🛑
 
-## 第三步：逐步執行（B2～B5）
+## Step 3: Step by step (B2–B5)
 
-使用者說「繼續」後，**一次只做一個步驟**，每個步驟開始前先說明要做什麼。勾選步驟一律編輯 issue 內文。
+After 「繼續」, **do one step at a time** and say what you will do before each. Tick steps by editing the issue body.
 
-步驟中發現待討論的議題時，先建立討論 issue，全部討論完才勾選目前步驟並進入下一步。B3 確認原因、B4 確認方案是固定的確認，不另外建立討論 issue。
+If a topic comes up during a step, create the discussion issue first; tick the current step and go on only after all are settled. Confirming the cause (B3) and the plan (B4) are fixed confirmations and need no discussion issue.
 
 ### B2 重現
 
-- 讀相關程式（唯讀），找出最小的重現方式。
-- 優先寫成會失敗的自動化測試，執行並貼出失敗訊息。
-- 無法自動化時（需要資料庫、外部系統、人工操作），寫出手動重現步驟，請使用者實際重現。
-- 🛑 使用者確認重現的就是他看到的問題後，勾選 B2。
+- Read the related code (read-only) and find the smallest reproduction.
+- Prefer a failing automated test; run it and show the failure message.
+- If it can't be automated (needs a database, external system or manual operation), write manual steps and ask the user to reproduce it.
+- 🛑 Tick B2 once the user confirms it is the problem they saw.
 
 ### B3 找出原因
 
-- 指出造成問題的程式位置（`檔案:行號`），說明從輸入到錯誤結果的經過。
-- 說明是原本就有的問題，還是某次修改造成的；能確認時附上 commit。
-- 列出是否有其他地方有相同問題（同樣的寫法、共用的程式）。只列出，不擴大修正範圍。
-- 規格判定（三選一）：程式未依規格／規格未定義／規格寫錯。
-- 推論未經實際執行時，明確標示「未驗證」。
-- 🛑 使用者確認原因後，勾選 B3。
+- Point to the code (`file:line`) and explain the path from input to wrong result.
+- Say whether it was always there or caused by a change; give the commit if certain.
+- List other places with the same problem (same pattern, shared code). Only list them; don't widen the fix.
+- Spec verdict (one of three): 程式未依規格／規格未定義／規格寫錯.
+- Mark inferences not actually run as 「未驗證」.
+- 🛑 Tick B3 once the user confirms the cause.
 
 ### B4 修正方案（需確認）
 
-- 提出最小範圍的修正：要改哪些檔案、怎麼改，附程式碼草稿。
-- 說明影響範圍：哪些功能會受影響、哪些測試要調整。
-- 有多個可行方案時，給出建議並說明理由，不列出不會採用的選項。
-- B3 判定為「規格未定義」或「規格寫錯」時，方案附上「規格變更」（功能規格檔＋新增／修改／移除的條目，格式見 `.claude/skills/req/templates/spec.md`）；確認後寫入 issue 內文。
-- 比對修正內容與 `.claude/skills/req/templates/adr.md` 觸發條件；命中時列出命中的條件並詢問要不要寫 ADR，不可自行判斷略過。
-- 加上 `needs-confirmation`。🛑 使用者確認後移除 label 並勾選 B4。
+- Propose the smallest fix: which files, how, with draft code.
+- Describe the impact: affected features, tests to adjust.
+- With several workable options, recommend one with reasons; don't list options you wouldn't use.
+- If B3 says 「規格未定義」 or 「規格寫錯」, include 「規格變更」 (spec file + added/changed/removed entries, format in `.claude/skills/req/templates/spec.md`); write it into the issue body once confirmed.
+- Compare with the triggers in `.claude/skills/req/templates/adr.md`; if hit, list them and ask whether to write an ADR; never skip on your own judgement.
+- Add `needs-confirmation`. 🛑 Once confirmed, remove the label and tick B4.
 
 ### B5 修正與驗證（需確認）
 
-- 依確認的方案修正，不做方案以外的修改。
-- issue 有「規格變更」時，同一個 commit 更新對應的功能規格；有確認要寫的 ADR 時，一併寫入 `docs/adr/`。
-- 驗證：
-  - B2 的失敗測試轉為通過。
-  - 專案有警告基準時，完整重建後警告數不增加。
-  - 全部測試通過。
-  - issue「規格變更」的每一條都已反映在功能規格。
-- commit（subject 結尾加 `(#<編號>)`）並 push，開 PR（內文第一行 `Closes #<編號>`）。
-- 加上 `needs-confirmation`，交出 PR 連結、驗證結果與需要使用者核對的重點（例如需要人工實測的部分）。🛑
-  - 使用者要求修改 → 在同一個 branch 修改並 push；已合併時重新開啟 issue 修正。🛑 繼續等待。
-  - 使用者確認 → 移除 `needs-confirmation` 並勾選 B5，接著：
-    - issue 尚未因 PR 合併而關閉時，以 completed 關閉。
-    - 有「相關需求」時，在該需求 issue 留言一行連結指向此 bug issue。
-    - 回報「#<編號> <bug 標題> 已完成並結案」。
+- Fix as confirmed, nothing beyond the plan.
+- If the issue has 「規格變更」, update the spec in the same commit; also write any confirmed ADR to `docs/adr/`.
+- Verify:
+  - The failing test from B2 passes.
+  - If the project has a warning baseline, a full rebuild adds no warnings.
+  - All tests pass.
+  - Every 「規格變更」 entry is reflected in the spec.
+- Commit (subject ends with `(#<number>)`), push and open a PR (first line `Closes #<number>`).
+- Add `needs-confirmation`; give the PR link, verification results and what the user should check (e.g. parts needing manual testing). 🛑
+  - Changes requested → change on the same branch and push; if already merged, reopen the issue and fix. 🛑 Keep waiting.
+  - Confirmed → remove `needs-confirmation`, tick B5, then:
+    - If merging didn't close the issue, close it as completed.
+    - If it has 「相關需求」, comment one line on that requirement issue linking to this bug issue.
+    - Report 「#<編號> <bug 標題> 已完成並結案」.
 
-## 其他規則
+## Other rules
 
-- 執行中發現原因或範圍和原本判斷不同，先說明並提議調整。🛑 確認後才修改 issue。
-- 使用者決定不修（例如維持現狀、改由其他需求處理）時，依 `issue-workflow.md` §7「不修正」結案。
-- 若 bug issue 有交接留言，開始執行第一個動作後刪除該留言。
+- If the cause or scope turns out different, explain and propose the adjustment first. 🛑 Change the issue only once confirmed.
+- If the user decides not to fix (e.g. keep as is, handled by another requirement), close per "Won't fix" in `issue-workflow.md` §7.
+- If the bug issue has a handover comment, delete it after the first action has started.
 
-## 交接指令
+## Handover
 
-流程進行中，使用者輸入「交接」時：
+When the user types 「交接」 during the flow:
 
-- 依 `issue-workflow.md` §6 在 bug issue 留言（或編輯既有的交接留言）；「進行中」寫目前步驟，另可加「線索：<已確認或推論中的原因、相關檔案:行號；未驗證的要標明>」。
-- 寫入後回報：「交接備註已寫入 #<編號>。下次輸入 `/bugfix` 即可接續。」
+- Comment on the bug issue per `issue-workflow.md` §6 (or edit the existing handover comment); 「進行中」 states the current step, and 「線索：<已確認或推論中的原因、相關檔案:行號；未驗證的要標明>」 may be added.
+- Then report: 「交接備註已寫入 #<編號>。下次輸入 `/bugfix` 即可接續。」

@@ -1,83 +1,83 @@
 ---
 name: security-audit
-description: 對整個程式碼庫做安全性審查，依 31 項清單逐項驗證並產出分級報告。只審查、不修改程式碼。使用者要求審查程式安全性、做安全稽核或找安全漏洞時使用。
+description: 'Security review of the whole codebase against a 31-item checklist, producing a graded report. Review only, never changes code. Use when the user asks for a security review or audit, or to find vulnerabilities (安全性檢查、安全稽核、找安全漏洞).'
 ---
 
-# 程式安全性審查
+# Code security review
 
-## 任務範圍（硬性規則）
+## Scope (hard rules)
 
-1. **只限安全性**：結果只能包含攻擊者或惡意輸入可利用的風險。可靠性 bug、效能問題、設計提醒一律不輸出，也不另列。
-2. **只審查、不修**：不提出修正計畫、不修改任何程式碼。每個發現可附一句建議修正，僅供參考。
-3. **依可利用性分級**：等級依攻擊者能否利用、利用條件與影響判定，不依「實際造成損失的可能性」。
-4. **有證據才算發現**：發現必須有具體觸發輸入與程式路徑（file:line），且影響已實測或可由程式碼直接確定；不符者只能列入「無法驗證」。例外與補充：
-   - 缺少防線類項目（如 CSP、供應鏈釘選）本身無觸發輸入，可改以設定檔或程式碼的證據（file:line）取代觸發輸入，「觸發輸入」欄寫「無（缺少防線）」。
-   - 寫得出觸發輸入與程式路徑、但影響未實測且無法由程式碼直接確定者，列入「無法驗證」，原因寫「影響未實測」。
-5. **不得略過清單項目**：清單 31 項每一項都必須歸入「發現」「已檢查通過」「不適用」「無法驗證」其中一個區塊，這四個區塊中的清單項目合計必須剛好 31 項。清單外的風險記入「清單外發現」，另行計算。
-6. **Secrets 一律遮蔽**：報告、回覆與 issue 中不得出現 secrets 原文，只寫位置（file:line 或 commit）與類型。
-7. **不判斷風險接受與否**：不得建議或決定接受、延後處理某項風險；此決策列入「需人工審查」交由人判斷。
+1. **Security only**: results contain only risks an attacker or malicious input can exploit. Never output reliability bugs, performance problems or design advice, not even separately.
+2. **Review only**: no fix plans, no code changes. Each finding may carry a one-sentence suggested fix for reference.
+3. **Grade by exploitability**: whether an attacker can exploit it, the conditions and the impact, not "likelihood of actual loss".
+4. **Evidence required**: a finding needs a concrete trigger input and code path (file:line), with impact tested or directly certain from the code; otherwise it can only go under 「無法驗證」. Exceptions and additions:
+   - Missing-defence items (e.g. CSP, supply chain pinning) have no trigger input; use evidence from config or code (file:line) instead and write 「無（缺少防線）」 as 「觸發輸入」.
+   - With a trigger input and code path but impact neither tested nor certain from the code: 「無法驗證」, reason 「影響未實測」.
+5. **Skip nothing**: each of the 31 items goes into exactly one of 「發現」「已檢查通過」「不適用」「無法驗證」, and checklist items across these four total exactly 31. Risks outside the list go in 「清單外發現」, counted separately.
+6. **Mask all secrets**: never show a secret's value in reports, replies or issues; give only location (file:line or commit) and type.
+7. **Don't judge risk acceptance**: never suggest or decide to accept or postpone a risk; list the decision under 「需人工審查」.
 
-## 分級標準
+## Severity
 
-- **嚴重**：無需使用者互動即可遠端執行程式碼、取得系統控制權或大量外洩資料
-- **高**：可冒充使用者、越權存取他人資料，或經使用者少量互動即可執行任意 script
-- **中**：條件受限的資料外洩或竄改、隱私洩漏，或缺少一道防線
-- **低**：僅造成本機的服務中斷，或需搭配其他漏洞才能利用
+- **嚴重**: remote code execution, system control or mass data leak with no user interaction
+- **高**: impersonating users, unauthorised access to others' data, or running arbitrary script with little user interaction
+- **中**: data leak or tampering under limited conditions, privacy leak, or one missing layer of defence
+- **低**: only local denial of service, or exploitable only together with another vulnerability
 
-下表等級為該類問題的典型最高等級，用於決定審查順序；實際發現依上述標準個別判定。資源耗盡與 ReDoS 若發生在伺服器端（影響所有使用者），等級提升為「高」。
+Levels in the table are the typical maximum for that kind and set the review order; grade actual findings by the definitions above. Resource exhaustion and ReDoS on the server side (affecting all users) rise to 「高」.
 
-## 審查清單（依嚴重程度排序，依序檢查）
+## Checklist (in severity order; check in order)
 
-| 等級 | 項目 | 查什麼 | 通過條件 | 適用條件 |
+| Level | Item | Look for | Pass condition | Applies when |
 |---|---|---|---|---|
-| 嚴重 | 指令注入 | `exec`、`spawn`、`system`、shell 字串拼接 | 不經 shell，參數以陣列傳遞 | 有後端或 CLI |
-| 嚴重 | SQL、NoSQL 注入 | 查詢字串拼接 | 一律使用參數化查詢 | 有資料庫 |
-| 嚴重 | 程式碼執行 | `eval`、`new Function`、字串形式的 `setTimeout` | 未使用，或參數不含外部輸入 | 全部 |
-| 嚴重 | 不安全的反序列化 | `pickle`、`yaml.load`、Java 原生序列化 | 只用安全的 parser 並驗證 schema | 有反序列化外部資料 |
-| 嚴重 | Secrets 外洩 | 原始碼、設定檔、git 歷史、前端 bundle 中的金鑰 | 找不到任何金鑰 | 全部 |
-| 嚴重 | 認證缺陷 | 登入、密碼儲存、token 驗證 | 密碼以 bcrypt 或 argon2 雜湊；token 驗證簽章與有效期限 | 有登入功能 |
-| 高 | 授權與越權存取（IDOR） | 每個存取資源的入口 | 伺服器端檢查存取者是否為資源擁有者 | 多使用者 |
-| 高 | SSRF | 伺服器請求使用者提供的網址 | 目標主機白名單，阻擋內網 IP | 有後端 |
-| 高 | 路徑穿越 | 以外部輸入組成檔案路徑、解壓縮 | 正規化路徑後確認仍在允許目錄內 | 存取檔案系統 |
-| 高 | HTML 注入（XSS） | `innerHTML`、`dangerouslySetInnerHTML`、`outerHTML`、`insertAdjacentHTML`、`document.write` | 插入值皆經跳脫，或來自可信 renderer | 有網頁 UI |
-| 高 | URL scheme 注入 | `href`、`src`、`window.open`、`location` | scheme 白名單，不允許 `javascript:`；開新視窗帶 `noopener` | 有網頁 UI |
-| 高 | 檔案上傳 | 上傳檔案的類型、大小、存放位置 | 類型白名單；存放於不可執行的位置 | 有上傳功能 |
-| 高 | CSRF | 會改變狀態的請求 | 有 CSRF token，或 cookie 設 `SameSite` | 以 cookie 驗證身分 |
-| 高 | 供應鏈 | 已知漏洞、lockfile、CI 引用的 action、dependency confusion | 無 high 以上漏洞；lockfile 已提交；action 以 SHA 釘選 | 全部 |
-| 中 | Prototype pollution | 外部 JSON 的 key 被用於合併或指定屬性 | key 不允許 `__proto__`、`constructor`、`prototype` | JavaScript |
-| 中 | 結構驗證 | 外部資料的 schema 驗證 | 每個欄位皆檢查型別與值域 | 全部 |
-| 中 | 樣式注入 | inline style、CSS 字串拼接 | 外部輸入的樣式值經白名單驗證 | 有網頁 UI |
-| 中 | CORS | `Access-Control-Allow-Origin` 設定 | 非 `*` 搭配 credentials；來源白名單 | 有 API |
-| 中 | Session 與 cookie | cookie 屬性、session 過期 | 設 `HttpOnly`、`Secure`、`SameSite`；session 會過期 | 有 session |
-| 中 | 加密與亂數 | 自行實作加密、`Math.random` 用於安全用途 | 使用標準函式庫；安全用途使用 CSPRNG | 有加密或 token |
-| 中 | 儲存隔離 | origin 是否共用、敏感資料是否明文存放 | origin 獨立；敏感資料加密 | 有網頁 UI |
-| 中 | 開放式重導 | 以外部參數決定導向網址 | 目標白名單 | 有導向功能 |
-| 中 | 敏感資料外洩 | 錯誤訊息、log、URL 參數 | 不含 secrets、個資或 stack trace | 全部 |
-| 中 | CSP 與 clickjacking | CSP、`frame-ancestors` | 兩者皆有設定 | 有網頁 UI |
-| 中 | 第三方 script | 從外部 CDN 載入的 script | 有 SRI | 有網頁 UI |
-| 中 | Service Worker | 快取策略、更新機制 | 不快取敏感回應；有更新機制 | 有 Service Worker |
-| 低 | 競態條件（TOCTOU） | 先檢查後使用的流程 | 檢查與使用為原子操作 | 有並行 |
-| 低 | Blob 與 MIME | `createObjectURL`、data URL | MIME 白名單，或只用於不執行內容處（如 `<img>`） | 有網頁 UI |
-| 低 | 資源耗盡 | 遞迴深度、陣列長度、檔案大小、數值範圍 | 外部輸入皆有上限 | 全部 |
-| 低 | ReDoS | 以 regex 處理外部輸入 | 無巢狀量詞，或輸入有長度上限 | 全部 |
-| 低 | Rate limiting | 登入、API 端點 | 有次數限制 | 有後端 |
+| 嚴重 | 指令注入 | `exec`, `spawn`, `system`, shell string concatenation | no shell, arguments passed as an array | backend or CLI |
+| 嚴重 | SQL、NoSQL 注入 | concatenated queries | parameterised queries everywhere | database |
+| 嚴重 | 程式碼執行 | `eval`, `new Function`, string `setTimeout` | unused, or arguments contain no external input | always |
+| 嚴重 | 不安全的反序列化 | `pickle`, `yaml.load`, Java native serialisation | only safe parsers, with schema validation | external data is deserialised |
+| 嚴重 | Secrets 外洩 | keys in source, config, git history, frontend bundle | no keys found | always |
+| 嚴重 | 認證缺陷 | login, password storage, token validation | passwords hashed with bcrypt or argon2; token signature and expiry checked | login |
+| 高 | 授權與越權存取（IDOR） | every entry that accesses resources | server checks the requester owns the resource | multi-user |
+| 高 | SSRF | server requests to user-supplied URLs | host allowlist, internal IPs blocked | backend |
+| 高 | 路徑穿越 | file paths from external input, unzipping | normalised path confirmed inside the allowed directory | file system access |
+| 高 | HTML 注入（XSS） | `innerHTML`, `dangerouslySetInnerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` | inserted values escaped or from a trusted renderer | web UI |
+| 高 | URL scheme 注入 | `href`, `src`, `window.open`, `location` | scheme allowlist, no `javascript:`; new windows use `noopener` | web UI |
+| 高 | 檔案上傳 | type, size and location of uploads | type allowlist; stored where it can't execute | uploads |
+| 高 | CSRF | state-changing requests | CSRF token, or `SameSite` cookies | cookie authentication |
+| 高 | 供應鏈 | known vulnerabilities, lockfile, CI actions, dependency confusion | no vulnerability of high or above; lockfile committed; actions pinned by SHA | always |
+| 中 | Prototype pollution | external JSON keys used to merge or set properties | `__proto__`, `constructor`, `prototype` not allowed as keys | JavaScript |
+| 中 | 結構驗證 | schema validation of external data | type and range checked for every field | always |
+| 中 | 樣式注入 | inline style, CSS string concatenation | external style values pass an allowlist | web UI |
+| 中 | CORS | `Access-Control-Allow-Origin` | not `*` with credentials; origin allowlist | API |
+| 中 | Session 與 cookie | cookie attributes, session expiry | `HttpOnly`, `Secure`, `SameSite` set; sessions expire | sessions |
+| 中 | 加密與亂數 | home-made crypto, `Math.random` for security | standard libraries; CSPRNG for security | crypto or tokens |
+| 中 | 儲存隔離 | shared origin, sensitive data in plain text | own origin; sensitive data encrypted | web UI |
+| 中 | 開放式重導 | redirect target from external parameters | target allowlist | redirects |
+| 中 | 敏感資料外洩 | error messages, logs, URL parameters | no secrets, personal data or stack traces | always |
+| 中 | CSP 與 clickjacking | CSP, `frame-ancestors` | both set | web UI |
+| 中 | 第三方 script | scripts from external CDNs | SRI present | web UI |
+| 中 | Service Worker | cache strategy, update mechanism | sensitive responses not cached; has an update mechanism | Service Worker |
+| 低 | 競態條件（TOCTOU） | check-then-use flows | check and use are atomic | concurrency |
+| 低 | Blob 與 MIME | `createObjectURL`, data URLs | MIME allowlist, or used only where content can't execute (e.g. `<img>`) | web UI |
+| 低 | 資源耗盡 | recursion depth, array length, file size, numeric range | all external input has limits | always |
+| 低 | ReDoS | regex on external input | no nested quantifiers, or input length limited | always |
+| 低 | Rate limiting | login, API endpoints | request limits present | backend |
 
-## 審查步驟
+## Steps
 
-1. 盤點所有外部輸入進入點（檔案匯入、剪貼簿、拖放、URL 參數、`postMessage`、網路回應、HTTP 請求），追蹤到最終使用處。
-2. 依清單順序逐項檢查；先判斷適用條件，不適用者記入「不適用」並寫理由。
-3. 每個疑似問題依規則 4 判定是否列為發現，不符者記入「無法驗證」。
-4. 清單外的疑似風險（例如業務邏輯漏洞）同樣須有觸發輸入與程式路徑才記入「清單外發現」；寫不出者記入「無法驗證」並標註「清單外」。
-5. 將下列項目彙整至「需人工審查」，每項寫明人要確認什麼：
-   - 等級為嚴重或高的發現：實際重現確認可利用
-   - 「無法驗證」的項目：到實際環境確認
-   - 清單外發現與業務邏輯相關項目：對照需求確認是否為漏洞
-   - 認證、授權、加密相關的發現：由具專業的人審查設計
-   - 找到 secrets：撤銷並更換金鑰、清理 git 歷史
-   - 所有發現：決定修正、延後或接受風險
-6. 依報告格式產出報告，「審查限制」區塊必須填寫。
+1. List every external input entry (file import, clipboard, drag and drop, URL parameters, `postMessage`, network responses, HTTP requests) and trace each to where it is finally used.
+2. Check items in order; decide applicability first and record inapplicable ones under 「不適用」 with the reason.
+3. Apply rule 4 to each suspected problem; those that fail go under 「無法驗證」.
+4. Suspected risks outside the list (e.g. business logic flaws) also need a trigger input and code path for 「清單外發現」; otherwise 「無法驗證」 marked 「清單外」.
+5. Collect the following under 「需人工審查」, each stating what a person must confirm:
+   - 嚴重 or 高 findings: reproduce to confirm exploitability
+   - 「無法驗證」 items: confirm in the real environment
+   - Findings outside the list and business logic: check against requirements whether it is a flaw
+   - Authentication, authorisation and crypto findings: design review by a specialist
+   - Secrets found: revoke and replace the key, clean git history
+   - All findings: decide to fix, postpone or accept
+6. Produce the report in the format below; 「審查限制」 is mandatory.
 
-## 報告格式
+## Report format
 
 ```markdown
 # 安全審查報告：<專案名稱>
@@ -120,14 +120,14 @@ description: 對整個程式碼庫做安全性審查，依 31 項清單逐項驗
 - <本次其他未涵蓋的範圍>
 ```
 
-## 記錄流程
+## Recording
 
-1. 審查完成後，先在回覆中提出「結論」「發現」「清單外發現」與「需人工審查」清單，並寫明報告檔路徑 `docs/security/<YYYY-MM-DD>-audit.md`。
-2. 使用者確認後才寫入報告檔。
-3. 開 GitHub issue 的時機：使用者直接執行本 skill 時，使用者明確要求才開；由主對話建立的子對話執行時（`.claude/skills/req/references/subsession.md`），審查完成後直接開，再把 issue 清單與第 1 點的內容傳給主對話。格式：
-   - 只為「發現」與「清單外發現」區塊的項目開，一個發現一張
-   - 標題格式：`【安全】[等級] <項目名稱>：<一句話描述>`
-   - 內文分兩段：`## 原因`（報告的「原因」，可展開為條列）在前，`## 審查紀錄`（觸發輸入、程式路徑、影響、利用條件、建議修正）在後
-   - 使用現有 `bug` label，不新增 label
-   - 使用者直接執行時，送出前列出全部草稿，等使用者確認；子對話執行時不用先列草稿，但先搜尋既有 issue，相同問題不重複開
-4. commit 與 push 不屬於本 skill 流程，依專案規則另行確認。
+1. When done, first reply with the 「結論」「發現」「清單外發現」「需人工審查」 lists and the report path `docs/security/<YYYY-MM-DD>-audit.md`.
+2. Write the report file only once the user confirms.
+3. GitHub issues: when the user runs this skill directly, only if they explicitly ask; in a sub-session created by the main session (`.claude/skills/req/references/subsession.md`), create them right after the review, then send the issue list and the content of item 1 to the main session. Format:
+   - Only for items in 「發現」 and 「清單外發現」, one issue per finding
+   - Title: `【安全】[等級] <項目名稱>：<一句話描述>`
+   - Body: `## 原因` first (the report's 「原因」, may be expanded into a list), then `## 審查紀錄` (觸發輸入、程式路徑、影響、利用條件、建議修正)
+   - Use the existing `bug` label; don't add labels
+   - Run directly by the user: list all drafts and wait for confirmation before sending; in a sub-session no drafts, but search existing issues first and don't duplicate
+4. Commit and push are not part of this skill; confirm separately under the project rules.

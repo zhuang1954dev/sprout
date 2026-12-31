@@ -1,19 +1,19 @@
-# Issue 工作流程
+# Issue workflow
 
-任務與 bug 一律以 GitHub Issues 管理（repo 為目前目錄的 git remote）。專案專屬設定（scope label 等）見專案 `CLAUDE.md` 的 `## Issue 設定`。`/req`、`/bugfix` 與手動開發都依此規則。
+Tasks and bugs are all tracked in GitHub Issues (repo = git remote of the current directory). Project settings (scope labels etc.) are in `## Issue 設定` of the project `CLAUDE.md`. `/req`, `/bugfix` and manual development all follow this file. Issue titles and bodies are Traditional Chinese.
 
-## 1. Issue 類型與內文
+## 1. Issue types and bodies
 
-| 類型 | 用途 | label |
+| Type | Purpose | Labels |
 |---|---|---|
-| 需求 issue | 一個需求，作為 parent | `enhancement`＋`scope:*` |
-| task issue | 需求拆出的一件事，以 sub-issue 掛在需求 issue 下 | `enhancement` 或 `documentation`＋`scope:*` |
-| bug issue | 一個 bug，格式見 `/bugfix` | `bug`＋`scope:*` |
-| 討論 issue | 一個待討論的議題，以 sub-issue 掛在需求 issue 或 bug issue 下，規則見 §4 | `question`＋`scope:*` |
+| Requirement issue | one requirement, the parent | `enhancement` + `scope:*` |
+| Task issue | one piece of a requirement, a sub-issue of it | `enhancement` or `documentation` + `scope:*` |
+| Bug issue | one bug, format in `/bugfix` | `bug` + `scope:*` |
+| Discussion issue | one topic to decide, a sub-issue of a requirement or bug issue; rules in §4 | `question` + `scope:*` |
 
-- 標題寫「要做的事」，不加 Tn 編號；issue 編號即唯一識別。
+- The title says what to do, without Tn numbering; the issue number is the only identifier.
 
-需求 issue 內文：
+Requirement issue body:
 
 ```markdown
 ## 需求
@@ -32,9 +32,9 @@
 - <這次不做、之後可能做的事>（沒有則省略此段）
 ```
 
-- 「規格變更」列出這次需求對功能規格（`docs/specs/<功能>.md`）的差異；功能規格本身與程式在同一個 commit 更新，格式見 `/req` 的 `spec.md`。
+- 「規格變更」 lists this requirement's differences to the feature specs (`docs/specs/<功能>.md`). The spec itself is updated in the same commit as the code; format in `/req`'s `spec.md`.
 
-task issue 內文：
+Task issue body:
 
 ```markdown
 ## 內容
@@ -52,7 +52,7 @@ task issue 內文：
 - #<編號>（沒有則省略此段）
 ```
 
-討論 issue 標題為「討論：<議題>」，內文：
+Discussion issue, titled 「討論：<議題>」, body:
 
 ```markdown
 ## 問題
@@ -75,56 +75,56 @@ task issue 內文：
 
 ## 2. Labels
 
-- 類型：建立 issue 前先讀取 repo 現有的 label，依 label 的說明選一個最符合的類型。
-- 範圍：`scope:*`，清單見專案 `CLAUDE.md` 的 `## Issue 設定`；依修改的目錄，可多選。
-- `needs-confirmation`：產出需要使用者核對。
-- `wontfix`：決定不處理。
-- `watching`：已修正一部分，觀察是否再發生。`/req` 與 `/bugfix` 開始時只列出編號，不檢查是否完成、不詢問是否執行，也不算進行中的需求或 bug；使用者移除 label 或指定編號後才處理。
-- `on-hold`：暫緩處理。不討論、不修改、不執行，也不主動提起；使用者移除 label 或指定編號後才處理。
-- 現有 label 都不符合 issue 的性質時，在建立 issue 前主動提議新增 label（名稱、用途、套用到哪些 issue），確認後才建立；不可直接改用最接近的 label。例：要建立一種新性質的 issue，repo 中沒有對應的 label 時，先提議新增，不直接標成 `enhancement`。
+- Type: before creating an issue, read the repo's labels and pick the one whose description fits best.
+- Scope: `scope:*` from `## Issue 設定`, by the directories changed; several allowed.
+- `needs-confirmation`: the output needs the user's review.
+- `wontfix`: decided not to handle.
+- `watching`: partly fixed, watching for recurrence. `/req` and `/bugfix` only list the numbers at the start; don't check completion, don't ask to run it, and don't count it as in progress. Handle it only after the user removes the label or names the number.
+- `on-hold`: paused. Don't discuss, change, run or mention it until the user removes the label or names the number.
+- If no existing label fits the nature of an issue, propose a new one before creating the issue (name, purpose, which issues) and create it only once confirmed; never fall back to the closest label. E.g. a new kind of issue with no matching label: propose one rather than using `enhancement`.
 
-## 3. 進度與確認
+## 3. Progress and confirmation
 
-- issue 開啟＝未完成；以 completed 關閉＝完成。
-- 需求進度看需求 issue 的 task issue 完成數，不計入討論 issue（帶 `question` label 的 sub-issue）。
-- 勾選框只在使用者確認後才打勾。
-- 需要使用者核對的 issue 加上 `needs-confirmation`；使用者核對確認後移除。
-- 核對發現問題：重新開啟 issue，在同一個 issue 修正。
-- 執行中發現 issue 需要拆分、調整或新增，先提議，確認後才修改。
-- 使用者在執行中提出新內容時，動手前先說明屬於哪一類，並等使用者決定：
-  - 新功能（例如新增一個按鈕或視窗），或會修改需求 issue 既有條目的需求變更：推薦以 `/req` 處理。
-  - 修正目前批次引入的問題，或調整目前 task 的畫面細節（例如欄寬、顏色）：在批次 branch 直接修改（子對話開發的批次由子對話修改，見 `subsession.md`）；專案有 `docs/prototype/` 時，調整畫面的同一個 commit 也修改對應的原型。
-  - 例：#19 進行中提出「明細在獨立視窗開啟」屬於新功能，先說明並推薦 `/req`；提出「左側欄位加寬」屬於畫面細節，不走 `/req`，在批次 branch 修改。
+- Open = not done; closed as completed = done.
+- Requirement progress is its completed task issues; discussion issues (sub-issues labelled `question`) don't count.
+- Tick checkboxes only after the user confirms.
+- Add `needs-confirmation` to issues the user must review; remove it after they confirm.
+- Problem found in review: reopen the issue and fix it there.
+- If an issue needs splitting, adjusting or adding during execution, propose it first and change it only once confirmed.
+- When the user raises something new during execution, first say which kind it is and wait for their decision:
+  - New feature (e.g. a new button or window), or a change to existing entries of the requirement issue: recommend `/req`.
+  - Fixing a problem the current batch introduced, or adjusting visual details of the current task (e.g. column width, colour): change it on the batch branch (by the sub-session if one develops the batch, see `subsession.md`). If the project has `docs/prototype/`, the same commit also updates the prototype.
+  - E.g. during #19, 「明細在獨立視窗開啟」 is a new feature: say so and recommend `/req`; 「左側欄位加寬」 is a visual detail: change it on the batch branch without `/req`.
 
-## 4. 討論
+## 4. Discussion
 
-- 有待討論的議題時，先把目前找到的議題全部建立成討論 issue，再開始討論。一個議題一個 issue；建立時不另外確認，建立後列出編號與標題。
-- 待討論的議題：需要使用者決定，而且會改變功能、畫面、資料或範圍的事。以下不建立討論 issue：技術做法（由 Claude 決定）、流程中固定的確認（例如「確認 issue 清單」「確認 push」）。
-- 一次討論一個 issue。使用者決定後，把結論寫進該 issue 的「結論」，更新受影響的 issue 內文，再以 completed 關閉，接著討論下一個。
-- 需求已有討論子對話時，討論在那裡進行；沒有時，在目前的對話進行（`subsession.md`「討論子對話」）。
-- 同一個需求或 bug 還有開啟中的討論 issue 時，不開始執行：需求不執行任何 task，bug 不執行下一個步驟。使用者指定可以先做的 task 或步驟除外，只執行指定的項目。審查建立的討論 issue（`subsession.md`）也除外，不暫停開發。
-- 執行中發現新的議題時，先建立討論 issue，暫停後續的 task 或步驟，討論完再繼續。由子對話開發時，可以先做不受影響的 task（`subsession.md`）。
-- 例：需求 #105 有「IDENTITY 數值不同時怎麼處理」與「sequence 的執行順序」兩個議題，先建立兩個討論 issue，兩個都關閉後才執行第一個 task；使用者說「#106 可以先做」時，只執行 #106。
+- When there are topics to discuss, first create a discussion issue for every one found so far, then start discussing. One issue per topic; no confirmation before creating, list numbers and titles afterwards.
+- A topic is something the user must decide that changes features, screens, data or scope. Not topics: technical approaches (Claude decides) and fixed confirmations in the flow (e.g. confirming the issue list or a push).
+- Discuss one issue at a time. Once decided, write the conclusion in its 「結論」, update affected issue bodies, close it as completed, then go to the next.
+- If the requirement has a discussion sub-session, discuss there; otherwise in the current conversation (`subsession.md` "Discussion sub-session").
+- While a requirement or bug has open discussion issues, don't execute: no tasks for a requirement, no next step for a bug. Exceptions: tasks or steps the user says can go first (only those), and discussion issues created by reviews (`subsession.md`), which don't pause development.
+- New topic during execution: create the discussion issue, pause the following tasks or steps, and continue after it is settled. Sub-sessions may do unaffected tasks meanwhile (`subsession.md`).
+- E.g. requirement #105 has two topics, 「IDENTITY 數值不同時怎麼處理」 and 「sequence 的執行順序」: create both discussion issues and run the first task only after both close; if the user says 「#106 可以先做」, run only #106.
 
-## 5. 開發流程
+## 5. Development flow
 
-- 需求：一個批次（milestone）對應一個 branch、一個 PR；PR 內文每個 task 一行 `Closes #<編號>`，合併後 issue 自動關閉。
-- bug：一個 bug issue 對應一個 branch、一個 PR，PR 內文寫 `Closes #<編號>`。批次 branch 尚未合併時發現由該批引入的問題，直接在批次 branch 修正，不另建 bug issue；審查找到的問題除外，依 `subsession.md` 建立 issue，仍在批次 branch 修正。
-- 需求批次一個 milestone 一個 branch，命名 `claude/milestone-<編號>-<英文主題>`；bug 與單獨的 issue 一個 issue 一個 branch，命名 `claude/issue-<編號>-<英文主題>`。同一個 session 可切換不同 branch，各自開 PR。
-- commit subject 結尾加 `(#<編號>)`，整個 subject 仍不超過 72 個字元。
-- 需求一律以 milestone 分批，命名 `<需求標題>：<批次目標>`；切分規則見 `/req` 的 `issue-plan.md`。例外：`/req` 簡易流程的需求只開一個 issue，依單獨 issue 處理。
-- GitHub 操作一律使用 REST（`gh api`），不使用 `gh api` 以外的 `gh` 子指令與 GraphQL，確保所有環境都能執行。
-- 不直接 push 到 `main`、不 force push；push 被拒絕時，先 fetch 再 merge 遠端的 commit，不 rebase。
-- 以上兩條限制由 `.claude/hooks/guard-github.mjs` 檢查。
-- 沒有使用者明確要求時，不開 PR。
-- 開 PR 後，環境有 PR 訂閱工具（`subscribe_pr_activity`）時，立即訂閱該 PR 的動態，不另外詢問；沒有此工具的環境略過。收到事件時仍依本規則處理（push 前確認、不自行合併）；PR 合併或關閉後取消訂閱。
-- PR 開啟後再 push commit 時，若 commit 讓 PR 內文與程式不一致，push 的待辦一併列出 PR 內文更新，「確認」時同時執行。
-- Project 看板由使用者在 GitHub 網頁管理，Claude 不操作；issue 由 Auto-add 自動加入。
-- 掛 sub-issue：`gh api -X POST repos/{owner}/{repo}/issues/<需求編號>/sub_issues -F sub_issue_id=<task 的 id>`（`{owner}/{repo}` 由 `gh` 自動從 git remote 帶入；`id` 不是編號，從 issue 的 `.id` 取得）。
+- Requirement: one batch (milestone) = one branch = one PR; the PR body has one `Closes #<number>` line per task, so merging closes them.
+- Bug: one bug issue = one branch = one PR with `Closes #<number>`. A problem introduced by a batch whose branch isn't merged yet is fixed on that branch without a bug issue; problems found by reviews are the exception: create issues per `subsession.md`, still fixing on the batch branch.
+- Branch names: `claude/milestone-<number>-<english-topic>` for a requirement batch, `claude/issue-<number>-<english-topic>` for a bug or single issue. One session may switch between branches, each with its own PR.
+- Commit subjects end with `(#<number>)`, 72 characters at most in total.
+- Requirements are always split into milestones named `<需求標題>：<批次目標>`; splitting rules in `/req`'s `issue-plan.md`. Exception: a `/req` simple-flow requirement has one issue, handled as a single issue.
+- Use REST only (`gh api`), no other `gh` subcommands and no GraphQL, so it works in every environment.
+- Never push to `main` or force push. If a push is rejected, fetch and merge the remote commits; don't rebase.
+- `.claude/hooks/guard-github.mjs` enforces the two rules above.
+- Don't open a PR unless the user explicitly asks.
+- After opening a PR, if `subscribe_pr_activity` exists, subscribe at once without asking; otherwise skip. Events are still handled by these rules (confirm before pushing, never merge). Unsubscribe once the PR is merged or closed.
+- If commits pushed after opening the PR make its body outdated, include the PR body update in the push to-do; 「確認」 does both.
+- The user manages the Project board on GitHub; Claude doesn't touch it. Auto-add puts issues on it.
+- Adding a sub-issue: `gh api -X POST repos/{owner}/{repo}/issues/<requirement number>/sub_issues -F sub_issue_id=<task id>` (`gh` fills `{owner}/{repo}` from the git remote; the id is the issue's `.id`, not its number).
 
-## 6. 交接
+## 6. Handover
 
-使用者輸入「交接」時，在需求 issue 或 bug issue 留言：
+When the user types 「交接」, comment on the requirement or bug issue:
 
 ```markdown
 ### 交接備註（YYYY-MM-DD）
@@ -134,13 +134,13 @@ task issue 內文：
 - 注意：<接手時需要留意的事>
 ```
 
-- 只記錄做到一半的上下文，不重複記錄進度。沒有內容的項目省略。
-- 已有交接留言時，編輯該留言覆寫，不新增。
-- 接續並開始執行下一個動作後，刪除該交接留言。
+- Record only half-finished context, not progress. Omit empty items.
+- If a handover comment exists, edit and overwrite it instead of adding one.
+- Delete it once the next action has started after resuming.
 
-## 7. 結案
+## 7. Closing
 
-- 完成：所有 sub-issue 關閉後，以 completed 關閉需求 issue。
-- 中止：未完成的 sub-issue 與需求 issue 以 not planned 關閉，在需求 issue 留言中止原因。
-- 不修正：bug issue 加上 `wontfix`，以 not planned 關閉，留言原因。
-- 清理：issue 因 PR 合併而關閉後，不需確認，直接刪除對應的本機 worktree 與本機 branch；遠端 branch 不刪。
+- Done: when all sub-issues are closed, close the requirement issue as completed.
+- Aborted: close unfinished sub-issues and the requirement issue as not planned, and comment the reason on the requirement issue.
+- Won't fix: add `wontfix` to the bug issue, close as not planned, comment the reason.
+- Cleanup: once a merged PR closes the issue, delete its local worktree and local branch without asking; keep the remote branch.

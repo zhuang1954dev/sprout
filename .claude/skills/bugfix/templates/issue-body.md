@@ -1,6 +1,6 @@
-# bug issue 內文格式
+# Bug issue body
 
-建立 bug issue 時使用。標題寫 bug 現象，label 為 `bug`＋`scope:*`（scope 清單見專案 `CLAUDE.md` 的 `## Issue 設定`）。
+Used when creating a bug issue. The title states the symptom; labels `bug` + `scope:*` (list in `## Issue 設定` of the project `CLAUDE.md`).
 
 ---
 
@@ -29,12 +29,12 @@
 - [ ] B5 修正與驗證（需確認）
 ```
 
-## 標記規則
+## Marks
 
-| 標記 | 意義 |
+| Mark | Meaning |
 |---|---|
-| `（需確認）` | 此步驟會交出產出給使用者核對，核對確認後才能勾選 |
-| `needs-confirmation` label | 已交出產出、正在等使用者核對。確認後移除此 label 並勾選 |
-| `- [x]` | 已完成。**只代表使用者確認過** |
+| `（需確認）` | the step delivers output for the user to check; tick only after they confirm |
+| `needs-confirmation` label | output delivered, waiting for the user's check; once confirmed remove the label and tick |
+| `- [x]` | done; **only means the user confirmed** |
 
-步驟依序執行，前一步勾選後才能進行下一步。bug issue 下還有開啟中的討論 issue 時，不勾選目前步驟，也不進行下一步；使用者指定可以先做的步驟除外。
+Steps run in order; the next starts only after the previous is ticked. While the bug issue has open discussion issues, don't tick the current step or start the next, except steps the user says can go first.

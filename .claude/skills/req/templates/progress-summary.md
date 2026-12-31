@@ -1,6 +1,6 @@
-# 進度摘要格式
+# Progress summary
 
-`/req` 不帶參數且有開啟中的需求 issue 時顯示。每個需求 issue 顯示一段。
+Shown when `/req` runs without arguments and requirement issues are open; one block per requirement issue. Text after `←` explains when to show the line and is not printed.
 
 ---
 
@@ -18,9 +18,9 @@
 - <備註內容>
 ```
 
-結尾提示（依情況擇一）：
+Closing prompt (pick one):
 
-- 有開啟中的討論 issue（審查建立的除外，見 `.claude/skills/req/references/subsession.md`）：`輸入「繼續」討論 #<編號>。全部討論完才開始執行；要先做某個 task 時，請指定編號。` 已有討論子對話時改為：`請到討論子對話決定：<連結>。要先做某個 task 時，請指定編號。`
-- 有等待核對的 task：`#<編號> 正在等待你核對產出。確認後輸入「確認」，需要修改請直接說明。`
-- 沒有等待核對的 task：`輸入「繼續」執行 #<編號>。`
-- 有多個進行中的需求：先列出所有需求的摘要，再問「要繼續哪一個需求？」
+- Open discussion issues (except those created by reviews, see `.claude/skills/req/references/subsession.md`): `輸入「繼續」討論 #<編號>。全部討論完才開始執行；要先做某個 task 時，請指定編號。` With a discussion sub-session: `請到討論子對話決定：<連結>。要先做某個 task 時，請指定編號。`
+- Task waiting for a check: `#<編號> 正在等待你核對產出。確認後輸入「確認」，需要修改請直接說明。`
+- No task waiting for a check: `輸入「繼續」執行 #<編號>。`
+- Several requirements in progress: list every summary, then ask 「要繼續哪一個需求？」

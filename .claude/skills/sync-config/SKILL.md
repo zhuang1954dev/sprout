@@ -1,38 +1,40 @@
 ---
 name: sync-config
-description: 把 claude-config repo 的 .claude/（skills、hooks、rules、settings）複製到目前的專案並合併，先用表格列出差異，確認後才套用、commit、push 並開 PR。
+description: 'Copy .claude/ (skills, hooks, rules, settings) from the claude-config repo into the current project and merge it; list the differences in a table first, then apply, commit, push and open a PR once confirmed.'
 disable-model-invocation: true
 ---
 
-# sync-config：`claude-config` → 目前的專案
+# sync-config: `claude-config` → current project
 
-`zhuang1954dev/claude-config` 的 `.claude/` 是所有專案共用的全域版本。標示 🛑 的地方必須停下，等使用者回覆後才繼續。
+`.claude/` in `zhuang1954dev/claude-config` is the global version shared by all projects. At 🛑 stop and wait for the user's reply.
 
-## 合併規則
+Read `## 專案專屬（不同步）` in the root `CLAUDE.md` first: files it says not to overwrite or add are only listed as differences, and are left out in step 3 unless the user chooses them.
 
-| 內容 | 處理方式 |
+## Merge rules
+
+| Content | Handling |
 |---|---|
-| `skills/`、`hooks/`、`rules/` 的同名檔案 | 以 `claude-config` 的版本覆蓋 |
-| 只存在於 `claude-config` 的檔案 | 新增到專案 |
-| 只存在於專案的檔案 | 保留 |
-| `settings.json` | 合併：保留專案的設定，補上 `claude-config` 有而專案沒有的 hook |
-| `settings.local.json` | 不處理 |
-| 根目錄 `CLAUDE.md` | 不同步。專案專屬內容寫在 `## 專案專屬（不同步）` 段落 |
+| Same-named files in `skills/`, `hooks/`, `rules/` | overwrite with the `claude-config` version |
+| Only in `claude-config` | add to the project |
+| Only in the project | keep |
+| `settings.json` | merge: keep project settings, add hooks only `claude-config` has |
+| `settings.local.json` | ignore |
+| Root `CLAUDE.md` | not synced; project-specific content goes in `## 專案專屬（不同步）` |
 
-## 第一步：取得 `claude-config`
+## Step 1: Get `claude-config`
 
-- clone 到新的暫存目錄（以下稱 `<clone>`）：
+- Clone into a new temporary directory (`<clone>` below):
 
   ```bash
   git clone --depth 1 https://github.com/zhuang1954dev/claude-config <clone>
   ```
 
-- 雲端 session 沒有存取權限時，先用 `add_repo` 加入 `zhuang1954dev/claude-config`（`access: read`）。
-- 仍然失敗時，回報錯誤訊息並停下。🛑
+- If a cloud session has no access, first add `zhuang1954dev/claude-config` with `add_repo` (`access: read`).
+- If it still fails, report the error and stop. 🛑
 
-## 第二步：列出差異（唯讀）
+## Step 2: List differences (read-only)
 
-在專案根目錄執行（把 `<clone>` 換成實際路徑）：
+Run in the project root (replace `<clone>` with the real path):
 
 ```bash
 SRC="<clone>/.claude"
@@ -47,9 +49,9 @@ done
 diff -u .claude/settings.json "$SRC/settings.json"
 ```
 
-沒有差異時，回報「已是最新，不需要同步」並結束。
+If there are none, report 「已是最新，不需要同步」 and finish.
 
-有差異時，用一張表格列出，一個檔案一列。🛑 等使用者確認。
+Otherwise list them in one table, one row per file. 🛑 Wait for confirmation.
 
 | 檔案 | 狀態 | 舊流程（本專案） | 新流程（`claude-config`） |
 |---|---|---|---|
@@ -57,17 +59,17 @@ diff -u .claude/settings.json "$SRC/settings.json"
 | `skills/bugfix/SKILL.md` | 修改 | 沒有討論 issue 流程 | 討論完才進行下一個步驟 |
 | `skills/deploy/SKILL.md` | 保留 | 本專案的部署流程 | 維持不變 |
 
-- 上表是範例，實際內容依 diff 填寫；「舊流程」「新流程」各用一句話寫出具體差別，不寫「有更新」「內容調整」。
-- 狀態：`新增`、`修改`、`合併`（`settings.json`）、`保留`。
-- 覆蓋後會消失的專案內容，在表格下方逐條列出，並標示處理方式：
-  - 專案專屬（例如專案的 ADR 觸發條件、UI 驗收條件）：移到 `CLAUDE.md` 的 `## 專案專屬（不同步）`。
-  - 共用流程的改進，`claude-config` 還沒有：先提議更新 `claude-config`，確認前不覆蓋該檔案。
+- The table is an example; fill it from the diff. 「舊流程」 and 「新流程」 each state the concrete difference in one sentence, never 「有更新」 or 「內容調整」.
+- 狀態: `新增`, `修改`, `合併` (`settings.json`), `保留`.
+- Below the table, list each piece of project content that overwriting would remove, and how to handle it:
+  - Project-specific (e.g. ADR triggers, UI acceptance criteria): move to `## 專案專屬（不同步）` in `CLAUDE.md`.
+  - Improvement to the shared flow missing from `claude-config`: propose updating `claude-config` first; don't overwrite the file until confirmed.
 
-## 第三步：套用並 commit
+## Step 3: Apply and commit
 
-1. 切到新的工作 branch（依 `.claude/skills/req/references/issue-workflow.md` 的 branch 規則；雲端 session 有指定 branch 時用指定的 branch）。
-2. 把上一步確認的專案專屬內容寫入 `CLAUDE.md`。
-3. 在專案根目錄執行，略過使用者決定不覆蓋的檔案：
+1. Switch to a new working branch (branch rules in `.claude/skills/req/references/issue-workflow.md`; in a cloud session with an assigned branch, use that).
+2. Write the project-specific content confirmed in the previous step into `CLAUDE.md`.
+3. Run in the project root, leaving out the files not to overwrite or add (copy the remaining files one by one instead of the `cp -R` line when there are any):
 
    ```bash
    SRC="<clone>/.claude"
@@ -95,11 +97,11 @@ diff -u .claude/settings.json "$SRC/settings.json"
    JS
    ```
 
-4. 重新執行第二步的比對，確認只剩下「保留」與略過的檔案。
-5. commit，subject 用 `chore: 同步 claude-config 的 .claude`。🛑 等使用者確認 push 並開 PR。
+4. Run the step 2 comparison again; only 「保留」 and the left-out files should remain.
+5. Commit with subject `chore: 同步 claude-config 的 .claude`. 🛑 Wait for confirmation to push and open a PR.
 
-## 第四步：push 並開 PR
+## Step 4: Push and open a PR
 
-- push 到工作 branch，不直接 push 到 `main`、不 force push。
-- 用 REST 開 PR（`gh api repos/{owner}/{repo}/pulls`），內文附上第二步的差異表。
-- 回報 PR 連結，由使用者合併。
+- Push to the working branch; never push to `main` or force push.
+- Open the PR with REST (`gh api repos/{owner}/{repo}/pulls`), with the step 2 table in the body.
+- Report the PR link; the user merges.
