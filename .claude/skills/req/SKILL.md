@@ -43,7 +43,7 @@ watching: #<編號>、#<編號>
 
 接續位置：
 
-1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。檢查與 code review 建立的討論 issue（§8）只列出，不影響接續位置。
+1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。審查建立的討論 issue（§8）只列出，不影響接續位置。
 2. 沒有需要先討論的 issue，還沒有 task issue → 進入第四步。
 3. 已有 task issue → 進入第七步。
 
@@ -227,9 +227,9 @@ paths:
 
 ## 第七步：逐項執行
 
-一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，分工、提問、檢查、修正與批次順序依 `issue-workflow.md` §8「子對話開發」；code review 與安全性檢查在使用者要求時才執行。
+一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，分工、提問、修正與批次順序依 `issue-workflow.md` §8「子對話開發」；審查（檢查、code review、安全性檢查）在使用者要求時才執行。
 
-開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論，不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task；檢查與 code review 建立的討論 issue 也除外，不暫停執行（`issue-workflow.md` §8）。
+開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論，不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task；審查建立的討論 issue 也除外，不暫停執行（`issue-workflow.md` §8）。
 
 使用者說「開始」或「繼續」，或回覆上一批核對沒問題後，**自動依序完成目前批次的所有 task，task 之間不停下、不回報**：每次取第一個開啟中、沒有 `question` label、尚未 commit（批次 branch 上沒有 subject 含 `(#<編號>)` 的 commit）、且「依賴」的 issue 都已完成（已關閉，或為同批次中已 commit 的 task）的 task。
 
