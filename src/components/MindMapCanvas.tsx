@@ -128,6 +128,8 @@ const BOX_MIN_WIDTH = 340
 /** 畫布比這個窄時，置中按鈕只有圖示，讓輸入框的按鈕放得下 */
 const NARROW_CANVAS = 440
 const BOX_OPEN_WIDTH = 520
+/** 縮成「搜尋」按鈕時的寬度；放不下時只有圖示 */
+const BOX_BUTTON_WIDTH = 86
 const BOX_MARGIN = 16
 const BOX_GAP = 12
 /** 下方的輸入框與點選提示、手機底部的動作列；電腦的左右位置另外計算 */
@@ -1345,7 +1347,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   )
   const [measureZoom, zoomSize] = useElementSize()
   /** 電腦下方的位置：在畫布中間，不蓋住左下角的縮放按鈕；放不下時縮成按鈕，使用中則蓋住縮放按鈕 */
-  const slotPlace = (): { compact: boolean; style?: CSSProperties } => {
+  const slotPlace = (): { compact: boolean; iconOnly?: boolean; style?: CSSProperties } => {
     if (isMobile()) return { compact: false }
     const start = BOX_MARGIN + (zoomSize?.width ?? 0) + BOX_GAP
     const room = size.width - BOX_MARGIN - start
@@ -1355,7 +1357,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       return { compact: false, style: { width, left: Math.min(Math.max(start, (size.width - width) / 2), size.width - BOX_MARGIN - width) } }
     }
     if (search.open || picking) return { compact: true, style: { left: BOX_MARGIN, width: Math.min(want, size.width - BOX_MARGIN * 2) } }
-    return { compact: true, style: { left: start } }
+    return { compact: true, iconOnly: start + BOX_BUTTON_WIDTH > size.width - BOX_MARGIN, style: { left: start } }
   }
   const slot = slotPlace()
   /** 手機底部依序為點選提示、面板、動作列、輸入框，一次只顯示一種 */
@@ -1621,6 +1623,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           index={hitIndex}
           tags={sortedTags(currentFile(state)).map((tag) => ({ tag, style: typeOfTag(tagSource, tag).style }))}
           compact={slot.compact}
+          iconOnly={slot.iconOnly}
           onVisit={visitHit}
           onStep={stepHit}
           onClose={closeSearch}

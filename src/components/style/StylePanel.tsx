@@ -92,7 +92,7 @@ export function StylePanel({ store, view, variant, showAll = false, style, onClo
       // 編輯中按面板的按鈕時，焦點留在編輯區
       onMouseDown={(e) => !(e.target as Element).closest(NATIVE_CONTROL) && e.preventDefault()}
     >
-      <div className="flex h-11.5 flex-none items-center gap-0.5 border-b border-b-line px-1.5">
+      <div className="@container flex h-11.5 flex-none items-center gap-0.5 border-b border-b-line px-1.5">
         {grouped && !showAll ? (
           STYLE_GROUPS.map(({ group, label, icon }) => (
             <ActionButton key={group} icon={icon} label={label} layout="tab" pressed={view.group === group} onClick={() => view.setGroup(group)} />
