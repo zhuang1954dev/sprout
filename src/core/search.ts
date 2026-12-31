@@ -144,3 +144,8 @@ export function matchesName(name: string, query: SearchQuery): boolean {
   const keyword = query.keyword.trim().toLocaleLowerCase()
   return keyword !== '' && includes(name, keyword)
 }
+
+/** 名稱符合的畫布，依畫布的順序；畫布沒有標籤，勾選標籤時為空 */
+export function searchCanvasNames(canvases: readonly Canvas[], query: SearchQuery): Canvas[] {
+  return query.tagIds.length > 0 ? [] : canvases.filter(({ title }) => matchesName(title, query))
+}

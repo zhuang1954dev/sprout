@@ -3,13 +3,13 @@ import { Icon } from '../Icon'
 
 /** 「連結節點」時輸入框上方的內容 */
 export interface LinkPickControls {
-  /** 游標在連到節點的連結裡時，目前連到的節點 */
+  /** 游標在連到節點或畫布的連結裡時，目前連到的項目 */
   current: HitDescription | null
   text: string
-  /** 顯示文字留空時使用的節點名稱 */
+  /** 顯示文字留空時使用的節點或畫布名稱 */
   defaultText: string
   onTextChange: (text: string) => void
-  /** 沒有可以連結的節點時省略 */
+  /** 沒有可以連結的項目時省略 */
   onSubmit?: () => void
   onRemove: () => void
 }

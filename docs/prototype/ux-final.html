@@ -373,7 +373,7 @@ const lb=x=>`<span class="mu" style="font-size:13px;width:54px;flex:none">${x}</
 /** 搜尋清單最下面的一列，可以改顯示文字；cur 為既有連結目前的目標 */
 const nf=(n,ph,o,m)=>`<div style="display:flex;align-items:center;gap:6px;margin:8px -8px -8px;padding:8px;border-top:1px solid var(--line);background:#f7f6f2">${lb('顯示文字')}${fld(m?42:34,n,ph)}<span class="b pri" style="height:${m?42:34}px;flex:none">${o||'加入'}</span></div>`;
 const cur=(t,p)=>`<div style="display:flex;align-items:center;padding:8px 12px 8px;margin:-8px -8px 4px;border-bottom:1px solid var(--line);background:#f7f6f2;font-size:13px"><span class="mu">目前連到　</span>${t}<span class="mu">　${p}</span><span style="flex:1"></span>${del}</div>`;
-const li=g('節點')+row('map','規格','專案規劃 / 需求','on')+row('map','原型','備註：依規格畫第一版')+g('其他畫布')+row('map','規格審查','會議紀錄 / 十二月');
+const li=g('節點')+row('map','規格','專案規劃 / 需求','on')+row('map','原型','備註：依規格畫第一版')+g('畫布')+row('map','規格彙整')+g('其他畫布')+row('map','規格審查','會議紀錄 / 十二月');
 const nb=(v,m,st)=>`<div class="p sb" style="${st}">${b('search')}<span class="q">${v}</span>${s}${b('tag',m?'':'標籤')}${b('down')}${b('x')}</div>`;
 const ed=(x,z,q='type')=>base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+panel(EP,'訪談',src(x),z,0,0,q);
 const fd=(x,z,l)=>base({nocmd:1})+fade(map(360,205,.95,'訪談'),['規格','原型'],'規格')+on(panel(EP,'訪談',src(x),z,0,0,'type'))+l5(l,0,'left:348px;bottom:72px;width:380px')+nb('規格'+ca,0,W);
@@ -381,11 +381,11 @@ const ms=x=>medit(290,'type').replace(/<div class="src"[^>]*>.*?<\/div><\/div>(?
 const nx=t=>t.replace('<div class="mt"><div class="sc">',`<div class="mt"><div class="sc"><span class="b" style="color:var(--g)">${k('fwd')}下一格</span>`);
 const D=[
 ['145. 填寫網址','按「網址」插入 []()，先在 [] 裡寫顯示文字；按「跳到下一格」快捷鍵移到 () 裡填網址（圖中），再按一次移到連結後面。先選取文字再按「網址」時，文字成為顯示文字，游標直接在 () 裡',ed(`[訪談紀錄](${ca})`,ren('訪談紀錄'))],
-['149. 按「連結節點」','用畫布下方的搜尋選節點，多一組「其他畫布」；最下面可以改顯示文字，留空時用節點名稱',fd('',ren(''),li+nf('','規格'))],
-['150. 游標在連到節點的連結中，按「連結節點」','寫出目前連到哪裡；選好其他節點後按「更新」',fd(`[訪談紀錄](${I})`,ren(A),cur('原型','專案規劃 / 設計')+li+nf('訪談紀錄','','更新'))]];
+['149. 按「連結節點」','用畫布下方的搜尋選節點或整張畫布，多「畫布」「其他畫布」兩組；最下面可以改顯示文字，留空時用節點或畫布名稱',fd('',ren(''),li+nf('','規格'))],
+['150. 游標在連到節點的連結中，按「連結節點」','寫出目前連到哪裡；選好其他節點或畫布後按「更新」',fd(`[訪談紀錄](${I})`,ren(A),cur('原型','專案規劃 / 設計')+li+nf('訪談紀錄','','更新'))]];
 const M=[
 ['153. 手機：填寫網址','按「網址」插入 []()，底部最左邊多一個「下一格」；按下後移到 () 裡填網址（圖中），再按一次游標到連結後面，按鈕消失',nx(ms(`[訪談紀錄](${ca})`))],
-['155. 手機：按「連結節點」','暫時回到心智圖搜尋，加入後自動回到編輯，游標在連結後面，可以接著寫',mtop()+fade(map(105,290,1,'訪談',1),['原型'],'原型')+l5(g('節點')+row('map','原型','專案規劃 / 設計','on')+g('其他畫布')+row('map','原型檢討','會議紀錄 / 十二月')+nf('','原型','',1),1)+nb('原型',1,'left:12px;right:12px;bottom:18px')]];
+['155. 手機：按「連結節點」','暫時回到心智圖搜尋，加入後自動回到編輯，游標在連結後面，可以接著寫',mtop()+fade(map(105,290,1,'訪談',1),['原型'],'原型')+l5(g('節點')+row('map','原型','專案規劃 / 設計','on')+g('畫布')+row('map','原型測試')+g('其他畫布')+row('map','原型檢討','會議紀錄 / 十二月')+nf('','原型','',1),1)+nb('原型',1,'left:12px;right:12px;bottom:18px')]];
 const sl=p=>`<span class="sl"><i style="width:${p}%"></i><b style="left:${p}%"></b></span>`;
 const igt=m=>`<div class="ex u" style="flex-wrap:nowrap;gap:${m?4:8}px"><span class="mu" style="white-space:nowrap;font-size:13px">寬度 240px</span>${sl(36)}${b('eye','預覽')}${b('trash','刪除')}${b('x')}</div>`;
 const IS='訪談 5 位使用者\n\n<i>[圖片]</i>\n\n整理成一頁摘要',IR=o=>`<p>訪談 5 位使用者</p><div class="im" style="margin:8px 0;${o?'outline:3px solid var(--g);outline-offset:2px':''}"></div><p>整理成一頁摘要</p>`;

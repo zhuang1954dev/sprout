@@ -2,13 +2,13 @@ import type { CanvasTarget } from '../../core/linkSyntax'
 import type { SearchQuery } from '../../core/search'
 import { EMPTY_QUERY, isSearchActive } from '../../core/search'
 
-/** 編輯中的「連結節點」：用輸入框選節點，加入到編輯區 */
+/** 編輯中的「連結節點」：用輸入框選節點或畫布，加入到編輯區 */
 export interface LinkPick {
   /** 開始時的那次編輯；整張 Markdown 為 null */
   owner: string | null
   /** 游標所在的連結目前連到哪裡 */
   current: CanvasTarget | null
-  /** 顯示文字；留空時用節點名稱 */
+  /** 顯示文字；留空時用節點或畫布名稱 */
   text: string
 }
 
