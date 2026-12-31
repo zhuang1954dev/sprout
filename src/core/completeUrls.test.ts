@@ -25,6 +25,33 @@ describe('completeUrls', () => {
     }
   })
 
+  it('網址裡的括號與空白改成編碼，大寫的開頭改成小寫', () => {
+    expect(completed('[維基](https://en.wikipedia.org/wiki/Tree_(graph))。')).toEqual(text('[維基](https://en.wikipedia.org/wiki/Tree_%28graph%29)。'))
+    expect(completed('[a](https://google.com/a b)')).toEqual(text('[a](https://google.com/a%20b)'))
+    expect(completed('[a](Https://google.com) [b](MAILTO:me@a.com)')).toEqual(text('[a](https://google.com) [b](mailto:me@a.com)'))
+    expect(completed('[a](google.com/a (b))')).toEqual(text('[a](https://google.com/a%20%28b%29)'))
+  })
+
+  it('括號沒有成對時，網址到第一個 ) 為止', () => {
+    expect(completed('[a](https://a.com/x(1) 和 [b](https://b.com)')).toEqual(text('[a](https://a.com/x%281) 和 [b](https://b.com)'))
+    expect(completed('([a](https://a.com/x(1) 說明)')).toEqual(text('([a](https://a.com/x%281) 說明)'))
+  })
+
+  it('沒有顯示文字時以網址為顯示文字', () => {
+    expect(completed('看 [](https://google.com)')).toEqual(text('看 [https://google.com](https://google.com)'))
+    expect(completed('[](google.com)')).toEqual(text('[https://google.com](https://google.com)'))
+    expect(completed('[]()')).toEqual(text('[]()'))
+  })
+
+  it('連結後面接著相同的文字時，只修改連結裡的網址', () => {
+    expect(completed('[官網](google.com)google.com')).toEqual(text('[官網](https://google.com)google.com'))
+    expect(completed('[google.com](google.com)')).toEqual(text('[google.com](https://google.com)'))
+  })
+
+  it('跳脫的 [ 與有標題的寫法不變', () => {
+    for (const value of ['\\[a](b.com)', '[a](https://a.com "標題")', '[a](https://)']) expect(completed(value)).toEqual(text(value))
+  })
+
   it('程式碼與程式碼區塊裡的不變', () => {
     expect(completed('`[a](a.com)`')).toEqual(text('`[a](a.com)`'))
     expect(completed('```\n[a](a.com)\n```\n[b](b.com)')).toEqual(text('```\n[a](a.com)\n```\n[b](https://b.com)'))
