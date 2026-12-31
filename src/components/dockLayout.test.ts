@@ -51,4 +51,10 @@ describe('dockLayout', () => {
     expect(layout.gridTemplateAreas).toBe('"canvas side" "edit edit"')
     expect(layout.gridTemplateRows).toContain('clamp(240px, 360px, 100% - 200px)')
   })
+
+  it('有面板的那一邊與畫面邊緣相距 16px，沒有面板的那一邊畫布到底', () => {
+    expect(dockLayout({ edit: 'left', side: false, sizes })).toMatchObject({ paddingLeft: 16, paddingRight: 0 })
+    expect(dockLayout({ edit: null, side: true, sizes })).toMatchObject({ paddingLeft: 0, paddingRight: 16 })
+    expect(dockLayout({ edit: 'bottom', side: false, sizes })).toMatchObject({ paddingLeft: 0, paddingRight: 0, paddingBottom: 16 })
+  })
 })

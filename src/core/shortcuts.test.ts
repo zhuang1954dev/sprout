@@ -64,7 +64,7 @@ describe('快捷鍵', () => {
         '刪除節點',
         '確認目標',
       ],
-      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '置中', '放大', '縮小', '依標籤篩選', '開啟／關閉 Markdown', '放大／縮回'],
+      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '畫面置中', '節點置中', '放大', '縮小', '依標籤篩選', '開啟／關閉 Markdown', '放大／縮回'],
       notes: [
         '收合／展開',
         '全部展開／全部收合',
@@ -87,13 +87,13 @@ describe('快捷鍵', () => {
         '上一項',
         '下一項',
         '執行', '選取指令', '上一個', '下一個', '跳到下一格'],
-      general: ['上一步', '下一步', '收合／展開側欄', '所有檔案', '新增檔案', '新增畫布', '匯入檔案', '篩選與排序檔案', '只顯示目前資料夾', '切換帳號', '整理標籤', '開啟設定', '上一步', '下一步'],
+      general: ['上一步', '下一步', '所有檔案', '展開檔案與畫布清單', '修改檔名', '修改畫布名稱', '新增檔案', '新增畫布', '匯入檔案', '篩選與排序檔案', '只顯示目前資料夾', '切換帳號', '整理標籤', '開啟設定', '上一步', '下一步'],
     })
   })
 
-  it('共 97 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(97)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(47)
+  it('共 100 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(100)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(50)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(42)
     expect(SHORTCUTS.filter((s) => s.context === 'editMenu')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'completion')).toHaveLength(3)

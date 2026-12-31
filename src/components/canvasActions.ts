@@ -1,9 +1,8 @@
-import type { Canvas } from '../core/model'
 import type { EditorStore } from '../store/editorStore'
 import { commitEditing, saveEditing } from './editorBridge'
 import { showToast } from './toast'
 
-/** 畫布分頁與手機面板共用：換到其他畫布時結束編輯，其他操作保存內容後仍在編輯中 */
+/** 左上角的畫布名與清單共用：換到其他畫布時結束編輯，其他操作保存內容後仍在編輯中 */
 export function switchCanvas(store: EditorStore, canvasId: string) {
   if (canvasId === store.getState().canvasId) return
   commitEditing()
@@ -15,17 +14,15 @@ export function addCanvas(store: EditorStore) {
   store.addCanvas()
 }
 
-export function renameCanvas(store: EditorStore, canvas: Canvas) {
+export function renameCanvas(store: EditorStore, canvasId: string, title: string) {
   saveEditing()
-  const title = window.prompt('畫布名稱', canvas.title)?.trim()
-  if (title) store.renameCanvas(canvas.id, title)
+  store.renameCanvas(canvasId, title)
 }
 
-export function deleteCanvas(store: EditorStore, canvas: Canvas) {
+export function deleteCanvas(store: EditorStore, canvasId: string) {
   saveEditing()
-  if (!window.confirm(`刪除畫布「${canvas.title}」？可以按「上一步」救回。`)) return
-  if (canvas.id === store.getState().canvasId) commitEditing()
-  store.deleteCanvas(canvas.id)
+  if (canvasId === store.getState().canvasId) commitEditing()
+  store.deleteCanvas(canvasId)
 }
 
 /** 搬到…選擇目標：目標是自己或自己的分支時提示 */

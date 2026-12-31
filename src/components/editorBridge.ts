@@ -67,7 +67,7 @@ const focusTargets: { node: FocusTarget | null; panel: (FocusTarget & Partial<In
 /** 進入編輯時要把焦點交給面板，但面板的輸入區還沒出現 */
 let pendingPanelFocus = false
 
-/** 頂端列加入、等進入編輯後執行的插入 */
+/** 面板的按鈕加入、等進入編輯後執行的插入 */
 let pendingInsert: ((editor: InputEditor) => void) | null = null
 /** 畫布提供的「進入編輯、游標放在內容最後」 */
 let editAtEnd: ((id: string) => void) | null = null
@@ -167,7 +167,7 @@ export function inputEditor(): InputEditor | null {
   return focused ?? active
 }
 
-/** 頂端列加入的內容：編輯中插入在游標位置；否則等進入編輯、編輯器取得焦點後插入（游標在內容最後） */
+/** 面板的按鈕加入的內容：編輯中插入在游標位置；否則等進入編輯、編輯器取得焦點後插入（游標在內容最後） */
 export const insertWhenEditing = (content: Segment[]) => whenEditing((editor) => editor.insertContent?.(content))
 
 /** 動作列的「公式」：插入空的公式，時機同 insertWhenEditing */

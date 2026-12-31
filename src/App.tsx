@@ -10,7 +10,6 @@ import { SignInScreen } from './components/SignInScreen'
 import { FilesPage } from './components/files/FilesPage'
 import { useFileImport } from './components/files/useFileImport'
 import { useFilesView } from './components/files/useFilesView'
-import { Icon } from './components/Icon'
 import { DocumentPanel } from './components/document/DocumentPanel'
 import { useDocumentView } from './components/document/useDocumentView'
 import { SettingsPage } from './components/settings/SettingsPage'
@@ -18,7 +17,8 @@ import { useOverlayKeys } from './components/page/overlays'
 import { AnimationStoreContext } from './components/animationContext'
 import { PaletteStoreContext } from './components/paletteContext'
 import { NoteTypeStoreContext } from './components/noteTypeContext'
-import { Sidebar } from './components/Sidebar'
+import { MainBars } from './components/main/MainBars'
+import { ConfirmDialog } from './components/page/ConfirmDialog'
 import { EditPanel } from './components/EditPanel'
 import { commitEditing, focusEditing, focusNodeEditor, saveEditing } from './components/editorBridge'
 import type { SideView } from './components/SideSwitch'
@@ -45,7 +45,6 @@ import { NodeTagInput } from './components/tags/NodeTagInput'
 import { TagPickerPanel } from './components/tags/TagPickerPanel'
 import { ManageTagsPage } from './components/tags/manage/ManageTagsPage'
 import { useTagPicker } from './components/tags/useTagPicker'
-import { MobileHistory, Toolbar } from './components/Toolbar'
 import type { Panel } from './components/actions/useItemActions'
 import { useItemActions } from './components/actions/useItemActions'
 import { useShortcutCommand } from './components/shortcutCommands'
@@ -89,17 +88,15 @@ import { useVisualViewport } from './components/useVisualViewport'
 
 /** 沒有開啟畫布時的瀏覽器分頁標題 */
 const APP_TITLE = 'Sprout'
-/** 桌面編輯面板與畫布相鄰的邊 */
-const EDIT_BORDER: Record<DockSide, string> = {
-  right: 'border-l border-l-line-soft',
-  left: 'border-r border-r-line-soft',
-  bottom: 'border-t border-t-line-soft',
-}
-/** 桌面浮動的編輯面板：疊在畫布上 */
-const EDIT_FLOATING = 'fixed z-15 box-border rounded-lg border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-lg mobile:border-0'
+/** 桌面的面板：浮在畫布上的卡片，和畫面邊緣留 16px、上方留給固定的按鈕（間距與 dockLayout 相同） */
+const PANEL_CARD = 'box-border overflow-hidden rounded-xl border border-line bg-white shadow-panel'
+/** 固定的編輯面板 */
+const EDIT_DOCKED: Record<DockSide, string> = { right: 'mt-18.5', left: 'mt-18.5 mb-4', bottom: 'ml-4' }
+/** 桌面浮動的編輯面板；調整大小的範圍在框線外，由裡面的面板裁切圓角 */
+const EDIT_FLOATING = 'fixed z-15 box-border rounded-xl border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-xl mobile:border-0'
 
-/** 桌面放大的編輯面板：蓋住畫布，頂端列、側欄與右側欄的樣式面板保留 */
-const EDIT_MAXIMIZED = 'relative z-15 bg-white [grid-area:canvas]'
+/** 桌面放大的編輯面板：蓋住畫布，上方固定的按鈕與右側的樣式面板保留 */
+const EDIT_MAXIMIZED = `relative z-15 mt-18.5 mb-4 ml-4 [grid-area:canvas] ${PANEL_CARD}`
 
 /** syncing：首次同步中，禁止操作；closed：沒有開啟中的檔案（顯示「所有檔案」）；ready：已開啟檔案 */
 type Status = 'syncing' | 'closed' | 'ready' | 'error'
@@ -130,11 +127,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   )
   const [folderSync] = useState(() => (uid ? createFolderSync(local, createFirestoreFolderRemote(firestore, uid)) : null))
   const [status, setStatus] = useState<Status>('syncing')
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [session] = useState(() =>
     createFileSession(store, engine?.storage ?? local, {
       onClose: (file, elsewhere) => {
-        setDrawerOpen(false)
         setStatus('closed')
         if (elsewhere) showToast(`「${file.title}」已在其他裝置刪除`)
       },
@@ -147,9 +142,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const [restored, setRestored] = useState<{ key: string; view: ViewCenter } | null>(null)
   const noticeRef = useRef<RestoreNotice | null>(null)
   const [cover, setCover] = useState(0)
-  const [collapsed, setCollapsed] = useState(false)
   /** 從畫布開啟的「所有檔案」；沒有開啟中的檔案時一律顯示 */
   const [filesOpen, setFilesOpen] = useState(false)
+  /** 開啟「所有檔案」時直接修改名稱的檔案 */
+  const [renamingFile, setRenamingFile] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   /** 「整理標籤」整頁；沒有開啟中的檔案時關閉 */
   const [manageOpen, setManageOpen] = useState(false)
@@ -167,11 +163,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }, [])
   const closePanel = useCallback(() => setPanelState(null), [])
   const closeNote = useCallback(() => setNoteOpenState(false), [])
-  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
-  useShortcutCommand('toggleSidebar', () => {
-    if (isMobile()) setDrawerOpen((open) => !open)
-    else setCollapsed((value) => !value)
-  })
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const openSettings = () => {
     saveEditing()
@@ -197,12 +188,12 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   }
   const closeFiles = () => {
     setFilesOpen(false)
+    setRenamingFile(null)
     filesView.leave()
   }
   /** 開啟或新增檔案後進入畫布 */
   const showCanvas = () => {
     closeFiles()
-    setDrawerOpen(false)
     setStatus('ready')
   }
   const openInCanvas = async (action: () => Promise<void>) => {
@@ -233,7 +224,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     onFolder: (folder) => {
       filesView.showFolder(folder.id)
       setImportedFolder(folder.id)
-      setDrawerOpen(false)
       setFilesOpen(true)
     },
   })
@@ -251,7 +241,13 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     filesView.setCurrentOnly(filesShown ? !filesView.currentOnly : true)
   })
   const editorState = useEditorState(store)
-  const fileId = currentFile(editorState).id
+  const { id: fileId, folderId } = currentFile(editorState)
+  /** 手機的畫布沒有顯示檔名，改在「所有檔案」修改 */
+  const renameInFiles = () => {
+    if (folderId) filesView.showFolder(folderId)
+    setRenamingFile(fileId)
+    openFiles()
+  }
   const { id: canvasId, layout, title: canvasTitle, nodes } = currentCanvas(editorState)
   const editingNode = editorState.editingId ? nodes[editorState.editingId] : undefined
   const editTarget = editorState.session?.target
@@ -513,6 +509,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     return flushStores()
   }
   const flushStores = () => Promise.all([session.flush(), recorder.flush()])
+  /** 有未上傳的修改時，先確認才登出 */
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   /** 登出：等上傳（最多 5 秒），有未上傳的修改先詢問；登出後刪除這台裝置上該帳號的本機快照 */
   const signOutAndClear = async () => {
     await flushAll()
@@ -522,10 +520,14 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       (await local.listSyncRecords()).some((record) => record.pending) ||
       (await local.listPendingAssets()).length > 0 ||
       (await local.listFolderSyncRecords()).some((record) => record.pending)
-    if (unsynced && !window.confirm('有修改尚未同步到雲端，登出後會從這台裝置刪除。仍要登出？')) return
+    if (unsynced) setConfirmingSignOut(true)
+    else await clearAndSignOut()
+  }
+  const clearAndSignOut = async () => {
     await signOutUser()
     await deleteIndexedDbStorage(indexedDB, dbName)
   }
+  const reportSignOut = (action: Promise<void>) => void action.catch(() => showToast('登出失敗，請再試一次。'))
   /** 切換帳號：本機快照保留，未上傳的修改切回後再上傳；在點擊當下開啟登入視窗，同時寫入本機 */
   const switchAndKeep = () =>
     void Promise.all([switchAccount(), flushAll()]).catch(() => showToast('切換帳號失敗，請再試一次。'))
@@ -537,7 +539,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const accountActions = uid
     ? [
         { label: '切換帳號', run: switchAndKeep },
-        { label: '登出', run: () => void signOutAndClear().catch(() => showToast('登出失敗，請再試一次。')) },
+        { label: '登出', run: () => reportSignOut(signOutAndClear()) },
       ]
     : [
         {
@@ -555,6 +557,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       commandAction('allFiles', 'folder'),
       commandAction('fileFilter', 'filter'),
       commandAction('currentFolderOnly', 'folderScope'),
+      commandAction('openFileList', 'chevronDown'),
+      commandAction('renameFile', 'rename'),
+      commandAction('renameCanvas', 'rename'),
       commandAction('manageTags', 'tag'),
       commandAction('toggleMarkdown', 'markdown'),
       { id: 'settings', icon: 'gear', label: '設定', run: openSettings },
@@ -574,32 +579,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       <NoteTypeStoreContext value={noteTypes}>
         {status === 'ready' && (
         <div className="contents" inert={pageOpen}>
-        <Sidebar
-          store={store}
-          session={session}
-          folders={folders}
-          account={account}
-          collapsed={collapsed}
-          onToggleCollapsed={() => setCollapsed((value) => !value)}
-          drawerOpen={drawerOpen}
-          onCloseDrawer={closeDrawer}
-          onCreateFile={createFile}
-          onImport={fileImport.pick}
-          onOpenAllFiles={openFiles}
-          accountMenu={accountMenu}
-          listKey={String(filesShown)}
-        />
-        <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
-          <Toolbar store={store} markdownOpen={showDocument} onToggleMarkdown={toggleMarkdown} />
-          <ToastHost />
-          {tooLarge.length > 0 && (
-            <p className="m-0 border-b border-b-warn-line bg-warn-bg px-3 py-1.5 text-13 text-warn-text">
-              {tooLarge.map((title) => `「${title}」`).join('、')}檔案太大，無法同步，資料保留在本機。
-            </p>
-          )}
+        <div className="relative flex min-w-0 flex-1 bg-surface">
           <div
             ref={dockArea}
-            className="relative grid min-h-0 flex-1 mobile:flex"
+            className="relative grid min-h-0 min-w-0 flex-1 overflow-clip mobile:flex"
             style={dockLayout({
               edit: panelShown ? editDock : null,
               side: sideOpen,
@@ -627,7 +610,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             {panelShown && (
               <div
                 className={`flex min-h-0 min-w-0 flex-col mobile:contents ${
-                  maximized ? EDIT_MAXIMIZED : editDock ? `[grid-area:edit] ${EDIT_BORDER[editDock]}` : EDIT_FLOATING
+                  maximized
+                    ? `${EDIT_MAXIMIZED} ${sideOpen ? 'mr-3' : 'mr-4'}`
+                    : editDock
+                      ? `relative [grid-area:edit] ${PANEL_CARD} ${EDIT_DOCKED[editDock]} ${editDock === 'bottom' && !sideOpen ? 'mr-4' : ''} ${editDock === 'right' && !sideOpen ? 'mb-4' : ''}`
+                      : EDIT_FLOATING
                 }`}
                 style={floatingRect ? { left: floatingRect.x, top: floatingRect.y, width: floatingRect.width, height: floatingRect.height } : undefined}
               >
@@ -660,8 +647,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             )}
             {sideOpen && (
               <div
-                className={`flex min-h-0 min-w-0 flex-col border-l border-l-line-soft [grid-area:side] mobile:contents ${
-                  panelShown && editDock === 'right' ? 'border-t border-t-line-soft' : ''
+                className={`relative flex min-h-0 min-w-0 flex-col [grid-area:side] mobile:contents ${PANEL_CARD} ${
+                  panelShown && editDock === 'right' ? 'mt-3 mb-4' : `mt-18.5 ${panelShown && editDock === 'bottom' ? 'mb-3' : 'mb-4'}`
                 }`}
               >
                 {showNote && (
@@ -679,36 +666,32 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             )}
             {drag?.edge && (
               <div className="pointer-events-none absolute inset-0 z-14 grid mobile:hidden" style={dockLayout({ edit: drag.edge, side: sideOpen, sizes: dockSizes })}>
-                <div data-dock-preview={drag.edge} className="border-2 border-accent bg-accent-tint [grid-area:edit]" />
+                <div data-dock-preview={drag.edge} className={`rounded-xl border-2 border-accent bg-accent-tint [grid-area:edit] ${EDIT_DOCKED[drag.edge]} ${sideOpen ? '' : drag.edge === 'bottom' ? 'mr-4' : 'mb-4'}`} />
               </div>
             )}
             {(sideOpen || (panelShown && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}
             {panelShown && editDock === 'left' && <DockResizer side="left" canvas={canvasArea} onChange={(leftWidth) => setDock({ leftWidth })} />}
             {panelShown && editDock === 'bottom' && <DockResizer side="bottom" canvas={canvasArea} onChange={(bottomHeight) => setDock({ bottomHeight })} />}
           </div>
-          <header className="hidden h-13 flex-none items-center border-b border-b-line-soft bg-surface px-1 mobile:flex">
-            <button
-              type="button"
-              aria-label="開啟側欄"
-              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border-none bg-transparent p-0 text-icon"
-              onClick={() => setDrawerOpen(true)}
-            >
-              <Icon name="menu" size={22} />
-            </button>
-            <div className="min-w-0 flex-1 truncate text-center text-15 font-semibold">
-              {currentFile(editorState).title}
-              <span className="font-normal text-subtle">・{canvasTitle}</span>
-            </div>
-            <MobileHistory store={store} />
-            <button
-              type="button"
-              aria-label="Markdown"
-              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border-none bg-transparent p-0 text-icon"
-              onClick={toggleMarkdown}
-            >
-              <Icon name="markdown" size={22} />
-            </button>
-          </header>
+          <MainBars
+            store={store}
+            session={session}
+            folders={folders}
+            menu={{
+              account: uid ? account : null,
+              accountActions,
+              onCreateFile: () => void createFile(),
+              onImport: fileImport.pick,
+              onOpenAllFiles: openFiles,
+              onOpenSettings: openSettings,
+            }}
+            onOpenFile={(id) => void openFile(id)}
+            onRenameInFiles={renameInFiles}
+            markdownOpen={showDocument}
+            onToggleMarkdown={toggleMarkdown}
+            tooLarge={tooLarge}
+          />
+          <ToastHost className="absolute inset-x-0 top-16 mobile:top-auto mobile:bottom-[calc(--spacing(21)+env(safe-area-inset-bottom))]" />
         </div>
         </div>
         )}
@@ -724,12 +707,32 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
               onCreateFile={() => void createFile()}
               onImport={fileImport.pick}
               accountMenu={accountMenu}
+              initialRenaming={renamingFile}
             />
           </div>
         )}
         {manageOpen && <ManageTagsPage store={store} onBack={() => setManageOpen(false)} />}
         {fileImport.input}
         {settingsOpen && <SettingsPage onBack={closeSettings} />}
+        {confirmingSignOut && (
+          <div className="relative z-50">
+            <ConfirmDialog
+              title="仍要登出？"
+              message="有修改尚未同步到雲端，登出後會從這台裝置刪除。"
+              actions={[
+                {
+                  label: '登出',
+                  danger: true,
+                  run: () => {
+                    setConfirmingSignOut(false)
+                    reportSignOut(clearAndSignOut())
+                  },
+                },
+              ]}
+              onCancel={() => setConfirmingSignOut(false)}
+            />
+          </div>
+        )}
       </NoteTypeStoreContext>
       </PaletteStoreContext>
       </AnimationStoreContext>

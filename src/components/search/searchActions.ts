@@ -74,7 +74,7 @@ export function canvasSearchActions(
   store: EditorStore,
   state: EditorState,
   actions: ItemActions,
-  zoom: { max: boolean; min: boolean },
+  view: { max: boolean; min: boolean; centerNode: boolean },
 ): SearchAction[] {
   const available = getAvailableActions(state)
   const notes = getNoteDisplayActions(state)
@@ -98,12 +98,13 @@ export function canvasSearchActions(
     action('hideAllNotes', 'noteHideAll', '全部收起備註', notes.hideAll, '沒有展開的備註', () => store.setAllNoteShown(false)),
     action('undo', 'undo', '上一步', available.undo, '沒有上一步', editing ? () => moveEditing('undo') : store.undo),
     action('redo', 'redo', '下一步', available.redo, '沒有下一步', editing ? () => moveEditing('redo') : store.redo),
-    action('layout', 'layout', layout === 'mindmap' ? '切換成邏輯圖' : '切換成心智圖', true, '', () =>
+    action('layout', layout === 'mindmap' ? 'logic' : 'mindmap', layout === 'mindmap' ? '切換成邏輯圖' : '切換成心智圖', true, '', () =>
       store.setLayout(layout === 'mindmap' ? 'logic' : 'mindmap'),
     ),
-    commandAction('centerView', 'center'),
-    { ...commandAction('zoomIn', 'plus'), reason: zoom.max ? '已經是最大' : undefined },
-    { ...commandAction('zoomOut', 'zoomOut'), reason: zoom.min ? '已經是最小' : undefined },
+    commandAction('centerView', 'centerView'),
+    { ...commandAction('centerNode', 'centerNode'), reason: view.centerNode ? undefined : '先選取節點' },
+    { ...commandAction('zoomIn', 'plus'), reason: view.max ? '已經是最大' : undefined },
+    { ...commandAction('zoomOut', 'zoomOut'), reason: view.min ? '已經是最小' : undefined },
     commandAction('tagFilter', 'tag'),
     commandAction('styleBeside', 'palette'),
     commandAction('styleRight', 'palette'),

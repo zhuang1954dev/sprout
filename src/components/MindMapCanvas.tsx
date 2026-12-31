@@ -13,7 +13,8 @@ import type { Rect, RelationCurve } from '../core/relationPath'
 import { arrowPath, controlFrom, curvePath, nearestT, pointAt, relationCurve } from '../core/relationPath'
 import type { NodeBox } from '../core/layout'
 import type { FocusViewMove, Point, ViewCenter, ViewSize, Viewport } from '../core/viewport'
-import { easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { centerAt, easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SCALE, pinch, viewCenter, viewportAt, zoomAt } from '../core/viewport'
+import { ActionButton } from './page/ActionButton'
 import { NodeActionBar, RelationActionBar } from './actions/ActionBar'
 import { PickPrompt } from './actions/PickPrompt'
 import type { ItemActions } from './actions/useItemActions'
@@ -90,10 +91,10 @@ const CLICK_TOLERANCE = 3
 const DOUBLE_TAP_MS = 300
 const VISIBLE_MARGIN = 16
 const CONTROLS_RESERVE = 56
+/** 上方固定按鈕蓋住畫布的高度；手機有兩列 */
+const TOP_RESERVE = { desktop: 74, mobile: 128 }
 /** 按一下縮小／放大的倍率 */
 const ZOOM_STEP = 1.25
-const zoomButton =
-  'flex size-9 flex-none cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 font-family-inherit text-13 text-icon hover:enabled:bg-hover disabled:cursor-default disabled:text-faint'
 const LONG_PRESS_MS = 400
 /** 節點旁邊的面板大小；高度為列數最多的那一組加上展開的「自訂」，切換分組時面板不會移動 */
 const BESIDE_SIZE = { width: 424, height: 240 }
@@ -115,6 +116,10 @@ const MOBILE_BOTTOM_RESERVE = 88
 const SEARCH_BOX_RESERVE = 72
 /** 電腦：輸入框的寬度（使用中較寬）、與畫布邊緣的距離、與縮放按鈕的間距 */
 const BOX_WIDTH = 380
+/** 排在縮放按鈕右邊時至少要有的寬度，不足時縮成按鈕 */
+const BOX_MIN_WIDTH = 340
+/** 畫布比這個窄時，置中按鈕只有圖示，讓輸入框的按鈕放得下 */
+const NARROW_CANVAS = 440
 const BOX_OPEN_WIDTH = 520
 const BOX_MARGIN = 16
 const BOX_GAP = 12
@@ -288,6 +293,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   }, [])
   useEffect(() => stopAnimation, [stopAnimation])
   const [panning, setPanning] = useState(false)
+  /** 手機兩指縮放中，顯示目前的比例 */
+  const [pinching, setPinching] = useState(false)
   const [drop, setDrop] = useState<DropState | null>(null)
   const suppressClickRef = useRef(false)
   const longPressRef = useRef<number | null>(null)
@@ -479,7 +486,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     setViewport((v) => ({ ...v, x: el.clientWidth / 2, y: el.clientHeight / 2 }))
   }, [stopAnimation])
 
+  /** 畫面中央放選取的節點或關聯線的中間，不改變縮放比例與選取 */
+  const centerOnScreen = (box: Rect) => {
+    stopAnimation()
+    setViewport((v) => centerAt(v, box, size))
+  }
+
   const percent = Math.round(viewport.scale * 100)
+  const topReserve = isMobile() ? TOP_RESERVE.mobile : TOP_RESERVE.desktop
 
   const searchFiles = useSearchFiles(searchSources.listFiles, search.open, currentFile(state).id)
   const rows = searching
@@ -488,7 +502,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         query: search.query,
         hits,
         actions: [
-          ...canvasSearchActions(store, state, actions, { max: viewport.scale >= MAX_SCALE, min: viewport.scale <= MIN_SCALE }),
+          ...canvasSearchActions(store, state, actions, { max: viewport.scale >= MAX_SCALE, min: viewport.scale <= MIN_SCALE, centerNode: selectedId !== null || selectedRelationId !== null }),
           ...searchSources.actions,
         ],
         files: searchFiles,
@@ -573,7 +587,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 可見區域：扣掉手機底部的動作列、面板與鍵盤 */
   const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
-  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove } | null>(null)
+  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean } | null>(null)
 
   // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
   const currentId = editingId ?? (moving ? moveTargetId : null) ?? selectedId
@@ -621,7 +635,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (searchKey && currentAt) {
       const box = boxes[currentHit!.id] ?? { ...currentAt, width: 0, height: 0 }
       const area = { width: size.width, height: Math.max(0, size.height - searchCover) }
-      setCenterRequest({ box, visible: area, selecting: false, editing: false, move: 'center' })
+      setCenterRequest({ box, visible: area, selecting: false, editing: false, move: 'center', belowBars: search.expanded })
     }
   }
 
@@ -632,8 +646,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const motion = animationStore.getState()
     const run = () => {
       const from = viewportRef.current
+      const move = centerRequest.move ?? motion.focusMove
       const to = focusViewport(from, centerRequest.box, centerRequest.visible, {
-        move: centerRequest.move ?? motion.focusMove,
+        move,
+        // 置中以整個畫面為準；上方空間較少時（手機、結果清單展開）與只移到看得到時，避開上方的按鈕
+        top: move === 'visible' || isMobile() || centerRequest.belowBars ? topReserve : 0,
         margin: VISIBLE_MARGIN,
         scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
       })
@@ -657,7 +674,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         run()
       }, wait)
     } else run()
-  }, [centerRequest, stopAnimation, animationStore])
+  }, [centerRequest, stopAnimation, animationStore, topReserve])
 
   // 切換版面後畫面回到中心主題；編輯中時讓編輯的項目留在畫面內
   const [shownLayout, setShownLayout] = useState(canvas.layout)
@@ -667,7 +684,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const editingBox = editingAt && { width: 0, height: 0, ...editingAt }
     setViewport((v) => {
       const centered = { x: size.width / 2, y: size.height / 2, scale: editingBox ? v.scale : 1 }
-      return editingBox ? ensureVisible(centered, editingBox, visible, VISIBLE_MARGIN) : centered
+      return editingBox ? ensureVisible(centered, editingBox, visible, VISIBLE_MARGIN, topReserve) : centered
     })
   }
   useEffect(() => stopAnimation, [canvas.layout, stopAnimation])
@@ -698,7 +715,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     setRevealedKey(revealKey)
     if (revealBox) {
       const reveal = { width: size.width, height: size.height - Math.max(CONTROLS_RESERVE, bottomInset) }
-      setViewport((v) => ensureVisible(v, revealBox, reveal, VISIBLE_MARGIN))
+      setViewport((v) => ensureVisible(v, revealBox, reveal, VISIBLE_MARGIN, topReserve))
     }
   }
 
@@ -787,6 +804,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       cancelLongPress()
       stopAnimation()
       gestureRef.current = { kind: 'pinch', origin: viewport, from: firstTwoPointers() }
+      setPinching(true)
       setPanning(false)
     } else if (pointers.size === 1 && !target.closest('.mind-node')) {
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -889,6 +907,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       setPanning(false)
     } else if (gesture?.kind === 'pinch' && pointers.size < 2) {
       gestureRef.current = null
+      setPinching(false)
     } else if (gesture?.kind === 'drag' && gesture.pointerId === e.pointerId) {
       cancelLongPress()
       if (gesture.active) {
@@ -1127,9 +1146,21 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     height: rect.height * viewport.scale,
   })
   const selectedBox = selectedId ? boxes[selectedId] : undefined
+  /** 「節點置中」的位置：選取的節點，或關聯線的中間 */
+  const selectedCenter: Rect | undefined = selectedBox ?? (selectedShape && { ...pointAt(selectedShape.curve, 0.5), width: 0, height: 0 })
+  const centerSelected = () => {
+    if (!selectedCenter) return false
+    centerOnScreen(selectedCenter)
+  }
+  useShortcutCommand('centerNode', centerSelected)
+  /** 完全移出畫面 */
+  const offScreen = (rect: Rect) => {
+    const { x, y, width, height } = toScreen(rect)
+    return x > size.width || y > size.height || x + width < 0 || y + height < 0
+  }
   /** 節點旁邊的動作列與面板可以放的範圍（螢幕座標） */
   const besideBottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
-  const besideArea: Rect = { x: BESIDE_MARGIN, y: BESIDE_MARGIN, width: size.width - BESIDE_MARGIN * 2, height: besideBottom - BESIDE_MARGIN }
+  const besideArea: Rect = { x: BESIDE_MARGIN, y: topReserve, width: size.width - BESIDE_MARGIN * 2, height: Math.max(0, besideBottom - topReserve) }
   /** 選取的節點要避開的子節點；關聯線為兩端的節點 */
   const avoidBoxes = selectedBox
     ? canvas.nodes[selectedId!].children.flatMap((id) => boxes[id] ?? [])
@@ -1143,9 +1174,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 電腦動作列的位置：節點上方（避開子節點）、關聯線旁邊；項目完全移出畫面時不顯示 */
   const barRect = (): Rect | null => {
     if (!barShown || !barSize || isMobile()) return null
-    const anchor = toScreen(selectedBox ?? curveBounds(selectedShape!.curve))
-    const outside = anchor.x > size.width || anchor.y > size.height || anchor.x + anchor.width < 0 || anchor.y + anchor.height < 0
-    if (outside) return null
+    const target = selectedBox ?? curveBounds(selectedShape!.curve)
+    if (offScreen(target)) return null
+    const anchor = toScreen(target)
     const at = placeBeside({
       anchor,
       avoid: avoidBoxes.map(toScreen),
@@ -1211,7 +1242,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const start = BOX_MARGIN + (zoomSize?.width ?? 0) + BOX_GAP
     const room = size.width - BOX_MARGIN - start
     const want = search.open && !picking ? BOX_OPEN_WIDTH : BOX_WIDTH
-    if (room >= BOX_WIDTH) {
+    if (room >= BOX_MIN_WIDTH) {
       const width = Math.min(want, room)
       return { compact: false, style: { width, left: Math.min(Math.max(start, (size.width - width) / 2), size.width - BOX_MARGIN - width) } }
     }
@@ -1221,6 +1252,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const slot = slotPlace()
   /** 手機底部依序為點選提示、面板、動作列、輸入框，一次只顯示一種 */
   const boxShown = !picking && (!isMobile() || search.open || (!panelOpen && !barShown && !session))
+  /** 手機：中心主題或選取的項目完全移出畫面時，底部右上方的置中按鈕 */
+  const rootBox = boxes[canvas.rootId]
+  const mobileCenter = isMobile() && size.width > 0 && !pinching && !panelOpen && !(searching && search.expanded) && !dragging
+  const rootAway = mobileCenter && rootBox !== undefined && offScreen(rootBox)
+  const selectedAway = mobileCenter && selectedCenter !== undefined && offScreen(selectedCenter)
+  /** 浮在手機底部那一列上方 */
+  const aboveSlot = `mind-controls absolute z-6 hidden cursor-default items-center rounded-xl border border-line bg-white p-1 shadow-panel mobile:flex ${
+    barShown && !panelOpen && !session ? 'bottom-[calc(--spacing(23.5)+env(safe-area-inset-bottom))]' : 'bottom-[calc(--spacing(20.5)+env(safe-area-inset-bottom))]'
+  }`
   const relationOverlay = (
     <>
       {shapes.map(({ relation, curve }) => {
@@ -1308,7 +1348,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full touch-none overflow-hidden bg-surface text-ink select-none [-webkit-touch-callout:none] ${
+      className={`relative h-full w-full touch-none bg-surface text-ink select-none [-webkit-touch-callout:none] ${
         dragging ? 'cursor-grabbing [&_.mind-node]:cursor-grabbing' : panning ? 'cursor-grabbing' : 'cursor-grab'
       }${connecting ? ' [&_.mind-node]:cursor-crosshair' : ''}`}
       style={{ fontFamily: FONT_FAMILY }}
@@ -1319,11 +1359,13 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       onPointerCancel={onPointerEnd}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {/* 面板旁邊與上方的空白也能拖曳、縮放畫布；超出的部分由外層裁切 */}
+      <div className="absolute -inset-1000" />
       <div
         className="absolute top-0 left-0 origin-top-left"
         style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})` }}
       >
-        <svg className={`pointer-events-none absolute top-0 left-0 h-px w-px overflow-visible${searching ? ' opacity-30' : ''}`}>
+        <svg className={`pointer-events-none absolute top-0 left-0 h-px w-px overflow-visible ${searching ? 'opacity-30' : ''}`}>
           {Object.entries(boxes).map(([id, box]) => {
             const parentId = canvas.nodes[id].parentId
             return parentId ? <path key={id} className="fill-none stroke-faint stroke-2" d={edgePath(boxes[parentId], box)} /> : null
@@ -1441,45 +1483,24 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       </div>
       <div
         ref={measureZoom}
-        className={`mind-controls absolute bottom-4 left-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line bg-white p-1 text-13 text-icon shadow-panel mobile:right-3 mobile:bottom-24 mobile:left-auto mobile:p-0 ${
-          search.open || panelOpen ? 'mobile:hidden' : ''
-        }`}
+        className="mind-controls absolute bottom-4 left-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line bg-white p-1 shadow-panel mobile:hidden"
+        onMouseDown={(e) => e.preventDefault()}
       >
-        <button
-          type="button"
-          aria-label="縮小"
-          title={withKey('縮小', keys, 'zoomOut')}
-          className={`${zoomButton} mobile:hidden`}
-          disabled={viewport.scale <= MIN_SCALE}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => zoomStep(1 / ZOOM_STEP)}
-        >
-          <Icon name="zoomOut" size={18} />
-        </button>
-        <span className="w-11 text-center mobile:hidden">{percent}%</span>
-        <button
-          type="button"
-          aria-label="放大"
-          title={withKey('放大', keys, 'zoomIn')}
-          className={`${zoomButton} mobile:hidden`}
-          disabled={viewport.scale >= MAX_SCALE}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => zoomStep(ZOOM_STEP)}
-        >
-          <Icon name="plus" size={18} />
-        </button>
-        <button
-          type="button"
-          aria-label="置中"
-          title={withKey('置中', keys, 'centerView')}
-          className={`${zoomButton} gap-1.5 mobile:h-10 mobile:w-auto mobile:px-3`}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={center}
-        >
-          <Icon name="center" size={18} />
-          <span className="hidden mobile:inline">{percent}%</span>
-        </button>
+        <ActionButton icon="zoomOut" label="縮小" title={withKey('縮小', keys, 'zoomOut')} layout="icon" disabled={viewport.scale <= MIN_SCALE} onClick={() => zoomStep(1 / ZOOM_STEP)} />
+        <span className="w-10 text-center text-14">{percent}%</span>
+        <ActionButton icon="plus" label="放大" title={withKey('放大', keys, 'zoomIn')} layout="icon" disabled={viewport.scale >= MAX_SCALE} onClick={() => zoomStep(ZOOM_STEP)} />
+        <span className="mx-1 h-5.5 w-px flex-none bg-line" />
+        <ActionButton icon="centerView" label="畫面置中" title={withKey('畫面置中', keys, 'centerView')} layout={size.width < NARROW_CANVAS ? 'icon' : 'tab'} onClick={center} />
+        <ActionButton icon="centerNode" label="節點置中" title={withKey('節點置中', keys, 'centerNode')} layout={size.width < NARROW_CANVAS ? 'icon' : 'tab'} disabled={!selectedCenter} onClick={centerSelected} />
       </div>
+      {(rootAway || selectedAway) && (
+        <div className={`${aboveSlot} right-3 gap-0.5`} onMouseDown={(e) => e.preventDefault()}>
+          {rootAway && <ActionButton icon="centerView" label="畫面置中" onClick={center} />}
+          {rootAway && selectedAway && <span className="mx-1 h-5.5 w-px flex-none bg-line" />}
+          {selectedAway && <ActionButton icon="centerNode" label="節點置中" onClick={centerSelected} />}
+        </div>
+      )}
+      {pinching && <div className={`${aboveSlot} left-1/2 h-9 -translate-x-1/2 px-3.5 text-14`}>{percent}%</div>}
       {boxShown && (
         <SearchBox
           store={store}

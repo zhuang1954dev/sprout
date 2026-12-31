@@ -14,9 +14,9 @@ const KEYS: Record<DockSide, [string, string]> = {
   bottom: ['ArrowUp', 'ArrowDown'],
 }
 const PLACEMENT: Record<DockSide, string> = {
-  right: 'col-start-[canvas-end] [grid-row:canvas] -ml-1 w-2 cursor-col-resize',
-  left: 'col-start-[canvas-start] row-span-full -ml-1 w-2 cursor-col-resize',
-  bottom: '[grid-column:edit] row-start-[canvas-end] -mt-1 h-2 cursor-row-resize',
+  right: 'col-start-[canvas-end] [grid-row:canvas] -ml-1 mt-18.5 mb-4 w-2 cursor-col-resize',
+  left: 'col-start-[canvas-start] row-span-full -ml-1 mt-18.5 mb-4 w-2 cursor-col-resize',
+  bottom: '[grid-column:edit] row-start-[canvas-end] mx-4 -mt-1 h-2 cursor-row-resize',
 }
 
 /** 面板與畫布之間的分隔線（桌面）：拖曳或方向鍵調整大小，雙擊恢復預設 */
@@ -27,8 +27,15 @@ export function DockResizer({ side, canvas, onChange }: { side: DockSide; canvas
   /** 目前面板與畫布的大小 */
   const measure = () => {
     const inner = canvas.current!.getBoundingClientRect()
-    const outer = canvas.current!.parentElement!.getBoundingClientRect()
-    const size = side === 'right' ? outer.right - inner.right : side === 'left' ? inner.left - outer.left : outer.bottom - inner.bottom
+    const area = canvas.current!.parentElement!
+    const outer = area.getBoundingClientRect()
+    const { paddingLeft, paddingRight, paddingBottom } = getComputedStyle(area)
+    const size =
+      side === 'right'
+        ? outer.right - parseFloat(paddingRight) - inner.right
+        : side === 'left'
+          ? inner.left - outer.left - parseFloat(paddingLeft)
+          : outer.bottom - parseFloat(paddingBottom) - inner.bottom
     return { size, canvas: vertical ? inner.width : inner.height }
   }
   const resize = (size: number) => {

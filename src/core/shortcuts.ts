@@ -60,7 +60,10 @@ export type ShortcutAction =
   | 'zoomIn'
   | 'zoomOut'
   | 'tagFilter'
-  | 'toggleSidebar'
+  | 'openFileList'
+  | 'renameFile'
+  | 'renameCanvas'
+  | 'centerNode'
   | 'newFile'
   | 'newCanvas'
   | 'importFile'
@@ -156,8 +159,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'hideAllNotes', context: 'node', category: 'notes', label: '全部收起備註', defaults: [] },
   { action: 'undo', context: 'node', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'redo', context: 'node', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },
-  { action: 'toggleSidebar', context: 'node', category: 'general', label: '收合／展開側欄', defaults: [] },
   { action: 'allFiles', context: 'node', category: 'general', label: '所有檔案', defaults: [] },
+  { action: 'openFileList', context: 'node', category: 'general', label: '展開檔案與畫布清單', defaults: [] },
+  { action: 'renameFile', context: 'node', category: 'general', label: '修改檔名', defaults: [] },
+  { action: 'renameCanvas', context: 'node', category: 'general', label: '修改畫布名稱', defaults: [] },
   { action: 'newFile', context: 'node', category: 'general', label: '新增檔案', defaults: [] },
   { action: 'newCanvas', context: 'node', category: 'general', label: '新增畫布', defaults: [] },
   { action: 'importFile', context: 'node', category: 'general', label: '匯入檔案', defaults: [] },
@@ -168,7 +173,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'openSettings', context: 'node', category: 'general', label: '開啟設定', defaults: [] },
   { action: 'search', context: 'node', category: 'view', label: '搜尋', defaults: ['Mod+F'] },
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
-  { action: 'centerView', context: 'node', category: 'view', label: '置中', defaults: [] },
+  { action: 'centerView', context: 'node', category: 'view', label: '畫面置中', defaults: [] },
+  { action: 'centerNode', context: 'node', category: 'view', label: '節點置中', defaults: [] },
   { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
   { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
   { action: 'tagFilter', context: 'node', category: 'view', label: '依標籤篩選', defaults: [] },

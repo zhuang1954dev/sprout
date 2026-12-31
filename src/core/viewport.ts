@@ -66,11 +66,12 @@ function shift(start: number, length: number, available: number, margin: number)
   return 0
 }
 
-export function ensureVisible(viewport: Viewport, box: Rect, size: ViewSize, margin: number): Viewport {
+/** 平移到節點完全在 size 內、距邊緣 margin；top 為上方被按鈕蓋住的高度 */
+export function ensureVisible(viewport: Viewport, box: Rect, size: ViewSize, margin: number, top = 0): Viewport {
   const left = viewport.x + box.x * viewport.scale
-  const top = viewport.y + box.y * viewport.scale
+  const boxTop = viewport.y + box.y * viewport.scale
   const dx = shift(left, box.width * viewport.scale, size.width, margin)
-  const dy = shift(top, box.height * viewport.scale, size.height, margin)
+  const dy = shift(boxTop - top, box.height * viewport.scale, size.height - top, margin)
   if (dx === 0 && dy === 0) return viewport
   return { ...viewport, x: viewport.x + dx, y: viewport.y + dy }
 }
@@ -110,12 +111,12 @@ export function centerOn(box: Rect, size: ViewSize, scale: number): Viewport {
   }
 }
 
-/** 保持縮放比例，把範圍移到畫面中央 */
-export function centerAt(viewport: Viewport, box: Rect, size: ViewSize): Viewport {
+/** 保持縮放比例，把範圍移到畫面中央；top 為上方被按鈕蓋住的高度 */
+export function centerAt(viewport: Viewport, box: Rect, size: ViewSize, top = 0): Viewport {
   return {
     scale: viewport.scale,
     x: size.width / 2 - (box.x + box.width / 2) * viewport.scale,
-    y: size.height / 2 - (box.y + box.height / 2) * viewport.scale,
+    y: (top + size.height) / 2 - (box.y + box.height / 2) * viewport.scale,
   }
 }
 
@@ -124,13 +125,13 @@ export type FocusViewMove = 'center' | 'visible' | 'none'
 
 /**
  * 聚焦節點後的畫面位置。指定 scale 時先以節點中心為準縮放（節點在畫面上的位置不變），再依 move 移動：
- * center 置中；visible 完全在 size 內不動，否則平移到距邊緣 margin 處；none 不平移
+ * top 為上方被按鈕蓋住的高度。center 置中；visible 完全在 size 內不動，否則平移到距邊緣 margin 處；none 不平移
  */
 export function focusViewport(
   from: Viewport,
   box: Rect,
   size: ViewSize,
-  options: { move: FocusViewMove; margin: number; scale?: number },
+  options: { move: FocusViewMove; margin: number; scale?: number; top?: number },
 ): Viewport {
   let next = from
   if (options.scale !== undefined) {
@@ -143,8 +144,8 @@ export function focusViewport(
       y: from.y + cy * from.scale - cy * scale,
     }
   }
-  if (options.move === 'center') return centerAt(next, box, size)
-  if (options.move === 'visible') return ensureVisible(next, box, size, options.margin)
+  if (options.move === 'center') return centerAt(next, box, size, options.top)
+  if (options.move === 'visible') return ensureVisible(next, box, size, options.margin, options.top)
   return next
 }
 

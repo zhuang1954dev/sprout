@@ -84,7 +84,7 @@ export function useShortcuts(
       const state = store.getState()
       const combo = comboFromEvent(e)
       if (state.session) {
-        // 編輯中焦點不在編輯區（例如側欄、滑桿）時，仍可結束編輯與逐步退回，其他快捷鍵沒有作用
+        // 編輯中焦點不在編輯區（例如滑桿）時，仍可結束編輯與逐步退回，其他快捷鍵沒有作用
         const editAction = matchAction(shortcuts.getState(), 'editing', combo)
         if (e.key === 'Escape') {
           e.preventDefault()

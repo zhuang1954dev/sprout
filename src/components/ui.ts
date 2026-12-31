@@ -21,11 +21,3 @@ export const panelHeading = 'flex-1 font-semibold'
 
 /** 手機才顯示的「關閉」 */
 export const panelClose = `${panelButton} hidden mobile:inline-block`
-
-/** 側欄列表的一列（畫布、檔案、資料夾） */
-export const rowClass = (current: boolean) =>
-  `box-border flex min-h-9 w-full items-center gap-1 rounded-lg pl-2.5 mobile:min-h-11 ${
-    current ? 'bg-sidebar-active font-semibold' : 'hover:bg-sidebar-hover'
-  }`
-export const rowButton =
-  'flex min-w-0 flex-1 cursor-pointer flex-col items-start justify-center self-stretch border-none bg-transparent p-0 text-left font-inherit text-14 text-ink mobile:text-15'

@@ -9,7 +9,7 @@ import type { FileSummary } from '../../storage/storage'
 import type { FileSession } from '../../store/fileSession'
 import type { FolderSession } from '../../store/folderSession'
 import { Icon } from '../Icon'
-import type { MenuItem } from '../ItemMenu'
+import type { AccountAction } from '../main/MainMenu'
 import { ActionButton } from '../page/ActionButton'
 import { ConfirmDialog } from '../page/ConfirmDialog'
 import { FullPage } from '../page/FullPage'
@@ -40,16 +40,18 @@ interface Props {
   onCreateFile: () => void
   onImport: () => void
   /** 齒輪的選單 */
-  accountMenu: MenuItem[]
+  accountMenu: AccountAction[]
+  /** 開啟時直接修改名稱的檔案 */
+  initialRenaming?: string | null
 }
 
 type Deleting = { kind: 'file'; file: FileSummary } | { kind: 'folder'; folder: Folder; count: number }
 
 /** 「所有檔案」整頁：開啟、整理、匯入與匯出檔案 */
-export function FilesPage({ session, folders: folderSession, view, listKey, onBack, onOpenFile, onCreateFile, onImport, accountMenu }: Props) {
+export function FilesPage({ session, folders: folderSession, view, listKey, onBack, onOpenFile, onCreateFile, onImport, accountMenu, initialRenaming = null }: Props) {
   const { list, refresh } = useFileList(session, folderSession, listKey)
   const [checked, setChecked] = useState<FileSelection | null>(null)
-  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(initialRenaming)
   const [preview, setPreview] = useState<{ id: string; color: string | undefined } | null>(null)
   const [deleting, setDeleting] = useState<Deleting | null>(null)
   const filterButton = useRef<HTMLButtonElement>(null)
@@ -227,7 +229,7 @@ export function FilesPage({ session, folders: folderSession, view, listKey, onBa
 }
 
 /** 沒有開啟中的檔案時，左上角的齒輪：設定與帳號 */
-function AccountButton({ items }: { items: MenuItem[] }) {
+function AccountButton({ items }: { items: AccountAction[] }) {
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
