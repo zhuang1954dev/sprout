@@ -191,7 +191,7 @@ export interface ContentPos {
   offset: number
 }
 
-function rangeFromPoint(x: number, y: number): Range | null {
+export function rangeFromPoint(x: number, y: number): Range | null {
   if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y)
   const position = document.caretPositionFromPoint?.(x, y)
   if (!position) return null

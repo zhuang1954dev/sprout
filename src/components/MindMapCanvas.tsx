@@ -58,7 +58,7 @@ import {
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
 import type { LinkTarget } from './contentEditor'
-import { contentPosAt } from './contentDom'
+import { contentPosAt, rangeFromPoint } from './contentDom'
 import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
@@ -408,24 +408,37 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return unregister
   }, [labelEditId, labelSession, store])
 
+  /** 點線上的標籤進入編輯時，游標在標籤文字中的位置；用按鍵進入或點在線上時為 null，放在最後 */
+  const [labelCaret, setLabelCaret] = useState<number | null>(null)
+  const labelCaretAt = (id: string, e: { clientX: number; clientY: number }): number | null => {
+    const text = containerRef.current?.querySelector(`.mind-relation-label[data-relation-id="${id}"] .mind-label-text`)?.firstChild
+    const range = rangeFromPoint(e.clientX, e.clientY)
+    return text && range?.startContainer === text ? range.startOffset : null
+  }
+
   const startLabelEditing = useCallback(
-    (id: string) => {
+    (id: string, caret: number | null = null) => {
       // 已在編輯這條線時不重新開始（手機點兩下時也會收到 dblclick）
       const current = store.getState().session
       if (current?.target.kind === 'relation' && current.target.id === id) return
       if (linking) return
       commitEditing()
+      setLabelCaret(caret)
       store.startEditingRelation(id)
     },
     [store, linking],
   )
 
   /** 點關聯線或標籤：選取，編輯中時直接換成編輯這條線；手機在同一條線上點兩下進入編輯標籤 */
-  const tapRelation = (id: string, touch: boolean, timeStamp: number) => {
+  const tapRelation = (id: string, touch: boolean, e: { clientX: number; clientY: number; timeStamp: number }) => {
+    const { timeStamp } = e
     if (store.getState().connecting || linking) return
-    if (store.getState().session) {
+    const editing = store.getState().session
+    if (editing) {
+      // 已在編輯這條線時沒有換項目，不用記下位置
+      if (editing.target.id === id) return
       holdItem(id)
-      startLabelEditing(id)
+      startLabelEditing(id, labelCaretAt(id, e))
       return
     }
     const last = lastRelationTapRef.current
@@ -958,7 +971,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       const moved = gesture.kind === 'handle' || gesture.moved
       if (e.type === 'pointerup') {
         if (moved && draft?.id === gesture.relationId) store.updateRelation(gesture.relationId, draft.patch)
-        else if (!moved) tapRelation(gesture.relationId, gesture.touch, e.timeStamp)
+        else if (!moved) tapRelation(gesture.relationId, gesture.touch, e)
       }
       gestureRef.current = null
       setDraft(null)
@@ -1202,7 +1215,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               onPointerDown={(e) => {
                 relationPointerRef.current = e.pointerType
               }}
-              onClick={(e) => tapRelation(relation.id, relationPointerRef.current === 'touch', e.timeStamp)}
+              onClick={(e) => tapRelation(relation.id, relationPointerRef.current === 'touch', e)}
               onDoubleClick={() => {
                 if (!store.getState().connecting) startLabelEditing(relation.id)
               }}
@@ -1372,12 +1385,12 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               relation.id === selectedRelationId ? 'text-accent-strong' : 'text-muted'
             }${dimmed(relation.id) ? ' opacity-30' : ''}`}
             style={{ left: at.x, top: at.y - RELATION_LABEL_HEIGHT / 2 }}
-            onDoubleClick={() => {
-              if (!store.getState().connecting) startLabelEditing(relation.id)
+            onDoubleClick={(e) => {
+              if (!store.getState().connecting) startLabelEditing(relation.id, labelCaretAt(relation.id, e))
             }}
           >
             {(relation.label || !noteShown) && (
-              <div className="text-center whitespace-pre">
+              <div className="mind-label-text text-center whitespace-pre">
                 {relation.label}
                 {relation.note && !noteShown && (
                   <NoteIcon
@@ -1432,6 +1445,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             <RelationLabelEditor
               key={labelSession}
               label={shape.relation.label}
+              caret={labelCaret}
               at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
               onFinish={commitEditing}
             />
