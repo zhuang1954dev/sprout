@@ -36,7 +36,8 @@ interface Props {
 }
 
 const VARIANTS: Record<Props['variant'], string> = {
-  beside: 'absolute z-5 cursor-default touch-auto rounded-xl border border-line shadow-panel',
+  // 位置選單展開時，要在面板寬度的拖曳線（z-10）上面
+  beside: 'absolute z-5 has-[[role=dialog]]:z-12 cursor-default touch-auto rounded-xl border border-line shadow-panel',
   docked: 'min-h-0 flex-2 not-first:border-t not-first:border-t-line-soft',
   sheet: 'absolute inset-x-0 bottom-0 z-21 max-h-[calc(var(--app-height,100vh)*0.6)] rounded-t-xl border-t border-t-line pb-3 shadow-panel-up',
 }
