@@ -11,6 +11,10 @@ import type { Block, CodeBlock, Heading, Inline, ListItem } from '@zhuang1954dev
 /** 標題最多 6 級：根節點為 #，第 5 層為 ######，更深改為清單 */
 const MAX_HEADING_DEPTH = 5
 
+/** 模組的解析與輸出都略過空行：轉換時以這個記號代替節點內容中的一行空行 */
+const BLANK_MARK = '\uE000blank\uE000'
+const isBlankMark = (line: string | undefined) => line?.trim() === BLANK_MARK
+
 export interface DocImage {
   /** 文件中的相對路徑，例如 images/1.png */
   path: string
@@ -112,7 +116,8 @@ export function treeToMarkdown(
 
   /**
    * 節點內容分成第一行與其下的區塊；第一行是程式碼區塊的開頭時，第一行為空，整個區塊寫在下方。
-   * 沒有結尾記號的程式碼區塊在節點內延續到最後，輸出時由模組補上結尾，避免延續到後面的節點
+   * 沒有結尾記號的程式碼區塊在節點內延續到最後，輸出時由模組補上結尾，避免延續到後面的節點。
+   * 空行以記號代替，內容最後的空行不寫出
    */
   const contentBlocks = (content: Segment[]): { title: string; body: Block[] } => {
     const parts = splitCodeBlocks(linesOf(flattenFirstLine(content)).join('\n'))
@@ -121,7 +126,8 @@ export function treeToMarkdown(
       if (code) return [codeBlockOf(text)]
       const lines = text.split('\n')
       if (i === 0) title = lines.shift()!.trim()
-      return lines.some((line) => line.trim() !== '') ? [paragraphOf(lines.join('\n'))] : []
+      if (i === parts.length - 1) while (lines.at(-1)?.trim() === '') lines.pop()
+      return lines.length > 0 ? [paragraphOf(lines.map((line) => (line.trim() === '' ? BLANK_MARK : line)).join('\n'))] : []
     })
     return { title, body }
   }
@@ -155,7 +161,8 @@ export function treeToMarkdown(
     for (let i = node.children.length - 1; i >= 0; i--) stack.push({ node: node.children[i], depth: depth + 1, siblings: items })
   }
   // 文字中的錢號已由 formulaToText 跳脫，不需啟用公式擴充
-  return { text: stringifyMarkdown({ blocks }), images }
+  const lines = stringifyMarkdown({ blocks }).split('\n')
+  return { text: lines.map((line) => (isBlankMark(line) ? '' : line)).join('\n'), images }
 }
 
 /** 輸出以 source 為準，不需要解析結果 */
@@ -244,6 +251,40 @@ const trimLines = (text: string) => text.split('\n').map(trimBlankEnd).join('\n'
 /** 段落中以 > 開頭的行原本寫成 \>；後面有空格時節點文字保留跳脫（顯示為 >），避免變成備註行，沒有空格時還原成 > */
 const keepQuoteEscape = (source: string) => source.replace(/^> /gm, '\\> ')
 
+/** 各行之間的空行改寫成「空行、記號、空行」，記號成為單獨的段落；縮排同下一行，留在同一個清單項目中 */
+function markBlankLines(text: string): string {
+  const output: string[] = []
+  let blanks = 0
+  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+    if (line.trim() === '') {
+      blanks++
+      continue
+    }
+    if (blanks > 0 && output.length > 0) {
+      const indent = line.slice(0, line.length - line.trimStart().length)
+      for (; blanks > 0; blanks--) output.push('', indent + BLANK_MARK)
+      output.push('')
+    }
+    blanks = 0
+    output.push(line)
+  }
+  return output.join('\n')
+}
+
+/** 程式碼區塊中的空行還原成原本的行數 */
+const unmarkBlankLines = (code: string) =>
+  code
+    .split('\n')
+    .filter((line, i, lines) => !isBlankMark(line) && !(isBlankMark(lines[i - 1]) && !isBlankMark(lines[i + 1])))
+    .join('\n')
+
+const isBlankBlock = (block: Block | undefined) => block?.type === 'paragraph' && isBlankMark(block.content.source)
+
+export interface ParseDocOptions {
+  /** 節點內容中的空行留在節點內容裡；省略時略過空行 */
+  keepBlankLines?: boolean
+}
+
 /** 各部分以換行接起來 */
 const joinParts = (parts: Segment[][]): Segment[] =>
   parts.flatMap((part, i): Segment[] => (i > 0 ? [{ type: 'text', text: '\n' }, ...part] : part))
@@ -252,7 +293,7 @@ const joinParts = (parts: Segment[][]): Segment[] =>
  * 完整 Markdown 轉回節點樹：第一個標題（或第一行）為根節點，其後的標題依層級成為子節點，
  * 清單依縮排接在最近的標題下，引用成為備註，其他內容（含程式碼區塊、有序清單）併入目前節點成為下一行；沒有內容時回傳 null
  */
-export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | null {
+export function parseMarkdownDoc(text: string, images: DocImage[], { keepBlankLines = false }: ParseDocOptions = {}): ClipNode | null {
   const byPath = new Map(images.map((image) => [image.path, image]))
   const segmentsOf = (source: string) => toSegments(source, byPath)
   let root: Draft | null = null
@@ -261,6 +302,9 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   let current: Draft | null = null
   let headingDepth = 0
   let listIndents: number[] = []
+  /** 目前節點還沒寫入的空行：後面有文字時才寫入，節點最後與備註前後的空行不保留 */
+  let blanks = 0
+  let afterNote = false
 
   /** 備註的各個部分：程式碼區塊保留原文，其他文字解析公式 */
   const noteParts = (source: string): Segment[][] =>
@@ -280,23 +324,36 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
     const actual = parent.depth + 1
     stack.push({ draft, depth: actual })
     current = draft
+    blanks = 0
+    afterNote = false
     return actual
+  }
+  /** 內容接在目前節點的下一行，前面的空行一起寫入 */
+  const pushContent = (content: Segment[]) => {
+    for (; blanks > 0; blanks--) current!.content.push([])
+    current!.content.push(content)
   }
   /** 文字接在目前節點的下一行；還沒有節點時成為根節點 */
   const append = (source: string) => {
-    if (current) current.content.push(segmentsOf(source))
+    if (current) pushContent(segmentsOf(source))
     else setRoot(source)
   }
   const appendCode = ({ fence, language, text: code }: CodeBlock) => {
-    const content = toImages(`${fence}${language}\n${trimLines(code)}${fence}`, byPath)
+    const content = toImages(`${fence}${language}\n${unmarkBlankLines(trimLines(code))}${fence}`, byPath)
     if (!current) setRoot('')
     // 第一行是空的，內容以程式碼區塊開頭：還原成節點第一行就是程式碼區塊
     const { content: parts, note } = current!
-    if (parts.length === 1 && normalizeContent(parts[0]).length === 0 && note.length === 0) parts.pop()
-    parts.push(content)
+    if (parts.length === 1 && normalizeContent(parts[0]).length === 0 && note.length === 0) {
+      parts.pop()
+      blanks = 0
+    }
+    pushContent(content)
   }
   /** 清單項目：回傳還沒處理的內容 */
-  const addItem = ({ marker, indent, children }: ListItem, ordered: boolean): Block[] => {
+  const addItem = ({ marker, indent, children: all }: ListItem, ordered: boolean): Block[] => {
+    // 記號那一行沒有文字時，後面的空行不算內容
+    const start = all.findIndex((block) => !isBlankBlock(block))
+    const children = start < 0 ? [] : all.slice(start)
     const [first] = children
     const source = first?.type === 'paragraph' ? first.content.source : ''
     const lineEnd = source.indexOf('\n')
@@ -313,13 +370,21 @@ export function parseMarkdownDoc(text: string, images: DocImage[]): ClipNode | n
   }
 
   // 以堆疊依文件順序處理，層級很深的清單也能轉換
-  const { blocks } = parseMarkdown(text, { formula: true, escapedDollarAsFormula: true })
+  const { blocks } = parseMarkdown(keepBlankLines ? markBlankLines(text) : text, { formula: true, escapedDollarAsFormula: true })
   const pending: (Block | { item: ListItem; ordered: boolean })[] = blocks.reverse()
   const pushAll = (items: typeof pending) => {
     for (let i = items.length - 1; i >= 0; i--) pending.push(items[i])
   }
   while (pending.length > 0) {
     const block = pending.pop()!
+    if (!('item' in block)) {
+      if (isBlankBlock(block)) {
+        if (!afterNote) blanks++
+        continue
+      }
+      afterNote = block.type === 'quote'
+      if (afterNote) blanks = 0
+    }
     if ('item' in block) pushAll(addItem(block.item, block.ordered))
     else if (block.type === 'list') pushAll(block.items.map((item) => ({ item, ordered: block.ordered })))
     else if (block.type === 'paragraph') append(keepQuoteEscape(block.content.source))
