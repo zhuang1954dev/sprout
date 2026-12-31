@@ -1,84 +1,82 @@
 # Sprout
 
-個人使用的網頁版心智圖工具，桌面與手機瀏覽器都能使用全部功能。
+Personal web mind-map tool; every feature works in desktop and mobile browsers.
 
-任務以 GitHub Issues 管理，規則見 [.claude/rules/issue-workflow.md](.claude/rules/issue-workflow.md)
+Tasks are tracked in GitHub Issues; rules: [issue-workflow.md](.claude/skills/req/references/issue-workflow.md)
 
 ## 核心原則
 
-- 以模組化、可維護、可重用為開發原則
-- 以提供良好的 UX 體驗為優先：規劃、提出選項與實作時，先比較使用者實際操作的結果（要按幾次、會不會遮住內容、要不要重新輸入、手機能不能完成同樣的操作），再決定做法
-- 不可只用「和現在相同」「實作較簡單」當作推薦理由。例：切換畫布後要不要清除搜尋，要比較清除與保留時各要多做哪些操作，不能因為現在會清除就推薦清除
-- 按 Esc 時依開啟順序由後往前關閉：最後打開的最先關閉，一次只關一層。例：搜尋時打開「標籤」選單，第一次按 Esc 關閉選單並保留關鍵字，第二次才結束搜尋
+- Build modular, maintainable, reusable code.
+- UX first: when planning, offering options or implementing, compare what the user actually experiences (number of taps, covered content, re-typing, whether mobile can do the same) before choosing.
+- "Same as now" or "simpler to implement" alone is never a reason to recommend something. E.g. whether switching canvas clears the search: compare the extra steps each way; don't recommend clearing because it clears today.
+- Esc closes the most recently opened layer first, one layer per press. E.g. with the tag menu open during search, the first Esc closes the menu and keeps the keyword, the second ends the search.
 
 ## 技術選型
 
-- React + TypeScript + Vite
-- 測試：Vitest
-- 數學公式：KaTeX（LaTeX 語法）
-- 資料儲存：瀏覽器 IndexedDB
-- 樣式：Tailwind CSS v4（[ADR 0001](docs/adr/0001-tailwind-css.md)）
+- React + TypeScript + Vite; tests: Vitest
+- Math: KaTeX (LaTeX syntax)
+- Storage: browser IndexedDB
+- Styling: Tailwind CSS v4 ([ADR 0001](docs/adr/0001-tailwind-css.md))
 
 ## 目錄結構
 
-- `src/core/`：心智圖資料模型、節點操作、版面計算（純邏輯，不依賴 React，需有單元測試）
-- `src/components/`：React UI 元件
-- `src/store/`：應用狀態與復原／重做
-- `src/storage/`：資料存取層
-- `src/export/`：匯入／匯出（JSON、Markdown）
-- `src/modules/`：可給其他工具重用的模組（純邏輯，規則見 [.claude/rules/module-workflow.md](.claude/rules/module-workflow.md)）；目前沒有模組，建立下一個時才會出現
-- `vendor/`：已搬到獨立 repo 的模組打包檔，不直接修改內容（[ADR 0017](docs/adr/0017-vendored-module-package.md)）
-- `docs/specs/`：功能規格，一個功能一份，只寫現況（格式見 `.claude/skills/req/templates/spec.md`）
-- `docs/adr/`：架構決策紀錄（格式與觸發條件見 `.claude/skills/req/templates/adr.md`與本檔的「專案專屬（不同步）」）
+- `src/core/`: mind-map data model, node operations, layout (pure logic, no React, unit tests required)
+- `src/components/`: React UI components
+- `src/store/`: app state and undo/redo
+- `src/storage/`: data access layer
+- `src/export/`: import/export (JSON, Markdown)
+- `src/modules/`: modules reusable by other tools (none at present)
+- `vendor/`: packed modules that moved to their own repo; never edit the contents ([ADR 0017](docs/adr/0017-vendored-module-package.md))
+- `docs/specs/`: feature specs, one per feature, current behaviour only (format: `.claude/skills/req/templates/spec.md`)
+- `docs/adr/`: architecture decisions (format and triggers: `.claude/skills/req/templates/adr.md` and 「專案專屬（不同步）」 below)
 
 ## 開發規範
 
-- 資料存取一律透過 `src/storage/` 的介面，元件不直接呼叫 IndexedDB（之後接雲端同步時只換實作）
-- 節點與檔案使用唯一 ID 與更新時間戳記（為未來同步預留）
-- 所有修改心智圖的操作都要經過 store，才能納入復原／重做
-- 介面文字使用繁體中文
-- 提示訊息使用 toast，不使用 `window.alert`
-- 所有功能須同時支援滑鼠鍵盤與觸控
-- 任何功能都不以空白鍵表示新增（新增一律用 Enter 或按鈕）
-- 所有功能都要能設定快捷鍵：新增功能時，在 `src/core/shortcuts.ts` 的 `SHORTCUTS` 登記動作（情境、名稱、預設按鍵），並同步更新 `docs/specs/shortcuts.md` 的預設按鍵表（測試會比對兩者，不一致即失敗）；使用者可在快捷鍵設定自訂；預設按鍵可以是「無」。預設按鍵只在有通用軟體慣例、且不撞瀏覽器保留鍵時才給，其餘為「無」。固定按鍵的例外見 `docs/specs/shortcuts.md`「不包含」
-- 顏色、圓角、間距統一用 `src/index.css` 的 `@theme` token，元件不寫死數值（[ADR 0001](docs/adr/0001-tailwind-css.md)）
-- 圖示以內嵌 SVG 繪製，不引入圖示套件
-- 可給其他工具重用的功能以模組開發，規則見 [.claude/rules/module-workflow.md](.claude/rules/module-workflow.md)（[ADR 0016](docs/adr/0016-markdown-module.md)）
+- All data access goes through the `src/storage/` interface; components never call IndexedDB directly (cloud sync will only swap the implementation).
+- Nodes and files have a unique ID and an updated-at timestamp (for future sync).
+- Every operation that changes a mind map goes through the store so undo/redo covers it.
+- UI text is Traditional Chinese.
+- Messages use toast, never `window.alert`.
+- Every feature supports both mouse/keyboard and touch.
+- Space never means "add" in any feature (use Enter or a button).
+- Every feature can have a shortcut: register new actions in `SHORTCUTS` in `src/core/shortcuts.ts` (context, name, default key) and update the default-key table in `docs/specs/shortcuts.md` (a test compares them and fails on mismatch). Users can customise them. Give a default key only when a common software convention exists and it doesn't clash with browser-reserved keys; otherwise 「無」. Fixed-key exceptions: 「不包含」 in `docs/specs/shortcuts.md`.
+- Colours, radii and spacing use the `@theme` tokens in `src/index.css`; no hard-coded values in components ([ADR 0001](docs/adr/0001-tailwind-css.md)).
+- Icons are inline SVG; no icon packages.
+- Features reusable by other tools are built as modules. Read [docs/module-workflow.md](docs/module-workflow.md) before planning a new feature or changing `src/modules/` or `vendor/`.
 
 ## Commit 規範
 
-- 格式：`<type>(<scope>): <subject>`，scope 可省略
-- type 限用：init、feat、fix、refactor、perf、docs、test、build、ci、chore、revert
-- subject 不超過 72 個字元
+- Format: `<type>(<scope>): <subject>`, scope optional, subject at most 72 characters
+- Allowed types: init, feat, fix, refactor, perf, docs, test, build, ci, chore, revert
 
 ## Issue 設定
 
-- scope label：
-  - `scope:core`：資料模型與版面計算（`src/core/`）
-  - `scope:components`：React 介面元件（`src/components/`）
-  - `scope:store`：應用狀態與復原重做（`src/store/`）
-  - `scope:storage`：本機資料存取（`src/storage/`）
-  - `scope:export`：匯入匯出（`src/export/`）
-  - `scope:sync`：跨裝置同步（`src/sync/`）
-  - `scope:modules`：可重用模組（`src/modules/`、`vendor/`）
+- scope labels:
+  - `scope:core`: data model and layout (`src/core/`)
+  - `scope:components`: React components (`src/components/`)
+  - `scope:store`: app state and undo/redo (`src/store/`)
+  - `scope:storage`: local data access (`src/storage/`)
+  - `scope:export`: import/export (`src/export/`)
+  - `scope:sync`: cross-device sync (`src/sync/`)
+  - `scope:modules`: reusable modules (`src/modules/`, `vendor/`)
 
 ## req 設定
 
 - 模組規範：停用
 - 定版：否
-  - 否：不考慮舊資料與相容性（不做資料遷移、不相容舊版格式）
-  - 是：變更資料格式或儲存方式時，先詢問是否需要保留舊資料或相容舊版，確認後才納入
+  - 否: ignore old data and compatibility (no migration, no support for old formats)
+  - 是: before changing a data format or storage method, ask whether old data or compatibility must be kept; include it only once confirmed
 
 ## 專案專屬（不同步）
 
-以下內容只在本專案有效，不同步到 `claude-config`。
+This section applies to this project only and is not synced to `claude-config`.
 
-- `.claude/rules/module-workflow.md`：Sprout 專屬規則檔，`claude-config` 不放同名檔案
+- To save tokens, `.claude/rules/` holds only the condensed `global-rules.md`, and rules and skills are written in English. When running `/sync-config`, do not overwrite existing `rules/`, `skills/` or `hooks/guard-github.mjs`, and do not add `rules/issue-workflow.md` or `rules/report-style.md`; list the differences and let the user decide. `/push-config` likewise: point out the language and layout differences first.
 
 ### ADR 觸發條件
 
-- 資料格式變更：`src/core/model.ts` 的型別、IndexedDB 資料庫名稱或結構、Firestore 路徑或文件結構
-- 同步或合併規則變更：`src/sync/`、`src/core/mergeFile.ts`
+- Data format change: types in `src/core/model.ts`, IndexedDB database name or structure, Firestore paths or document structure
+- Sync or merge rule change: `src/sync/`, `src/core/mergeFile.ts`
 
 ### UI 驗收條件
 

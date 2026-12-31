@@ -1,134 +1,101 @@
 ---
 name: req
-description: 需求管理流程：將需求分類寫入規範（CLAUDE.md / rules）、ADR 與功能規格變更、拆解成 GitHub Issues（需求 issue＋task sub-issue）並逐項執行，完成後關閉需求 issue。不帶參數時接續開啟中的需求 issue。
-argument-hint: [需求描述]（不帶參數＝接續進度）
+description: 'Requirement workflow: sort a requirement into rules (CLAUDE.md / rules), ADRs and feature spec changes, record its tasks in one GitHub issue, execute them batch by batch and close the issue. Without arguments, resumes the open requirement issue.'
+argument-hint: '[需求描述]（不帶參數＝接續進度）'
 disable-model-invocation: true
 ---
 
-# req：需求 → 規範 → 規格變更 → Issues → 逐項執行
+# req: requirement → discussion → one confirmation → issue → execution
 
-收到需求時**不要直接動手實作**。依下列步驟進行；標示 🛑 的地方必須停下，等使用者回覆後才繼續。需求已有討論子對話時，🛑 的詢問與確認都由討論子對話向使用者提出，主對話收到結論後才繼續（`issue-workflow.md` §8「討論子對話」）；使用者直接在主對話回覆時照做。
+**Don't start implementing** when a requirement arrives. Follow the steps below; at 🛑 stop and wait for the user's reply.
 
-使用者輸入：$ARGUMENTS
+User input: $ARGUMENTS
 
-範本檔位於 `${CLAUDE_SKILL_DIR}/templates/`，執行到對應步驟時才讀取：
+Templates are in `${CLAUDE_SKILL_DIR}/templates/`; read each only at its step:
 
-| 範本 | 用途 |
+| Template | Purpose |
 |---|---|
-| `spec.md` | 功能規格格式與規則（第五、七步） |
-| `adr.md` | ADR 格式、觸發條件與取代規則（第四、七步） |
-| `issue-plan.md` | issue 拆解規則與確認清單格式（第六步） |
-| `progress-summary.md` | 接續時的進度摘要（第一步） |
-| `module-settings.md` | req 設定的詢問與模組規範搬移檢查（第四步） |
-| `readme.md` | README.md 結構（第六、七步） |
+| `spec.md` | feature spec format and rules (steps 5, 7) |
+| `adr.md` | ADR format, triggers and replacement rules (steps 4, 7) |
+| `issue-plan.md` | task splitting rules and confirmation list (step 6) |
+| `progress-summary.md` | progress summary when resuming (step 1) |
+| `module-settings.md` | asking for req settings, moving module rules (step 4) |
+| `readme.md` | README.md structure (steps 6, 7) |
 
-**核心原則**：issue 的開關狀態與 `needs-confirmation` label 是進度的唯一依據，換對話後依此接續。issue 格式、label、開發流程、交接與結案規則一律依 `.claude/rules/issue-workflow.md`。
+**Core principle**: the requirement issue (open/closed state, checkboxes, 「待決定」, `needs-confirmation`) is the only record of progress; resume from it in a new conversation. Issue format, labels, development flow, handover and closing all follow `.claude/skills/req/references/issue-workflow.md` ("`issue-workflow.md`" below; "`subsession.md`" is in the same folder).
 
-## 第一步：判斷狀態
+## Step 1: Determine the state
 
-先查詢開啟中、帶 `watching` label 的 issue（不含 PR），只顯示一行編號，不檢查是否完成、不詢問是否執行；沒有時不顯示：
+First query open issues labelled `watching` (excluding PRs) and show one line of numbers only; don't check completion or ask to run them; show nothing if there are none:
 
 ```
 watching: #<編號>、#<編號>
 ```
 
-再查詢開啟中的需求 issue（開啟中、沒有 `bug` 與 `watching` label、且 `sub_issues_summary.total` 大於 0 的 issue），依下表處理：
+Then query requirement issues in progress: open issues whose body has a `## 需求` section (without `bug`, `watching` or `on-hold`), plus closed ones that still have `needs-confirmation`:
 
-| 情況 | 行為 |
+| Situation | Action |
 |---|---|
-| 無參數，有開啟中的需求 issue | 讀取 `progress-summary.md`，顯示進度摘要。🛑 等使用者輸入「繼續」或「確認」後，依下方「接續位置」進行 |
-| 無參數，無開啟中的需求 issue | 詢問「請描述這次的需求」。🛑 取得後進入第二步 |
-| 有參數，有開啟中的需求 issue | 提醒有進行中的需求並列出標題，詢問要「先完成舊的」或「追加新需求」。🛑 依回覆依下方「接續位置」進行，或進入第二步 |
-| 有參數，無開啟中的需求 issue | 進入第二步 |
+| No argument, one in progress | Read `progress-summary.md`, show the summary. 🛑 After 「繼續」 or 「確認」, go to "Resume point" |
+| No argument, none | Ask 「請描述這次的需求」. 🛑 Then step 2 |
+| Argument, one in progress | List the titles in progress and ask 「先完成舊的」 or 「追加新需求」. 🛑 Go to "Resume point" or step 2 |
+| Argument, none | Step 2 |
 
-接續位置：
+Resume point (older issues: treat open discussion sub-issues as 「待決定」 and task sub-issues as tasks, `issue-workflow.md` §1):
 
-1. 有開啟中的討論 issue → 繼續討論（`issue-workflow.md` §4）。審查建立的討論 issue（§8）只列出，不影響接續位置。
-2. 沒有需要先討論的 issue，還沒有 task issue → 進入第四步。
-3. 已有 task issue → 進入第七步。
+1. 「待決定」 has items → continue discussing (`issue-workflow.md` §4).
+2. No batches in the body yet → step 4.
+3. `needs-confirmation` is set → handle the user's check (step 7, "After the batch").
+4. The previous batch's PR is open and not merged → report its link and wait for the user to merge. 🛑 Skip this if the user said 「全部批次完成後才合併」.
+5. Otherwise → step 7 with the first batch that has unticked tasks. If the requirement has several batches, check for an existing sub-session of that batch first (`list_sessions`) and give the user its link; create one if there is none.
 
-## 第二步：解析需求
+## Step 2: Understand the requirement
 
-- 看不懂需求要做什麼、無法繼續掃描時，才在這一步提問，**一次只問一題**。🛑 其他待討論的議題留到掃描後，一次建立成討論 issue。
-- 需求已足夠明確時，用一兩句話複述你理解的需求，進入下一步。
+- Ask in this step only if you can't tell what the requirement is and can't go on to scan, **one question at a time**. 🛑 Leave other topics until after the scan.
+- When clear enough, restate it in one or two sentences and go on.
 
-## 第三步：掃描專案（唯讀）
+## Step 3: Scan the project (read-only)
 
-- 查看專案根目錄結構，判斷語言/框架、模組劃分與現況。
-- 讀取既有的根目錄 `CLAUDE.md`（含 `## req 設定`）、相關模組目錄的 `CLAUDE.md`、`.claude/rules/`、開啟中的 issues、`docs/specs/`（功能規格）、`docs/adr/`、`README.md`（若存在）。
-- 列出全部待討論的議題（判斷方式見 `issue-workflow.md` §4）：逐項檢查需求的每個項目，在新增、修改、刪除、兩邊不同、執行順序、失敗時各會有什麼結果，找出需要使用者決定的事。
-- 此步驟不做任何修改。
+- Look at the root directory structure: language/framework, module layout, current state.
+- Don't re-read the root `CLAUDE.md` and `.claude/rules/`, which are already loaded.
+- List open issues by number, title and labels first; read only relevant bodies.
+- `docs/specs/`, `docs/adr/`, `README.md` and related modules' `CLAUDE.md`: find the relevant files by keyword search and headings, and read only those files or sections, never the whole directory.
+- List every topic to discuss (criteria in `issue-workflow.md` §4): for each item, consider the result when adding, changing, deleting, when two sides differ, by execution order and on failure, and find what the user must decide.
+- Change nothing in this step.
 
-## 簡易流程判定
+## Discussion
 
-掃描後判斷需求是否同時符合以下四點：
+- No topics → step 4.
+- Otherwise create the requirement issue with 「需求」 and all topics under 「待決定」, link it, and discuss one topic at a time in this conversation (`issue-workflow.md` §4). 🛑 Go to step 4 when all are settled.
+- Topics found later in steps 4–6 are handled the same way.
 
-1. 只拆得出 1 個 task。
-2. 沒有命中 `adr.md` 的觸發條件。
-3. 最多影響 1 份功能規格。
-4. 沒有待討論的議題。
+## Step 4: Classify and handle rules
 
-- 符合：提出「建議走簡易流程」並各用一句話說明四點的判定理由。🛑 使用者確認後改走下方「簡易流程」，不進入「建立討論 issue」。
-- 不符合，或使用者不同意：進入「建立討論 issue」（完整流程）。
+Steps 4–6 only prepare content; everything is shown and confirmed once in step 6. Only the req setting question below stops here.
 
-### 簡易流程
+**First check the req settings** (when a root CLAUDE.md exists):
 
-1. 顯示確認清單。🛑 確認後才寫入規範、建立 issue：
+- No `## req 設定` → read `module-settings.md` and ask per "1. No setting". 🛑
+- 模組規範 is 「啟用」 → read `module-settings.md` and run "2. Enabled: move check".
 
-   ```
-   簡易流程：<需求標題>
-   規範增補：<存放位置>：<內容>（沒有則省略）
-   規格變更：<功能>.md 新增／修改／移除的條目（沒有則省略）
-   issue：<標題>｜<類型>｜<scope>｜需確認（不需確認則省略）
+Then classify each thing this requirement brings:
 
-   輸入「確認」建立 issue，或告知需要調整的地方。
-   ```
-
-   - 規範增補的分類與存放位置同第四步；規格變更的格式同第五步。
-2. 建立一個 issue：內文用 task issue 格式，在「內容」之後加上「規格變更」段落（格式同需求 issue）；不建 milestone、不掛 sub-issue。回報「issue #<編號> 已建立，輸入『開始』執行」。🛑
-3. 使用者說「開始」後：branch 依 `issue-workflow.md` §5 單獨 issue 的命名；執行、驗證、commit 同第七步每個 task 的流程 1～5。
-4. 開 PR：內文寫 `Closes #<編號>`，回報改了什麼、驗證結果、需要核對的重點。🛑 等使用者合併並在部署環境核對。
-5. 使用者確認後移除 `needs-confirmation`，在驗收條件打勾。
-
-- 簡易流程的 issue 沒有 sub-issue，第一步不會偵測為進行中的需求；中斷後由使用者以 issue 編號指示接續。
-
-## 建立討論 issue
-
-- 第三步沒有列出待討論的議題 → 直接進入第四步。
-- 有待討論的議題時：
-  1. 建立需求 issue，內文只寫「需求」段落，「規格變更」寫「討論後補上」。
-  2. 每個議題建立一個討論 issue，掛成需求 issue 的 sub-issue。格式見 `issue-workflow.md` §1。
-  3. 列出需求 issue 與全部討論 issue 的編號、標題。
-     - 討論 issue 有 3 個以上，或已有討論子對話：交給討論子對話逐一討論（沒有時先建立），回報它的連結與還有幾件事等決定。🛑
-     - 不到 3 個且沒有討論子對話，或環境沒有 `create_session`：在目前的對話提出第一個議題，逐一討論。🛑
-  4. 全部關閉後進入第四步。
-- 第四步到第六步發現新的議題時，同樣先建立討論 issue，討論完再繼續。還沒有需求 issue 時，先建立需求 issue。
-
-## 第四步：分類並處理規範
-
-**先檢查 req 設定**（根目錄 CLAUDE.md 存在時）：
-
-- 沒有 `## req 設定` → 讀取 `module-settings.md`，依「一、沒有設定時」詢問。🛑
-- 模組規範為「啟用」→ 讀取 `module-settings.md`，依「二、設定為啟用時」做搬移檢查。
-
-接著把這次需求帶來的內容逐條分類：
-
-| 分類 | 判斷 | 存放位置 |
+| Kind | Test | Where |
 |---|---|---|
-| 長期規範 | 開發時要遵守的規則（怎麼寫程式） | 依下表 |
-| 功能規格 | 產品目前的行為（做什麼） | 第五步列入規格變更，第七步寫入 `docs/specs/<功能>.md` |
-| 架構決策 | 命中 `adr.md` 的觸發條件 | 第四步詢問後寫入 `docs/adr/` |
-| 本次範圍 | 只對這次需求有效（例如本次不做、之後可能做） | 只寫在需求 issue |
+| Long-term rule | to be followed when developing (how to write code) | table below |
+| Feature spec | current product behaviour (what it does) | listed as spec change in step 5, written to `docs/specs/<feature>.md` in step 7 |
+| Architecture decision | hits an `adr.md` trigger | ask in the step 6 list, then `docs/adr/` in step 7 |
+| Scope of this requirement | valid only for this requirement (e.g. not now, maybe later) | requirement issue only |
 
-長期規範的存放位置：
+Where long-term rules go:
 
-| 規範類型 | 存放位置 |
+| Rule | Location |
 |---|---|
-| 跨模組的長期規範（技術選型、目錄結構、共用慣例） | 根目錄 `CLAUDE.md` |
-| 單一模組的長期規範 | 模組規範「啟用」：`<模組目錄>/CLAUDE.md`（該模組有專屬規範時才建立）<br>模組規範「停用」：根目錄 `CLAUDE.md` |
-| 依檔案類型、橫跨多模組的規範（例如所有 migration、所有 controller） | `.claude/rules/<主題>.md`，frontmatter 加 `paths:` glob |
+| Cross-module (tech choices, directory structure, shared conventions) | root `CLAUDE.md` |
+| Single module | 模組規範 「啟用」: `<module dir>/CLAUDE.md` (create only when the module has its own rules)<br>「停用」: root `CLAUDE.md` |
+| By file type across modules (e.g. all migrations, all controllers) | `.claude/rules/<topic>.md` with a `paths:` glob in the frontmatter |
 
-`.claude/rules/` 檔案格式：
+`.claude/rules/` file format:
 
 ```markdown
 ---
@@ -136,20 +103,20 @@ paths:
   - "db/migrations/**"
 ---
 
-# <主題>
+# <topic>
 
-- <規範>
+- <rule>
 ```
 
-**架構決策（ADR）**
+**Architecture decisions (ADR)**
 
-- 讀取 `adr.md`，逐條比對觸發條件。命中任一條時，列出命中的條件並詢問「要不要寫 ADR」。🛑 不可自行判斷略過。
-- 使用者要寫時，依範本產出 ADR；「背景」「選項」「決定」只寫使用者說過或有來源（`#編號`）的內容，沒有來源寫「未記錄」。🛑 確認後寫入 `docs/adr/`。
-- 推翻既有決策時，新增 ADR，並把舊 ADR 的「狀態」改為「已被 <編號> 取代」；舊 ADR 其他內容不動。
+- Read `adr.md` and compare each trigger. If any is hit, put it in the step 6 list with the question 「要不要寫 ADR」, a recommendation and a draft of 「決定」. Never skip it on your own judgement.
+- If the user wants one, follow the template; 「背景」「選項」「決定」 contain only what the user said or what has a source (`#number`), otherwise 「未記錄」.
+- To overturn a decision, add a new ADR and change only the old one's 「狀態」 to 「已被 <編號> 取代」.
 
-**情況 A：根目錄 CLAUDE.md 不存在**
+**Case A: no root CLAUDE.md**
 
-依需求與專案現況產出大綱（不是完整內容）：
+Produce an outline (not full content) from the requirement and the project:
 
 ```
 ## 專案 CLAUDE.md 大綱
@@ -159,7 +126,7 @@ paths:
 - 專案目標：xxx
 - 特殊規範：
   - xxx
-- 任務管理：GitHub Issues，規則見 .claude/rules/issue-workflow.md
+- 任務管理：GitHub Issues，規則見 .claude/skills/req/references/issue-workflow.md
 - 專案專屬（不同步）：
   - ADR 觸發條件：xxx（沒有則省略）
   - UI 驗收條件：xxx（沒有 UI 則省略）
@@ -172,112 +139,106 @@ paths:
 確認大綱後輸入「確認」，或告知需要調整的地方。
 ```
 
-🛑 等使用者確認後才建立檔案。
+Show the outline together with the step 6 list.
 
-**情況 B：根目錄 CLAUDE.md 已存在**
+**Case B: root CLAUDE.md exists**
 
-- 有新的長期規範時，依存放位置分組列出「建議增補內容」。🛑 確認後才寫入。
-- 沒有需要增補的內容，直接告知「規範無需更新」並進入下一步。
+- New long-term rules: list 「建議增補內容」 grouped by location in the step 6 list.
+- Nothing to add: go on.
 
-**規則**
+**Rules**
 
-- 只寫專案特有的內容，不重複全域 CLAUDE.md 與 `.claude/rules/` 已有的規則。
-- 用來調整全域流程的專案專屬內容，寫在根目錄 CLAUDE.md 的 `## 專案專屬（不同步）`；這個段落只在該專案有效，不寫回 `claude-config`：
+- Confirmed rules and ADRs become tasks of the first batch, with the full text in the issue, so a new conversation can write them.
+- Write only what is specific to the project; don't repeat the global CLAUDE.md or `.claude/rules/`.
+- Project-specific adjustments to the global flow go in `## 專案專屬（不同步）` of the root CLAUDE.md, which applies to this project only and is never written back to `claude-config`:
 
   ```markdown
   ## 專案專屬（不同步）
 
   ### ADR 觸發條件
 
-  - 資料格式變更：`src/core/model.ts` 的型別
+  - Data format change: types in `src/core/model.ts`
 
   ### UI 驗收條件
 
   - 桌面與手機皆可操作
   ```
-- 根目錄 CLAUDE.md 控制在 200 行以內；超過時提議把只與部分程式碼相關的內容移到模組 CLAUDE.md 或 `.claude/rules/`。
-- 確保根目錄 CLAUDE.md 內有一行引用：`任務以 GitHub Issues 管理，規則見 [.claude/rules/issue-workflow.md](.claude/rules/issue-workflow.md)`；沒有就一併補上。
-- 確保 `.claude/rules/issue-workflow.md` 存在；不存在時提議建立。🛑
-- 功能規格與本次範圍不寫入 CLAUDE.md。
-- 模組規範「停用」時不建立新的模組 CLAUDE.md；已存在的保留不動。
-- 使用繁體中文，技術專有名詞保留英文。
+- Keep the root CLAUDE.md within 200 lines; beyond that, propose moving content about only part of the code to a module CLAUDE.md or `.claude/rules/`.
+- Make sure the root CLAUDE.md links to `.claude/skills/req/references/issue-workflow.md` as the rules for GitHub Issues; add the line if missing.
+- Make sure `.claude/skills/req/references/issue-workflow.md` exists; propose creating it in the step 6 list if not.
+- Feature specs and requirement scope don't go in CLAUDE.md.
+- With 模組規範 「停用」, don't create module CLAUDE.md files; leave existing ones alone.
+- Write rules in English; UI text and message templates in Traditional Chinese.
 
-## 第五步：規劃規格變更
+## Step 5: Plan spec changes
 
-- 讀取 `spec.md`，找出受影響的功能規格；沒有對應的功能時，新增一份功能規格。
-- 第四步分類為「功能規格」的內容，依功能規格列出新增／修改／移除的條目（格式見 `.claude/rules/issue-workflow.md` 的需求 issue 內文）；「本次範圍」列入「本次不包含」。
-- 專案有 `docs/prototype/` 時，涉及畫面的條目逐條對照 `docs/prototype/` 的對應頁面；原型沒有畫的條目標示「原型沒有」，並詢問要補原型還是移除條目。
-- 🛑 等使用者確認後進入第六步。此步不修改規格檔，確認的內容在第六步寫入需求 issue 內文。各討論 issue 的結論都要反映在規格變更中。
+- Read `spec.md` and find the affected feature specs; add a new spec if no feature matches.
+- For what step 4 classified as feature spec, list added/changed/removed entries per spec (format: requirement issue body in `issue-workflow.md`); scope items go in 「本次不包含」.
+- If the project has `docs/prototype/`, compare each screen-related entry with the matching prototype page; mark entries it doesn't draw 「原型沒有」 and handle "extend the prototype or drop the entry" as a topic (see "Discussion").
+- Every decision must be reflected in the spec changes. Don't edit spec files here; they go into the issue body in step 6.
 
-## 第六步：建立 Issues
+## Step 6: Confirm once and create the issue
 
-- 先確認需求 issue 下的討論 issue 都已關閉；還有開啟中的，回到「建立討論 issue」繼續討論。
-- 讀取 `issue-plan.md`，依拆解規則將需求拆解成 task。
-- 根目錄沒有 `README.md` 時，加一個 task：`依 readme.md 建立 README.md`（`documentation`，需確認）。
-- 先**顯示 issue 清單給使用者確認**。🛑 確認後才建立。
-- 建立順序：需求 issue（討論時已建立的，改為更新內文） → 每個批次一個 milestone → 各 task issue（歸入所屬 milestone）→ 掛成需求 issue 的 sub-issue。
-- 依賴以 `#<編號>` 寫入 task issue 的「依賴」段落（建立後才知道編號，依序建立並回填）。
+- 「待決定」 must be empty; otherwise go back to "Discussion".
+- Read `issue-plan.md` and split the requirement into tasks and batches.
+- If there is no root `README.md`, add a task 「依 readme.md 建立 README.md」 (需確認).
+- Show the complete confirmation list: rules, ADR, spec changes, tasks with 驗收, and what is not included. Write every entry in full; the user confirms from this list alone. 🛑
+- Once confirmed, create the requirement issue (or update the existing one) with the full body from `issue-workflow.md` §1.
+- One batch: report the issue link and go straight to step 7.
+- Several batches: read `subsession.md`, create the first batch's sub-session, report the following and stop. 🛑 Without `create_session`, the second line is 「請開新對話輸入 `/req`，從第一批開始。」
 
-建立後回報：
+  ```
+  需求 issue [#<編號>](<連結>) 已建立，共 N 批、M 個 task。
+  第一批已交給[子對話](<連結>)執行，完成後會通知你核對。
+  ```
 
-```
-需求 issue #<編號> 已建立，共 N 個 task。
-輸入「開始」執行 #<第一個 task 編號>。
-```
+## Step 7: Execute one by one
 
-🛑 停下，不要自行開始執行。
+One batch = one branch = one PR (`issue-workflow.md` §5). A single batch is developed in the current conversation. With several batches, each batch's sub-session runs this step, and the main session only creates sub-sessions and relays notices (`subsession.md`). Reviews (檢查, code review, 安全性檢查) run only when the user asks (`subsession.md`).
 
-## 第七步：逐項執行
+**Finish every task of the current batch in order automatically, without stopping or reporting between tasks.** Skip tasks already committed on the batch branch (see the commit subjects). If 「待決定」 has items, settle them first, except for tasks the user says can go first (only those).
 
-一個批次一個 branch、一個 PR（見 `issue-workflow.md` §5）。依 milestone 順序執行，前一批的 PR 合併後才開始下一批。批次有 2 個以上 task 時由子對話開發，分工、提問、修正與批次順序依 `issue-workflow.md` §8「子對話開發」；審查（檢查、code review、安全性檢查）在使用者要求時才執行。
+Per-task flow:
 
-開始前先查詢需求 issue 下開啟中的討論 issue。有的話，列出編號與標題並繼續討論（已有討論子對話時在那裡進行），不執行 task。🛑 使用者指定可以先做的 task 除外，只執行指定的 task；審查建立的討論 issue 也除外，不暫停執行（`issue-workflow.md` §8）。
+1. For UI tasks in a project with `docs/prototype/` (otherwise skip): before starting, read the prototype page named in 「驗收」 (`docs/prototype/<page>.html` and its script) and list the screen elements this task covers: sections, fields, buttons, text, order. Implement only those. If the task, requirement issue or spec asks for a screen or operation the prototype lacks, don't design it yourself; stop and ask.
+2. Execute. If the task changes features, operations or limits visible to the user:
+   - Update the feature spec per the requirement issue's 「規格變更」 (format in `spec.md`).
+   - Read `readme.md` and update the matching `README.md` section.
+   - Both go in the same commit as the code.
+3. Verify: tests pass, build succeeds, the task's 「驗收」 is met. For UI, operate it for real and check each item of `### UI 驗收條件` in 「專案專屬（不同步）」 of the project `CLAUDE.md` (if present). With `docs/prototype/`, compare screenshots of the implementation and the prototype side by side against the elements from item 1; fix differences, and stop and ask if the prototype can't be followed.
+4. Commit (subject ends with `(#<number>)`) and push to the batch branch.
 
-使用者說「開始」或「繼續」，或回覆上一批核對沒問題後，**自動依序完成目前批次的所有 task，task 之間不停下、不回報**：每次取第一個開啟中、沒有 `question` label、尚未 commit（批次 branch 上沒有 subject 含 `(#<編號>)` 的 commit）、且「依賴」的 issue 都已完成（已關閉，或為同批次中已 commit 的 task）的 task。
+Stop midway only in these cases; explain and suggest. 🛑 In a sub-session, ask there and also notify the main session (`subsession.md`).
 
-每個 task 的流程：
+- A topic to discuss: add it to 「待決定」 and ask (`issue-workflow.md` §4).
+- Several reasonable readings of the requirement where a wrong choice means significant rework.
+- The project has `docs/prototype/` and the task, requirement issue or spec asks for something it doesn't draw, or the spec and prototype disagree. Ask 「照原型做」 or 「改成新做法」; for the latter, change the prototype (`docs/prototype/<page>.html` and its script), the spec and the code in one commit. Only the prototype counts: add things agreed in conversation but not drawn to the prototype before implementing.
+- A decision beyond the spec (e.g. new dependency, data format change); if it hits an `adr.md` trigger, also ask about an ADR.
+- The same error still fails after 2 fixes.
+- A task needs splitting, adjusting or adding (see "Other rules").
 
-1. 涉及 UI 的 task，且專案有 `docs/prototype/` 時（沒有時略過此步），動手前先讀驗收條件指定的原型頁面（`docs/prototype/<頁面>.html` 與它的 script），列出這個 task 要做的畫面元素：區塊、欄位、按鈕、文字、排列順序。只實作列出來的元素；task、需求 issue 或功能規格要求的畫面或操作在原型裡找不到時，不自行設計，停下詢問。
-2. 執行。若 task 改變使用者看得到的功能、操作方式或限制：
-   - 依需求 issue 的「規格變更」更新對應的功能規格（格式見 `spec.md`）。
-   - 讀取 `readme.md`，更新 `README.md` 對應段落。
-   - 兩者與程式放在同一個 commit。
-3. 驗證：測試通過、建置成功。涉及 UI 時實際操作，並逐條確認專案 `CLAUDE.md`「專案專屬（不同步）」的 `### UI 驗收條件`（有此段落時）；專案有 `docs/prototype/` 時，把實作截圖與原型同一個畫面的截圖並排比對，逐項對照第 1 步列出的元素；有不一致就修正，無法照原型做時停下詢問。
-4. commit（subject 結尾加 `(#<編號>)`）並 push 到批次 branch。
-5. 需確認 task：在 issue 加上 `needs-confirmation`。
+### After the batch
 
-只有以下情況中途停下，說明狀況並提出建議。🛑 由子對話開發時，不直接問使用者，依 `issue-workflow.md` §8「提問」處理，等待時先做不受影響的 task。
+1. Before opening the PR:
+   - Every 「規格變更」 entry belonging to this batch is reflected in the specs; if a spec was adjusted during execution, update the issue body too.
+   - With `docs/prototype/`, every UI task's screenshots were compared side by side; list the compared screens in the report, and elements not in the prototype that the user agreed to.
+   - Compare the batch diff with the `adr.md` triggers; if one is hit without a new ADR, list 「ADR 觸發未記錄」 separately in the report.
+2. Open the batch PR (body in `issue-workflow.md` §5), then in one edit tick the finished tasks, and add `needs-confirmation` if the batch has 需確認 tasks. Report the PR link, what changed, verification results and what to check. 🛑 Wait for the user to merge and check the deployment.
+3. By the result:
+   - Changes requested before merge → change on the batch branch and push. 🛑 Keep waiting.
+   - Problem found after merge → untick the task, reopen the issue if closed, and fix it on a new branch and PR.
+   - The user says it is fine (e.g. 「確認」「沒問題」) → remove `needs-confirmation`.
+4. More batches left: the sub-session sends `[結案]` and the main session creates the next one (without `create_session`: 「第 <n> 批已完成。請開新對話輸入 `/req` 執行下一批。」). None left: make sure the issue is closed (`issue-workflow.md` §7) and report 「<需求標題> 已全部完成」.
 
-- 發現待討論的議題：先建立討論 issue，再停下討論（`issue-workflow.md` §4）。
-- 需求有多種合理解讀，且選錯會造成明顯返工。
-- 專案有 `docs/prototype/`，而 task、需求 issue 或功能規格要求的畫面或操作，原型沒有畫；或功能規格與原型不一致。詢問「照原型做」或「改成新做法」；選「改成新做法」時，在同一個 commit 修改原型（`docs/prototype/<頁面>.html` 與它的 script）、功能規格與程式。只以原型為依據；對話中講定但原型還沒畫的內容，先補進原型才實作。
-- 需要規格以外的決定（例如新增依賴套件、變更資料格式）；命中 `adr.md` 觸發條件時，一併詢問要不要寫 ADR。
-- 同一個錯誤修正 2 次仍失敗。
-- 發現 task 需要拆分、調整或新增（見「其他規則」）。
+Other rules:
 
-批次的 task 全部 commit 後：
+- If a task needs splitting, adjusting or adding, propose the change first. 🛑 Change the issue only once confirmed.
+- If the issue has a handover comment, delete it after the first action has started.
+- If the user aborts the requirement, follow "Aborted" in `issue-workflow.md` §7.
 
-1. 開 PR 前檢查：
-   - 需求 issue「規格變更」中屬於本批的每一條，都已反映在功能規格；執行中調整過規格時，需求 issue 內文同步修改。
-   - 專案有 `docs/prototype/` 時，涉及 UI 的 task，實作截圖與原型截圖都已並排比對過；回報中列出比對過的畫面，以及原型沒有、經使用者同意才加入的元素。
-   - 比對批次 diff 與 `adr.md` 的觸發條件；命中卻沒有新增 ADR 時，在回報中獨立列出「ADR 觸發未記錄」。
-2. 開批次 PR：內文每個 task 一行 `Closes #<編號>`，並列出需要核對的 task 與重點。回報各 task 改了什麼、驗證結果、README 改了哪裡、合併部署後需要核對的重點。🛑 等使用者合併並在部署環境核對。
-3. 依核對結果處理：
-   - 合併前要求修改 → 在批次 branch 修改並 push；子對話開發的批次由修正子對話修改（`issue-workflow.md` §8）。🛑 繼續等待。
-   - 合併後核對發現問題 → 重新開啟該 issue，併入下一批修正。
-   - 使用者回覆核對沒問題（例如「確認」「沒問題」） → 移除該批所有 `needs-confirmation`，在各 issue 驗收條件打勾，關閉 milestone。
-4. 結案後說明「<批次名稱> 已完成」；還有下一批時，不停下、不等使用者輸入「繼續」，直接開始執行下一批。例：使用者核對第一批後回覆「沒問題」，結案第一批後直接執行第二批，到第二批的 PR 開好才停下。
+## Handover
 
-其他規則：
+When the user types 「交接」 during the flow:
 
-- 執行中發現 task 需要拆分、調整或新增，先提議變更內容。🛑 確認後才修改 issue。
-- 若需求 issue 有交接留言，開始執行第一個動作後刪除該留言。
-- 該需求所有 sub-issue 都關閉且沒有 `needs-confirmation` 後，依 `issue-workflow.md` §7 以 completed 關閉需求 issue（有交接留言時一併刪除），回報「<需求標題> 已全部完成」。
-- 使用者決定中止需求時，依 `issue-workflow.md` §7「中止」處理，並移除所有 `needs-confirmation`。
-
-## 交接指令
-
-流程進行中，使用者輸入「交接」時：
-
-- 依 `issue-workflow.md` §6 在需求 issue 留言（或編輯既有的交接留言）。
-- 寫入後回報：「交接備註已寫入 #<編號>。下次輸入 `/req` 即可接續。」
+- Comment on the requirement issue per `issue-workflow.md` §6 (or edit the existing handover comment).
+- Then report: 「交接備註已寫入 #<編號>。下次輸入 `/req` 即可接續。」
