@@ -285,11 +285,16 @@ export function registerEscapeLayer(close: () => void): () => void {
   }
 }
 
+/** 關閉最後開啟的一層；沒有時回傳 false */
+export function closeEscapeLayer(): boolean {
+  const close = escapeLayers.at(-1)
+  close?.()
+  return close !== undefined
+}
+
 /** 編輯中按 Esc：先關閉最後開啟的一層，沒有時結束編輯 */
 export function escapeEditing(finish: () => void = commitEditing) {
-  const close = escapeLayers.at(-1)
-  if (close) close()
-  else finish()
+  if (!closeEscapeLayer()) finish()
 }
 
 /** 目前編輯中的內容；沒有編輯時為 null */

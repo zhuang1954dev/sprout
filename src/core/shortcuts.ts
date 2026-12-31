@@ -92,6 +92,9 @@ export type ShortcutAction =
   | 'openModeMenu'
   | 'openPositionMenu'
   | 'toggleMaximized'
+  | 'maximizePanel'
+  | 'toggleMarkdown'
+  | 'editToggleMarkdown'
   | 'previousOption'
   | 'nextOption'
   | 'runOption'
@@ -169,6 +172,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
   { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
   { action: 'tagFilter', context: 'node', category: 'view', label: '依標籤篩選', defaults: [] },
+  { action: 'toggleMarkdown', context: 'node', category: 'view', label: '開啟／關閉 Markdown', defaults: [] },
+  { action: 'maximizePanel', context: 'node', category: 'view', label: '放大／縮回', defaults: [] },
   { action: 'finishEditing', context: 'editing', category: 'text', label: '結束編輯', defaults: ['Mod+Enter'] },
   { action: 'newLine', context: 'editing', category: 'text', label: '換行', defaults: ['Enter'] },
   { action: 'indent', context: 'editing', category: 'text', label: '增加縮排', defaults: ['Tab'] },
@@ -201,6 +206,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'dockEditBottom', context: 'editing', category: 'text', label: '編輯面板固定在下方', defaults: [] },
   { action: 'floatEdit', context: 'editing', category: 'text', label: '編輯面板浮動', defaults: [] },
   { action: 'toggleMaximized', context: 'editing', category: 'text', label: '放大／縮回', defaults: [] },
+  { action: 'editToggleMarkdown', context: 'editing', category: 'text', label: '開啟／關閉 Markdown', defaults: [] },
   { action: 'insertNote', context: 'editing', category: 'text', label: '插入備註', defaults: [] },
   { action: 'openConvertMenu', context: 'editing', category: 'text', label: '開啟轉為選單', defaults: [] },
   { action: 'openNoteTypeMenu', context: 'editing', category: 'text', label: '開啟備註類型選單', defaults: [] },

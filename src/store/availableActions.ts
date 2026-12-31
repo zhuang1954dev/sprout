@@ -21,7 +21,7 @@ export interface AvailableActions {
   collapsed: boolean
   expandAll: boolean
   collapseAll: boolean
-  /** 編輯中為能否逐步退回這次編輯的內容 */
+  /** 編輯中為能否逐步退回這次編輯的內容；修改整張 Markdown 時先退回文字 */
   undo: boolean
   redo: boolean
 }
@@ -46,8 +46,8 @@ export function getAvailableActions(state: EditorState): AvailableActions {
     collapsed: node?.collapsed ?? false,
     expandAll: canSetAllCollapsed(file, false),
     collapseAll: canSetAllCollapsed(file, true),
-    undo: state.session ? canUndoEditing(state.history, state.session.id) : canUndo(state.history),
-    redo: state.session ? canRedoEditing(state.history, state.session.id) : canRedo(state.history),
+    undo: state.session ? canUndoEditing(state.history, state.session.id) : state.document?.undo || canUndo(state.history),
+    redo: state.session ? canRedoEditing(state.history, state.session.id) : state.document ? state.document.redo : canRedo(state.history),
   }
 }
 

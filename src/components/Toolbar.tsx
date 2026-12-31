@@ -81,7 +81,7 @@ export function MobileHistory({ store }: { store: EditorStore }) {
   )
 }
 
-export function Toolbar({ store }: { store: EditorStore }) {
+export function Toolbar({ store, markdownOpen, onToggleMarkdown }: { store: EditorStore; markdownOpen: boolean; onToggleMarkdown: () => void }) {
   const state = useEditorState(store)
   const available = getAvailableActions(state)
   const noteDisplay = getNoteDisplayActions(state)
@@ -155,6 +155,17 @@ export function Toolbar({ store }: { store: EditorStore }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            aria-pressed={markdownOpen}
+            title={withKey(markdownOpen ? '關閉 Markdown' : '開啟 Markdown', keys, 'toggleMarkdown')}
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border-none bg-transparent px-2.75 font-family-inherit text-14 text-ink hover:not-aria-pressed:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-strong"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onToggleMarkdown}
+          >
+            <Icon name="markdown" size={18} />
+            Markdown
+          </button>
         </div>
       </div>
       <div className="hidden mobile:block">

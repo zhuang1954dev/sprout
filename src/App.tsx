@@ -11,7 +11,8 @@ import { FilesPage } from './components/files/FilesPage'
 import { useFileImport } from './components/files/useFileImport'
 import { useFilesView } from './components/files/useFilesView'
 import { Icon } from './components/Icon'
-import { MarkdownPanel } from './components/MarkdownPanel'
+import { DocumentPanel } from './components/document/DocumentPanel'
+import { useDocumentView } from './components/document/useDocumentView'
 import { SettingsPage } from './components/settings/SettingsPage'
 import { useOverlayKeys } from './components/page/overlays'
 import { AnimationStoreContext } from './components/animationContext'
@@ -129,12 +130,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   )
   const [folderSync] = useState(() => (uid ? createFolderSync(local, createFirestoreFolderRemote(firestore, uid)) : null))
   const [status, setStatus] = useState<Status>('syncing')
-  const [markdownOpen, setMarkdownOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [session] = useState(() =>
     createFileSession(store, engine?.storage ?? local, {
       onClose: (file, elsewhere) => {
-        setMarkdownOpen(false)
         setDrawerOpen(false)
         setStatus('closed')
         if (elsewhere) showToast(`「${file.title}」已在其他裝置刪除`)
@@ -173,7 +172,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     if (isMobile()) setDrawerOpen((open) => !open)
     else setCollapsed((value) => !value)
   })
-  const closeMarkdown = useCallback(() => setMarkdownOpen(false), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const openSettings = () => {
     saveEditing()
@@ -184,6 +182,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const openManageTags = () => {
     if (status !== 'ready') return false
     saveEditing()
+    store.commitDocument()
     setManageOpen(true)
   }
   useShortcutCommand('manageTags', openManageTags)
@@ -193,6 +192,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const filesShown = filesOpen || status === 'closed'
   const openFiles = () => {
     saveEditing()
+    store.commitDocument()
     setFilesOpen(true)
   }
   const closeFiles = () => {
@@ -311,20 +311,43 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     onDock: (position) => setDock({ position }),
     onFloat: (floating) => setDock({ position: 'floating', floating }),
   })
-  if (drag && !editing) cancelDrag()
-  /** 放大：編輯面板佔滿畫布；結束編輯後回到原本的大小 */
-  const [maximized, setMaximized] = useState(false)
+  const [documentView, setDocumentView] = useDocumentView()
+  const [maximized, setMaximizedState] = useState(documentView.maximized)
+  const setMaximized = (next: boolean) => {
+    setMaximizedState(next)
+    if (documentView.open) setDocumentView({ open: true, maximized: next })
+  }
+  /** 整張 Markdown；換成編輯單一節點或線後就算關閉 */
+  const showDocument = documentView.open && !editing
+  useEffect(() => {
+    if (editing && documentView.open) setDocumentView({ open: false, maximized: false })
+  })
+  const setDocumentOpen = (open: boolean) => {
+    store.commitDocument()
+    commitEditing()
+    setMaximizedState(false)
+    setDocumentView({ open, maximized: false })
+  }
+  const toggleMarkdown = () => {
+    if (status !== 'ready') return false
+    setDocumentOpen(!showDocument)
+  }
+  useShortcutCommand('toggleMarkdown', toggleMarkdown)
+  useShortcutCommand('editToggleMarkdown', toggleMarkdown)
+  /** 編輯面板開著：編輯節點、關聯線標籤或整張 Markdown */
+  const panelShown = editing || showDocument
+  if (drag && !panelShown) cancelDrag()
   /** 固定的位置；浮動或拖曳中為 null */
   const editDock = maximized || drag || dock.position === 'floating' ? null : dock.position
   const floatingRect = editDock || maximized ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
   // 第一次從選單選「浮動」時，依畫布目前的範圍放在右上角
-  const placing = editing && !isMobile() && dock.position === 'floating' && !dock.floating
+  const placing = panelShown && !isMobile() && dock.position === 'floating' && !dock.floating
   useLayoutEffect(() => {
     if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
   })
   const dockSizes = { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight }
   /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
-  const styleShowAll = styleVariant === 'docked' && !(editing && (editDock === 'right' || editDock === 'bottom'))
+  const styleShowAll = styleVariant === 'docked' && !(panelShown && (editDock === 'right' || editDock === 'bottom'))
   const stylePanelProps = { store, view: styleView, onClose: closePanel, onCoverChange: setCover }
   const tagPanelProps = { store, picker: tagPicker, onManage: openManageTags, onClose: closePanel, onCoverChange: setCover }
   const placeStylePanel = (position: StylePanelPosition) => () => {
@@ -348,7 +371,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     setSearch((prev) => searchInOtherCanvas(prev, searchFor.fileId === fileId))
   }
   // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
-  if (maximized && (!editing || beside || editorState.connecting || search.open)) setMaximized(false)
+  if (maximized && (!panelShown || beside || editorState.connecting || search.open)) setMaximized(false)
   const editPanelProps = {
     placement: {
       position: dock.position,
@@ -486,6 +509,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
 
   const flushAll = () => {
     saveEditing()
+    store.commitDocument()
     return flushStores()
   }
   const flushStores = () => Promise.all([session.flush(), recorder.flush()])
@@ -532,6 +556,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       commandAction('fileFilter', 'filter'),
       commandAction('currentFolderOnly', 'folderScope'),
       commandAction('manageTags', 'tag'),
+      commandAction('toggleMarkdown', 'markdown'),
       { id: 'settings', icon: 'gear', label: '設定', run: openSettings },
       ...accountActions.map(({ label, run }) => ({ id: label, label, run })),
     ],
@@ -558,10 +583,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           onToggleCollapsed={() => setCollapsed((value) => !value)}
           drawerOpen={drawerOpen}
           onCloseDrawer={closeDrawer}
-          onOpenMarkdown={() => {
-            commitEditing()
-            setMarkdownOpen(true)
-          }}
           onCreateFile={createFile}
           onImport={fileImport.pick}
           onOpenAllFiles={openFiles}
@@ -569,7 +590,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
           listKey={String(filesShown)}
         />
         <div className="flex min-w-0 flex-1 flex-col mobile:flex-col-reverse">
-          <Toolbar store={store} />
+          <Toolbar store={store} markdownOpen={showDocument} onToggleMarkdown={toggleMarkdown} />
           <ToastHost />
           {tooLarge.length > 0 && (
             <p className="m-0 border-b border-b-warn-line bg-warn-bg px-3 py-1.5 text-13 text-warn-text">
@@ -580,7 +601,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             ref={dockArea}
             className="relative grid min-h-0 flex-1 mobile:flex"
             style={dockLayout({
-              edit: editing ? editDock : null,
+              edit: panelShown ? editDock : null,
               side: sideOpen,
               sizes: dockSizes,
             })}
@@ -603,7 +624,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 tagInput={tagOnNode ? <NodeTagInput picker={tagPicker} /> : undefined}
               />
             </main>
-            {editing && (
+            {panelShown && (
               <div
                 className={`flex min-h-0 min-w-0 flex-col mobile:contents ${
                   maximized ? EDIT_MAXIMIZED : editDock ? `[grid-area:edit] ${EDIT_BORDER[editDock]}` : EDIT_FLOATING
@@ -611,6 +632,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 style={floatingRect ? { left: floatingRect.x, top: floatingRect.y, width: floatingRect.width, height: floatingRect.height } : undefined}
               >
                 {editingNode && NOTE_PANEL && <SideSwitch view={sideView} onChange={setSideView} onClose={closeSide} />}
+                {showDocument && (
+                  <DocumentPanel key={canvasKey} store={store} session={session} placement={editPanelProps.placement} onClose={() => setDocumentOpen(false)} />
+                )}
                 {editingRelation && (
                   <EditPanel
                     key={`relation:${editingRelation.id}`}
@@ -637,7 +661,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
             {sideOpen && (
               <div
                 className={`flex min-h-0 min-w-0 flex-col border-l border-l-line-soft [grid-area:side] mobile:contents ${
-                  editing && editDock === 'right' ? 'border-t border-t-line-soft' : ''
+                  panelShown && editDock === 'right' ? 'border-t border-t-line-soft' : ''
                 }`}
               >
                 {showNote && (
@@ -658,9 +682,9 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 <div data-dock-preview={drag.edge} className="border-2 border-accent bg-accent-tint [grid-area:edit]" />
               </div>
             )}
-            {(sideOpen || (editing && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}
-            {editing && editDock === 'left' && <DockResizer side="left" canvas={canvasArea} onChange={(leftWidth) => setDock({ leftWidth })} />}
-            {editing && editDock === 'bottom' && <DockResizer side="bottom" canvas={canvasArea} onChange={(bottomHeight) => setDock({ bottomHeight })} />}
+            {(sideOpen || (panelShown && editDock === 'right')) && <DockResizer side="right" canvas={canvasArea} onChange={setSideWidth} />}
+            {panelShown && editDock === 'left' && <DockResizer side="left" canvas={canvasArea} onChange={(leftWidth) => setDock({ leftWidth })} />}
+            {panelShown && editDock === 'bottom' && <DockResizer side="bottom" canvas={canvasArea} onChange={(bottomHeight) => setDock({ bottomHeight })} />}
           </div>
           <header className="hidden h-13 flex-none items-center border-b border-b-line-soft bg-surface px-1 mobile:flex">
             <button
@@ -676,9 +700,16 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
               <span className="font-normal text-subtle">・{canvasTitle}</span>
             </div>
             <MobileHistory store={store} />
+            <button
+              type="button"
+              aria-label="Markdown"
+              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-xl border-none bg-transparent p-0 text-icon"
+              onClick={toggleMarkdown}
+            >
+              <Icon name="markdown" size={22} />
+            </button>
           </header>
         </div>
-        {markdownOpen && <MarkdownPanel store={store} session={session} onClose={closeMarkdown} />}
         </div>
         )}
         {filesShown && (

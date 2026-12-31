@@ -9,7 +9,7 @@ import { insertCodeBlock } from '../core/codeBlockConvert'
 import { insertContent } from '../core/insertContent'
 import { formulaAt, insertFormulaAt, setFormulaDisplay } from '../core/latexContext'
 import { plainText } from '../core/content'
-import type { Segment } from '../core/model'
+import type { ImageSegment, Segment } from '../core/model'
 import { insertsIntoCode, insideCode } from '../core/codeBlock'
 import { editableOffset, formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { EditorStore } from '../store/editorStore'
@@ -42,6 +42,13 @@ export interface LinkTarget {
   end: number
   /** 移除連結時保留的名稱原文 */
   rawLabel: string
+}
+
+/** 編輯區的內容是整份文字：複製與貼上照原文，圖片寫成文字 */
+export interface SourceText {
+  /** 插入的圖片寫成文字 */
+  imageText(image: ImageSegment): string
+  highlight(root: HTMLElement): void
 }
 
 /** 編輯器中錢號以 \$ 表示，視窗中顯示為 $ */
@@ -130,6 +137,8 @@ export function createActions(
   setLink: (target: LinkTarget | null) => void,
   /** 瀏覽器觸發的復原與重做（例如 iPhone 搖動）；沒有時由瀏覽器處理 */
   onHistory?: (direction: 'undo' | 'redo') => void,
+  /** 編輯整份文字（整張 Markdown）時提供 */
+  source?: SourceText,
 ) {
   let done = false
   /** 連結視窗開著時，編輯器失去焦點不結束編輯 */
@@ -139,9 +148,10 @@ export function createActions(
   let saved: Range | null = null
   const root = () => element!
   const read = () => contentFromDom(root(), { editor: true })
+  const highlight = source?.highlight ?? highlightFormulas
   const show = (content: Segment[], edit?: Edit) => {
     setDraft(content, edit)
-    highlightFormulas(root())
+    highlight(root())
   }
   const tracker = createEditTracker(
     () => ({ content: read(), selection: units(currentRange()) }),
@@ -176,7 +186,7 @@ export function createActions(
   /** 以 content 取代 range（規則見 core/insertContent），游標移到插入內容之後 */
   const insert = (content: Segment[], range: Range) => {
     const text = (segment: Segment): Segment =>
-      segment.type === 'text' ? { ...segment, text: segment.text.replace(/\r\n?/g, '\n').replaceAll(ZERO_WIDTH_SPACE, '') } : segment
+      segment.type === 'image' && source ? { type: 'text', text: source.imageText(segment) } : segment.type === 'text' ? { ...segment, text: segment.text.replace(/\r\n?/g, '\n').replaceAll(ZERO_WIDTH_SPACE, '') } : segment
     const result = insertContent(read(), ...units(range), content.map(text))
     replaceSource(result.content)
     const caret = rangeAtUnits(root(), result.caret)
@@ -264,7 +274,7 @@ export function createActions(
       range.setEnd(until.startContainer, until.startOffset)
       placeCaretAt(range)
       tracker.reset(state)
-      highlightFormulas(root())
+      highlight(root())
       revealRange(root(), range)
     },
     /** 把起點（選取範圍的第一行或游標所在行）起的行轉為備註（規則見 core/noteLines），仍在編輯中 */
@@ -539,11 +549,14 @@ export function createActions(
       const range = selection.getRangeAt(0)
       if (!root().contains(range.commonAncestorContainer)) return
       const selected = contentFromDom(range.cloneContents())
-      const content = insideCode(unitText(root()), ...units(range)) ? selected : textToFormula(selected)
-      const text = plainText(content)
-      const fileId = currentFile(store.getState()).id
-      data.setData('text/plain', text)
-      data.setData('text/html', payloadHtml({ kind: 'content', fileId, content }, text))
+      if (source) data.setData('text/plain', plainText(selected))
+      else {
+        const content = insideCode(unitText(root()), ...units(range)) ? selected : textToFormula(selected)
+        const text = plainText(content)
+        const fileId = currentFile(store.getState()).id
+        data.setData('text/plain', text)
+        data.setData('text/html', payloadHtml({ kind: 'content', fileId, content }, text))
+      }
       if (cut) {
         tracker.operate('other', () => {
           range.deleteContents()
@@ -571,6 +584,12 @@ export function createActions(
         return
       }
       const text = data.getData('text/plain')
+      if (source) {
+        const [from, to] = units(range)
+        const pasted = text.replace(/\r\n?/g, '\n')
+        applyEdit({ from, to, insert: pasted, caret: from + pasted.length }, 'other')
+        return
+      }
       const segments: Segment[] = intoCode(range) ? [{ type: 'text', text }] : textSegments(data.getData('text/html'), text)
       tracker.operate('other', () => insert(segments, range))
     },

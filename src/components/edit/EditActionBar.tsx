@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import type { ReactNode } from 'react'
 import type { EditPlace } from '../../core/editPlace'
 import type { LatexCategory } from '../../core/latexCommands'
 import { LATEX_CATEGORIES, LATEX_CATEGORY_LABELS } from '../../core/latexCommands'
@@ -41,6 +42,8 @@ interface Props {
   sourceOnly: boolean
   /** 目前沒有可以輸入的地方 */
   disabled: boolean
+  /** 手機固定在最右邊的按鈕（整張 Markdown 的「複製」） */
+  pinned?: ReactNode
 }
 
 const NOTE_CONVERTS: { label: string; caption: string; mode: NoteConvertMode; action: ShortcutAction }[] = [
@@ -57,7 +60,7 @@ const switchTrack =
   'relative ml-1 h-4 w-7 flex-none rounded-full bg-faint after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-white after:transition-transform after:duration-(--motion-duration) after:delay-(--motion-delay) data-on:bg-accent data-on:after:translate-x-3 mobile:hidden'
 
 /** 編輯面板底部那一列：依正在做的事（打字、選取文字、游標在備註或公式裡）換內容，高度不變；選項在上方展開 */
-export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnly, disabled }: Props) {
+export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnly, disabled, pinned }: Props) {
   const keys = useShortcutKeys()
   const noteTypes = useNoteTypes()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -209,24 +212,27 @@ export function EditActionBar({ place, note, menu, saveImage, formula, sourceOnl
           <span className="[&_.katex-display]:m-0" dangerouslySetInnerHTML={{ __html: renderDraftFormula(formula.latex, formula.display) }} />
         </div>
       )}
-      <div
-        key={place}
-        role="toolbar"
-        aria-label="編輯工具"
-        className="flex h-11.5 flex-none items-center gap-0.5 overflow-x-auto border-t border-t-line px-1 [scrollbar-width:none] mobile:box-content mobile:h-14 mobile:gap-0 mobile:pb-[env(safe-area-inset-bottom)]"
-        onWheel={(e) => {
-          // 滑鼠滾輪只有上下方向，放不下時以上下捲動左右移動
-          if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY
-        }}
-      >
-        {rows[place]}
-        {place !== 'formula' && (
-          <span className="hidden flex-none items-center mobile:flex">
-            {divider}
-            <PanelButton icon="indent" label="增加縮排" title={withKey('增加縮排', keys, 'indent')} disabled={disabled} onClick={() => inputEditor()?.indent('indent')} />
-            <PanelButton icon="outdent" label="減少縮排" title={withKey('減少縮排', keys, 'outdent')} disabled={disabled} onClick={() => inputEditor()?.indent('outdent')} />
-          </span>
-        )}
+      <div className="flex flex-none border-t border-t-line mobile:pb-[env(safe-area-inset-bottom)]">
+        <div
+          key={place}
+          role="toolbar"
+          aria-label="編輯工具"
+          className="flex h-11.5 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] mobile:h-14 mobile:gap-0"
+          onWheel={(e) => {
+            // 滑鼠滾輪只有上下方向，放不下時以上下捲動左右移動
+            if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY
+          }}
+        >
+          {rows[place]}
+          {place !== 'formula' && (
+            <span className="hidden flex-none items-center mobile:flex">
+              {divider}
+              <PanelButton icon="indent" label="增加縮排" title={withKey('增加縮排', keys, 'indent')} disabled={disabled} onClick={() => inputEditor()?.indent('indent')} />
+              <PanelButton icon="outdent" label="減少縮排" title={withKey('減少縮排', keys, 'outdent')} disabled={disabled} onClick={() => inputEditor()?.indent('outdent')} />
+            </span>
+          )}
+        </div>
+        {pinned && <div className="my-1 hidden flex-none items-center border-l border-l-line px-1 mobile:flex">{pinned}</div>}
       </div>
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={pickImage} />
     </>

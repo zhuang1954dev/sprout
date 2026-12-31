@@ -36,7 +36,6 @@ interface Props {
   /** 手機抽屜是否開啟 */
   drawerOpen: boolean
   onCloseDrawer: () => void
-  onOpenMarkdown: () => void
   onCreateFile: () => Promise<void>
   onImport: () => void
   onOpenAllFiles: () => void
@@ -47,7 +46,7 @@ interface Props {
 
 /** 左側欄：檔案、畫布與帳號；桌面可收合，手機為抽屜 */
 export function Sidebar(props: Props) {
-  const { store, session, folders, account, collapsed, onToggleCollapsed, drawerOpen, onCloseDrawer, onOpenMarkdown, onCreateFile, onImport, onOpenAllFiles, accountMenu, listKey } =
+  const { store, session, folders, account, collapsed, onToggleCollapsed, drawerOpen, onCloseDrawer, onCreateFile, onImport, onOpenAllFiles, accountMenu, listKey } =
     props
   const state = useEditorState(store)
   const file = currentFile(state)
@@ -214,14 +213,6 @@ export function Sidebar(props: Props) {
                     label={`「${item.title}」的更多操作`}
                     items={[
                       { label: '重新命名', run: () => renameCanvas(store, item) },
-                      {
-                        label: 'Markdown',
-                        run: () => {
-                          switchCanvas(store, item.id)
-                          onCloseDrawer()
-                          onOpenMarkdown()
-                        },
-                      },
                       {
                         label: '刪除',
                         danger: true,

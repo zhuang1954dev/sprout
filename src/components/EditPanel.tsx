@@ -19,7 +19,6 @@ import { createActions, hydrateImages, listenNoteMarker, padImages, skipPadding 
 import {
   changeDraft,
   commitEditing,
-  NOTE_CONVERT_ACTIONS,
   currentDraft,
   escapeEditing,
   focusEditor,
@@ -34,6 +33,7 @@ import {
   toggleEditFocus,
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
+import { runSourceAction } from './edit/sourceActions'
 import type { NoteControls } from './edit/EditActionBar'
 import { EditActionBar } from './edit/EditActionBar'
 import type { PanelPlacement } from './edit/EditHeader'
@@ -44,7 +44,6 @@ import { useKeepCaretVisible } from './edit/useKeepCaretVisible'
 import { formulaView } from './contentDom'
 import { renderDraftFormula } from './formula'
 import { FormulaRendererProvider } from './formulaRenderer'
-import { formatMarker } from './inlineFormats'
 import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
 import { clickedImage } from './clickedImage'
@@ -141,7 +140,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
       panel="edit"
       keepFocus
       fullScreenOnMobile
-      header={<EditHeader name={name} tabs={tabs} mode={mode} onModeChange={setMode} placement={placement} history={getAvailableActions(state)} menu={menu} />}
+      header={<EditHeader name={name} tabs={tabs} mode={mode} onModeChange={setMode} placement={placement} history={getAvailableActions(state)} onMove={moveEditing} menu={menu} onClose={commitEditing} />}
     >
       <div className="flex h-full flex-col">
         <div className="flex min-h-0 flex-1 mobile:flex-col">
@@ -328,47 +327,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
-    const marker = formatMarker(action)
-    if (marker) {
-      actions.wrap(marker)
-      return
-    }
-    switch (action) {
-      case undefined:
-        break
-      case 'finishEditing':
-        actions.commit()
-        break
-      case 'newLine':
-        actions.newLine(animation.getState().autoNumber.editPanel)
-        break
-      case 'indent':
-      case 'outdent':
-        actions.indent(action)
-        break
-      case 'insertLink':
-        actions.openLink()
-        break
-      case 'convertNoteBelow':
-      case 'convertNoteParagraph':
-      case 'convertNoteLine':
-        actions.convertNote(NOTE_CONVERT_ACTIONS[action]!)
-        break
-      case 'convertTable':
-        actions.convertTable()
-        break
-      case 'codeBlock':
-        actions.insertCodeBlock()
-        break
-      case 'insertNote':
-        actions.insertNote()
-        break
-      case 'toggleEditFocus':
-        toggleEditFocus('panel')
-        break
-      default:
-        if (!runShortcutCommand(action)) runEditingAction(action)
-    }
+    if (action === 'finishEditing') actions.commit()
+    else if (action === 'toggleEditFocus') toggleEditFocus('panel')
+    else if (action && !runSourceAction(actions, action, animation.getState().autoNumber.editPanel) && !runShortcutCommand(action)) runEditingAction(action)
   }
 
   return (

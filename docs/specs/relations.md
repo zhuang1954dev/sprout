@@ -60,7 +60,7 @@
 ### 複製與匯出入
 - 複製分支時，兩端都在分支內的線一起複製（見 `clipboard.md`）
 - JSON 匯出包含關聯線，匯入時兩端改指向新節點（見 `import-export.md`）
-- Markdown 不輸出關聯線；按「套用」後兩端節點都還在的線保留，其餘刪除（見 `import-export.md`）
+- Markdown 不輸出關聯線；整張心智圖的 Markdown 存檔後，兩端節點都還在的線保留，其餘刪除（見 `import-export.md`）
 - 跨裝置同步時一條一條合併（見 `sync.md`）
 
 ## 不包含

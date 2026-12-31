@@ -5,6 +5,7 @@ import type { NoteTarget } from '../core/note'
 import { addRelation, relationsOf } from '../core/relations'
 import * as ops from '../core/operations'
 import { getAvailableActions } from './availableActions'
+import { replaceAll } from './documentTestUtils'
 import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 
 function setup() {
@@ -291,7 +292,7 @@ describe('畫布名稱跟隨根節點', () => {
 
   it('套用 Markdown 時改名，和套用算同一步', () => {
     const { store } = setup()
-    store.replaceTree({ content: textContent('**專案**'), children: [] } as unknown as Parameters<Store['replaceTree']>[0])
+    replaceAll(store, { content: textContent('**專案**'), children: [] } as unknown as Parameters<typeof replaceAll>[1])
     expect(titles(store)[0]).toBe('專案')
     store.undo()
     expect(titles(store)[0]).toBe('畫布 1')

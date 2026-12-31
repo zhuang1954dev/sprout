@@ -3,7 +3,7 @@ import type { MindFile } from '../core/model'
 import { createFile, renameFile } from '../core/operations'
 import type { FileSummary, MindStorage } from '../storage/storage'
 import type { EditorStore } from './editorStore'
-import { NEW_ROOT_TEXT, currentFile } from './editorStore'
+import { NEW_ROOT_TEXT, savedFile } from './editorStore'
 
 export const NEW_FILE_TITLE = '未命名'
 export { NEW_ROOT_TEXT }
@@ -29,7 +29,7 @@ export interface FileSession {
   loadImage(id: string): Promise<Blob | undefined>
   /** 目前開啟的檔案 ID，尚未開啟時為空字串 */
   openFileId(): string
-  /** 沒有節點或關聯線標籤在編輯中時完成 */
+  /** 沒有節點、關聯線標籤或整張 Markdown 在編輯中時完成 */
   whenIdle(): Promise<void>
   /** 目前開啟的檔案被其他裝置修改：顯示合併後的版本（已存入本機快照） */
   applyRemote(file: MindFile): void
@@ -55,7 +55,7 @@ export function createFileSession(
   let saved: MindFile | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  const present = () => currentFile(store.getState())
+  const present = () => savedFile(store.getState())
   const isOpen = (id: string) => saved !== null && id === present().id
 
   const cancelPending = () => {
@@ -77,8 +77,14 @@ export function createFileSession(
     store.loadFile(file)
   }
 
+  /** 修改中的整張 Markdown 先存檔 */
+  const settle = () => {
+    store.commitDocument()
+    return flush()
+  }
+
   const create = async () => {
-    await flush()
+    await settle()
     const file = newFile()
     await storage.saveFile(file)
     show(file)
@@ -103,7 +109,7 @@ export function createFileSession(
     list: () => storage.listFiles(),
     async open(id) {
       if (isOpen(id)) return
-      await flush()
+      await settle()
       const file = await storage.getFile(id)
       if (file) show(file)
     },
@@ -132,7 +138,7 @@ export function createFileSession(
     },
     flush,
     async importFile(file, assets, { open = true } = {}) {
-      await flush()
+      await settle()
       for (const { id, blob } of assets) {
         await storage.saveAsset({ id, fileId: file.id, blob, updatedAt: file.updatedAt })
       }
@@ -140,7 +146,7 @@ export function createFileSession(
       if (open) show(file)
     },
     async read(id) {
-      await flush()
+      await settle()
       return storage.getFile(id)
     },
     async saveImage(blob) {
@@ -153,10 +159,11 @@ export function createFileSession(
     },
     openFileId: () => (saved === null ? '' : present().id),
     whenIdle() {
-      if (store.getState().session === null) return Promise.resolve()
+      const idle = () => store.getState().session === null && store.getState().document === null
+      if (idle()) return Promise.resolve()
       return new Promise((resolve) => {
         const unsubscribe = store.subscribe(() => {
-          if (store.getState().session !== null) return
+          if (!idle()) return
           unsubscribe()
           resolve()
         })

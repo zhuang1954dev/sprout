@@ -48,6 +48,25 @@ export interface EditorState {
   session: EditSession | null
   /** 編輯中時畫布顯示與存檔的檔案（不含編輯中的內容）；沒有不同時為 null */
   settled: MindFile | null
+  /** 修改整張 Markdown 中，還沒存檔時為修改的狀態；history 為預覽的結果 */
+  document: DocumentEdit | null
+}
+
+/** 整張 Markdown 的修改：預覽時不存檔，結束時整次算一步 */
+export interface DocumentEdit {
+  /** 開始修改前的復原紀錄 */
+  base: History
+  /** 能否逐步退回、重做文字 */
+  undo: boolean
+  redo: boolean
+}
+
+/** 整張 Markdown 的編輯區，由面板提供 */
+export interface DocumentEditor {
+  /** 預覽最後的內容，之後就存檔 */
+  settle(): void
+  /** 退回或重做一步文字；沒有步驟時回傳 false */
+  move(direction: 'undo' | 'redo'): boolean
 }
 
 /** 一次編輯：從進入到結束編輯，期間的步驟都記在同一份復原紀錄 */
@@ -114,8 +133,15 @@ export interface EditorStore {
   previewRelation(id: string, patch: RelationPatch): void
   /** 貼上分支為 parentId 的子節點並選取第一個 */
   pasteChildren(parentId: string, trees: ClipNode[], relations?: ClipRelation[]): void
-  /** 以新的節點樹取代目前畫布（一步復原）；超過節點上限時不套用並回傳 false */
-  replaceTree(root: ClipNode): boolean
+  /** 開始修改整張 Markdown；之後的其他操作都會先存檔 */
+  startDocument(): void
+  /** 以修改中的 Markdown 更新畫布但不存檔；每次都以開始修改前的畫布比對，超過節點上限時維持原樣並回傳 false */
+  previewDocument(root: ClipNode): boolean
+  setDocumentHistory(available: { undo: boolean; redo: boolean }): void
+  /** 結束修改整張 Markdown 並存檔，算一步；沒有在修改時不動作 */
+  commitDocument(): void
+  /** 面板的編輯區出現時註冊；回傳解除的函式 */
+  registerDocument(editor: DocumentEditor): () => void
   updateContent(id: string, content: Segment[]): void
   /** 結束編輯：編輯區的 `>` 行拆成備註；沒有以 recordEdit 記錄的修改算一步，都沒有改變時只結束編輯 */
   updateContentWithNote(id: string, edited: Segment[]): void
@@ -183,6 +209,7 @@ export interface EditorStore {
   /** 展開隱藏節點或關聯線的上層（算一步），選取與編輯狀態不變 */
   expandTo(target: NoteTarget): void
   clearFocus(): void
+  /** 修改整張 Markdown 時先逐步退回文字，沒有可以退回的文字時才退回一步 */
   undo(): void
   redo(): void
   /** 開啟另一個檔案：重設復原紀錄，顯示第一個畫布 */
@@ -198,6 +225,11 @@ export interface EditorStore {
 /** 畫布顯示與存檔的檔案；不含編輯中的內容 */
 export function currentFile(state: EditorState): MindFile {
   return state.settled ?? state.history.present
+}
+
+/** 存檔的檔案；修改整張 Markdown 時不含預覽的結果 */
+export function savedFile(state: EditorState): MindFile {
+  return state.document?.base.present ?? currentFile(state)
 }
 
 export function currentCanvas(state: EditorState): Canvas {
@@ -313,6 +345,35 @@ export interface EditorStoreOptions {
   noteTypes?: () => NoteTypeSettings
 }
 
+/** 修改整張 Markdown 中也不會先存檔的操作（復原、重做自己處理） */
+const DOCUMENT_SAFE: ReadonlySet<string> = new Set<keyof EditorStore>([
+  'getState',
+  'subscribe',
+  'saveEditing',
+  'clearFocus',
+  'startDocument',
+  'previewDocument',
+  'setDocumentHistory',
+  'commitDocument',
+  'registerDocument',
+  'undo',
+  'redo',
+])
+
+/** 修改整張 Markdown 中使用其他操作（選取節點、收合、新增節點等）時，先存檔再執行 */
+function savingDocument(store: EditorStore): EditorStore {
+  const guarded = Object.entries(store).map(([name, run]) => [
+    name,
+    DOCUMENT_SAFE.has(name)
+      ? run
+      : (...args: unknown[]) => {
+          store.commitDocument()
+          return run(...args)
+        },
+  ])
+  return Object.fromEntries(guarded) as EditorStore
+}
+
 export function createEditorStore(
   file: MindFile,
   { onNodeLimit, tagColors = () => tags.newTagColors(DEFAULT_PALETTE), noteTypes = () => DEFAULT_NOTE_TYPE_SETTINGS }: EditorStoreOptions = {},
@@ -330,6 +391,7 @@ export function createEditorStore(
     focusId: null,
     session: null,
     settled: null,
+    document: null,
   }
   const listeners = new Set<() => void>()
 
@@ -505,6 +567,23 @@ export function createEditorStore(
     setState({ ...state, history: history.amendEditing(state.history, ops.replaceCanvas(live(), next), state.session.id), editingId: null, session: null })
   }
 
+  let documentEditor: DocumentEditor | null = null
+  /** 修改整張 Markdown 時新增的節點 ID：同一個位置沿用，每次預覽不換 */
+  const documentIds = new Map<string, string>()
+
+  const commitDocument = () => {
+    if (!state.document) return
+    documentEditor?.settle()
+    const { base } = state.document
+    const { present } = state.history
+    documentIds.clear()
+    setState({
+      ...state,
+      history: history.commit(base, present, { canvasId: state.canvasId, nodeId: state.selectedId }),
+      document: null,
+    })
+  }
+
   /** 復原或重做一步；預覽中的樣式不保留 */
   const moveInHistory = (direction: 'undo' | 'redo') => {
     stopEditing()
@@ -533,7 +612,7 @@ export function createEditorStore(
     })
   }
 
-  return {
+  const store: EditorStore = {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
@@ -715,11 +794,40 @@ export function createEditorStore(
       const { canvas: next, ids } = insertTrees(canvas(), parentId, trees, now, relations, idOf, new Set(noteTypes().types.map((type) => type.id)))
       if (ids.length > 0) applyCanvas(next, ids[0], null, base)
     },
-    replaceTree(root) {
+    startDocument() {
+      if (state.document) return
+      const base = previewBase ?? state.history
+      previewBase = null
+      setState({ ...state, history: base, document: { base, undo: false, redo: false } })
+    },
+    previewDocument(root) {
+      if (!state.document) return true
+      const { base } = state.document
       const now = Date.now()
-      const { file: base, idOf } = resolveClipTags([root], now)
-      const next = replaceTree(canvas(), root, now, idOf)
-      return applyCanvas(next, state.selectedId && next.nodes[state.selectedId] ? state.selectedId : next.rootId, null, base)
+      const before = ops.findCanvas(base.present, state.canvasId)!
+      const { file, idOf } = tags.resolveTags(base.present, collectTags([root]), tagColors(), now)
+      const next = replaceTree(before, root, now, idOf, (path) => {
+        const id = documentIds.get(path) ?? createId()
+        documentIds.set(path, id)
+        return id
+      })
+      if (!canvasWithinLimit(next) && Object.keys(next.nodes).length > Object.keys(before.nodes).length) return false
+      const present = next === before ? base.present : ops.replaceCanvas(file, followRootTitle(base.present, before, next))
+      const selectedId = state.selectedId && !next.nodes[state.selectedId] ? next.rootId : state.selectedId
+      const selectedRelationId = state.selectedRelationId && relationsOf(next)[state.selectedRelationId] ? state.selectedRelationId : null
+      setState({ ...state, history: { ...base, present }, selectedId, selectedRelationId })
+      return true
+    },
+    setDocumentHistory({ undo, redo }) {
+      const { document } = state
+      if (document && (document.undo !== undo || document.redo !== redo)) setState({ ...state, document: { ...document, undo, redo } })
+    },
+    commitDocument,
+    registerDocument(editor) {
+      documentEditor = editor
+      return () => {
+        if (documentEditor === editor) documentEditor = null
+      }
     },
     updateContent(id, content) {
       const next = ops.updateContent(canvas(), id, content)
@@ -969,9 +1077,13 @@ export function createEditorStore(
       if (state.focusId !== null) setState({ ...state, focusId: null })
     },
     undo() {
+      if (state.document && documentEditor?.move('undo')) return
+      commitDocument()
       moveInHistory('undo')
     },
     redo() {
+      if (state.document && documentEditor?.move('redo')) return
+      commitDocument()
       moveInHistory('redo')
     },
     loadFile(next) {
@@ -990,6 +1102,7 @@ export function createEditorStore(
         focusId: null,
         session: null,
         settled: null,
+        document: null,
       })
     },
     applyRemote(next) {
@@ -1019,4 +1132,5 @@ export function createEditorStore(
       setState({ ...state, history: { ...state.history, present: change(state.history.present) } })
     },
   }
+  return savingDocument(store)
 }

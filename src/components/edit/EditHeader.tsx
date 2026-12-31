@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type { ShortcutAction } from '../../core/shortcuts'
 import type { EditPanelPosition } from '../../storage/editPanelDock'
 import type { EditPanelMode } from '../../storage/editPanelMode'
-import { commitEditing, moveEditing } from '../editorBridge'
 import type { IconName } from '../Icon'
 import { Icon } from '../Icon'
 import { isMobile } from '../mobile'
@@ -32,7 +31,12 @@ interface Props {
   onModeChange: (mode: EditPanelMode) => void
   placement: PanelPlacement
   history: { undo: boolean; redo: boolean }
+  /** 手機標題列的上一步、下一步 */
+  onMove: (direction: 'undo' | 'redo') => void
+  /** 整張 Markdown 才有「複製」（手機在底部那一列） */
+  onCopy?: () => void
   menu: PanelMenu
+  onClose: () => void
 }
 
 const MODES: { mode: EditPanelMode; label: string; icon: IconName; action: ShortcutAction }[] = [
@@ -49,7 +53,7 @@ const POSITIONS: { position: EditPanelPosition; label: string; icon: IconName; a
 ]
 
 /** 編輯面板的標題列；電腦為名稱、顯示模式、位置、放大、關閉，手機為名稱、上一步、下一步、顯示模式、完成 */
-export function EditHeader({ name, tabs, mode, onModeChange, placement, history, menu }: Props) {
+export function EditHeader({ name, tabs, mode, onModeChange, placement, history, onMove, onCopy, menu, onClose }: Props) {
   const keys = useShortcutKeys()
   const { position, onPositionChange, maximized, onToggleMaximized, titleDrag } = placement
   const onDesktop = (run: () => void) => () => {
@@ -64,6 +68,7 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
   useShortcutCommand('dockEditBottom', onDesktop(() => onPositionChange('bottom')))
   useShortcutCommand('floatEdit', onDesktop(() => onPositionChange('floating')))
   useShortcutCommand('toggleMaximized', onDesktop(onToggleMaximized))
+  useShortcutCommand('maximizePanel', onDesktop(onToggleMaximized))
   useShortcutCommand('openModeMenu', () => menu.toggle('mode', true))
   useShortcutCommand('openPositionMenu', onDesktop(() => menu.toggle('position', true)))
 
@@ -82,8 +87,8 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
         </span>
         {tabs && <span className="hidden flex-1 mobile:block">{tabs}</span>}
         <span className="hidden flex-none mobile:flex">
-          <PanelButton icon="undo" label="上一步" title={withKey('上一步', keys, 'editUndo')} disabled={!history.undo} onClick={() => moveEditing('undo')} />
-          <PanelButton icon="redo" label="下一步" title={withKey('下一步', keys, 'editRedo')} disabled={!history.redo} onClick={() => moveEditing('redo')} />
+          <PanelButton icon="undo" label="上一步" title={withKey('上一步', keys, 'editUndo')} disabled={!history.undo} onClick={() => onMove('undo')} />
+          <PanelButton icon="redo" label="下一步" title={withKey('下一步', keys, 'editRedo')} disabled={!history.redo} onClick={() => onMove('redo')} />
         </span>
         <PanelButton
           icon={currentMode.icon}
@@ -101,13 +106,14 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
             onClick={() => menu.toggle('position')}
           />
           <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} onClick={onToggleMaximized} />
+          {onCopy && <PanelButton icon="copy" label="複製" title="複製整張 Markdown" onClick={onCopy} />}
           <button
             type="button"
             aria-label="關閉面板"
             title="關閉（Esc）"
             className="flex size-8 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-0 text-icon hover:bg-hover"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={commitEditing}
+            onClick={onClose}
           >
             <Icon name="close" size={16} />
           </button>
@@ -116,7 +122,7 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
           type="button"
           className="ml-1 hidden h-9 flex-none cursor-pointer rounded-lg border-none bg-accent px-2.75 font-family-inherit text-14 text-white mobile:block"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={commitEditing}
+          onClick={onClose}
         >
           完成
         </button>
