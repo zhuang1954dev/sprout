@@ -4,6 +4,7 @@ import { plainText } from '../core/content'
 import { MAX_CANVAS_NODES } from '../core/nodeLimit'
 import { relationsOf } from '../core/relations'
 import { createFile } from '../core/operations'
+import { toCanvasMarkdown } from '../export/markdownCanvases'
 import { parseMarkdownDoc } from '../export/markdownDoc'
 import { createIndexedDbStorage } from '../storage/indexedDbStorage'
 import { getAvailableActions } from './availableActions'
@@ -129,5 +130,25 @@ describe('修改整張 Markdown', () => {
     await session.create()
     await waiting
     expect(await titles()).toEqual(['根', '甲'])
+  })
+
+  it('沒有改到的節點維持原樣，包含 Markdown 寫不出來的空行與行首空白（#669）', () => {
+    const { store, canvas, idOf } = setup('# 根\n\n## 甲\n\n## 乙\n')
+    const id = idOf('甲')!
+    store.updateContent(id, [{ type: 'text', text: ' 前端\n\n下段' }])
+    const { text, images } = toCanvasMarkdown(currentFile(store.getState()), canvas())
+    const source = parseMarkdownDoc(text, images)!
+    const edit = (next: string) => {
+      store.startDocument()
+      store.previewDocument(parseMarkdownDoc(next, images)!, source)
+      store.commitDocument()
+    }
+    const before = canvas().nodes[id]
+    edit(text.replace('# 根\n', '# 根\n\n## 新的\n'))
+    expect(idOf('新的')).toBeDefined()
+    expect(canvas().nodes[id]).toEqual(before)
+    store.undo()
+    edit(text.replace('下段', '下段改'))
+    expect(plainText(canvas().nodes[id].content)).toBe('前端\n下段改')
   })
 })

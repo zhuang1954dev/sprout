@@ -136,8 +136,8 @@ export interface EditorStore {
   pasteChildren(parentId: string, trees: ClipNode[], relations?: ClipRelation[]): void
   /** 開始修改整張 Markdown；之後的其他操作都會先存檔 */
   startDocument(): void
-  /** 以修改中的 Markdown 更新畫布但不存檔；每次都以開始修改前的畫布比對，超過節點上限時維持原樣並回傳 false */
-  previewDocument(root: ClipNode): boolean
+  /** 以修改中的 Markdown 更新畫布但不存檔；每次都以開始修改前的畫布比對，超過節點上限時維持原樣並回傳 false。source 為修改前的 Markdown 轉成的節點樹，沒有改到的節點維持原樣 */
+  previewDocument(root: ClipNode, source?: ClipNode): boolean
   setDocumentHistory(available: { undo: boolean; redo: boolean }): void
   /** 結束修改整張 Markdown 並存檔，算一步；沒有在修改時不動作 */
   commitDocument(): void
@@ -806,7 +806,7 @@ export function createEditorStore(
       previewBase = null
       setState({ ...state, history: base, document: { base, undo: false, redo: false } })
     },
-    previewDocument(root) {
+    previewDocument(root, source) {
       if (!state.document) return true
       const { base } = state.document
       const now = Date.now()
@@ -816,7 +816,7 @@ export function createEditorStore(
         const id = documentIds.get(path) ?? createId()
         documentIds.set(path, id)
         return id
-      })
+      }, source)
       if (!canvasWithinLimit(next) && Object.keys(next.nodes).length > Object.keys(before.nodes).length) return false
       const present = next === before ? base.present : ops.replaceCanvas(file, followRootTitle(base.present, before, next))
       const selectedId = state.selectedId && !next.nodes[state.selectedId] ? next.rootId : state.selectedId
