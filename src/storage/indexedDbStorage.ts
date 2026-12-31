@@ -1,6 +1,7 @@
 import { sameFolder } from '../core/folders'
 import { sameFile } from '../core/mergeFile'
 import type { Folder, MindFile } from '../core/model'
+import type { ToolbarLayouts } from '../core/actionLayout'
 import type { AnimationSettings } from '../core/animation'
 import type { NoteTypeSettings } from '../core/noteTypes'
 import type { Palette } from '../core/palette'
@@ -20,6 +21,7 @@ import type {
   ShortcutSettingsStorage,
   SyncRecord,
   SyncStorage,
+  ToolbarStorage,
 } from './storage'
 
 const DB_NAME = 'sprout'
@@ -37,6 +39,7 @@ const SHORTCUTS = 'shortcuts'
 const PALETTE = 'palette'
 const NOTE_TYPES = 'noteTypes'
 const ANIMATION = 'animation'
+const TOOLBAR = 'toolbar'
 
 function result<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -93,7 +96,7 @@ function removeFile(t: IDBTransaction, id: string) {
 export function createIndexedDbStorage(
   factory: IDBFactory = indexedDB,
   name: string = DB_NAME,
-): MindStorage & FolderStorage & FolderSyncStorage & SyncStorage & LastSessionStorage & ShortcutSettingsStorage & PaletteStorage & NoteTypeStorage & AnimationStorage {
+): MindStorage & FolderStorage & FolderSyncStorage & SyncStorage & LastSessionStorage & ShortcutSettingsStorage & PaletteStorage & NoteTypeStorage & AnimationStorage & ToolbarStorage {
   let database: Promise<IDBDatabase> | null = null
   const db = () => (database ??= openDatabase(factory, name))
 
@@ -101,6 +104,12 @@ export function createIndexedDbStorage(
     const transaction = (await db()).transaction(store, 'readonly')
     return result(run(transaction.objectStore(store)))
   }
+
+  /**
+   * 讀取或寫入過的檔案的上次同步版本：存檔時不必先讀取就能寫入同步紀錄。
+   * 離開頁面時不會再收到讀取的結果，先讀取再寫入的存檔會整個取消
+   */
+  const syncBases = new Map<string, MindFile | undefined>()
 
   const write = async (stores: string[], run: (t: IDBTransaction) => void) => {
     const transaction = (await db()).transaction(stores, 'readwrite')
@@ -121,14 +130,28 @@ export function createIndexedDbStorage(
         })
         .sort((a, b) => b.updatedAt - a.updatedAt)
     },
-    getFile: (id) => read<MindFile | undefined>(FILES, (s) => s.get(id)),
+    async getFile(id) {
+      const transaction = (await db()).transaction([FILES, SYNC], 'readonly')
+      const [file, record] = await Promise.all([
+        result<MindFile | undefined>(transaction.objectStore(FILES).get(id)),
+        result<SyncRecord | undefined>(transaction.objectStore(SYNC).get(id)),
+      ])
+      if (!syncBases.has(id)) syncBases.set(id, record?.base)
+      return file
+    },
     saveFile: (file) =>
       write([FILES, SYNC], (t) => {
         t.objectStore(FILES).put(file)
         const sync = t.objectStore(SYNC)
+        const save = () => sync.put({ fileId: file.id, base: syncBases.get(file.id), pending: true, deleted: false })
+        if (syncBases.has(file.id)) {
+          save()
+          t.commit()
+          return
+        }
         sync.get(file.id).onsuccess = (e) => {
-          const record = (e.target as IDBRequest<SyncRecord | undefined>).result
-          sync.put({ fileId: file.id, base: record?.base, pending: true, deleted: false })
+          if (!syncBases.has(file.id)) syncBases.set(file.id, (e.target as IDBRequest<SyncRecord | undefined>).result?.base)
+          save()
         }
       }),
     deleteFile: (id) =>
@@ -184,6 +207,7 @@ export function createIndexedDbStorage(
     listSyncRecords: () => read<SyncRecord[]>(SYNC, (s) => s.getAll()),
     markSynced: (base) =>
       write([FILES, SYNC], (t) => {
+        syncBases.set(base.id, base)
         t.objectStore(FILES).get(base.id).onsuccess = (e) => {
           const file = (e.target as IDBRequest<MindFile | undefined>).result
           const pending = file !== undefined && !sameFile(file, base)
@@ -192,6 +216,7 @@ export function createIndexedDbStorage(
       }),
     forget: (id) =>
       write([FILES, ASSETS, SYNC, PENDING_ASSETS], (t) => {
+        syncBases.set(id, undefined)
         removeFile(t, id)
         t.objectStore(SYNC).delete(id)
       }),
@@ -206,6 +231,8 @@ export function createIndexedDbStorage(
     savePalette: (palette) => write([META], (t) => t.objectStore(META).put(palette, PALETTE)),
     getAnimation: () => read<AnimationSettings | undefined>(META, (s) => s.get(ANIMATION)),
     saveAnimation: (settings) => write([META], (t) => t.objectStore(META).put(settings, ANIMATION)),
+    getToolbar: () => read<ToolbarLayouts | undefined>(META, (s) => s.get(TOOLBAR)),
+    saveToolbar: (layouts) => write([META], (t) => t.objectStore(META).put(layouts, TOOLBAR)),
     getNoteTypes: () => read<NoteTypeSettings | undefined>(META, (s) => s.get(NOTE_TYPES)),
     saveNoteTypes: (settings) => write([META], (t) => t.objectStore(META).put(settings, NOTE_TYPES)),
   }

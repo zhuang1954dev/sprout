@@ -4,7 +4,7 @@ import type { Canvas, MindFile, MindNode, Tag, TagTypeStyle } from './model'
 import type { Palette } from './palette'
 import { DEFAULT_PALETTE } from './palette'
 import type { TagSource } from './tagTypes'
-import { findTagTypeByName, typeOfTag } from './tagTypes'
+import { findTagTypeByName, tagTypesOf, typeOfTag } from './tagTypes'
 
 export const MAX_TAG_NAME_LENGTH = 20
 export const MAX_NODE_TAGS = 10
@@ -26,7 +26,7 @@ export function newTagColors(palette: Palette): string[] {
   return palette.dark.slice(1, 7)
 }
 
-export function tagsOf(file: MindFile): Record<string, Tag> {
+export function tagsOf(file: Pick<MindFile, 'tags'>): Record<string, Tag> {
   return file.tags ?? {}
 }
 
@@ -125,7 +125,7 @@ export function sanitizeTags(file: MindFile): MindFile {
 }
 
 /** 依名稱排序的標籤清單 */
-export function sortedTags(file: MindFile): Tag[] {
+export function sortedTags(file: Pick<MindFile, 'tags'>): Tag[] {
   return Object.values(tagsOf(file)).sort((a, b) => a.name.localeCompare(b.name))
 }
 
@@ -192,6 +192,14 @@ export function addTagByName(
   if (exceedsTagLimit(file, normalized)) return file
   const tag: Tag = { id: createId(), name: normalized, color, updatedAt: now }
   return setNodeTag(withTags(file, { ...tagsOf(file), [tag.id]: tag }, now), canvasId, nodeId, tag.id, true, now)
+}
+
+/** 新增屬於指定類型的標籤，不貼在節點上；名稱不正確、已有同名標籤或已有 300 個標籤時回傳原檔案 */
+export function createTag(file: MindFile, name: string, typeId: string, color: string, now: number = Date.now()): MindFile {
+  const normalized = normalizeTagName(name)
+  if (!normalized || !tagTypesOf(file)[typeId] || findTagByName(file, normalized) || exceedsTagLimit(file, normalized)) return file
+  const tag: Tag = { id: createId(), name: normalized, color, typeId, updatedAt: now }
+  return withTags(file, { ...tagsOf(file), [tag.id]: tag }, now)
 }
 
 /**

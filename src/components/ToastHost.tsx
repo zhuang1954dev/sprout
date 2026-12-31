@@ -2,11 +2,11 @@ import { useSyncExternalStore } from 'react'
 import type { Toaster } from './toast'
 import { toaster as defaultToaster } from './toast'
 
-/** 顯示提示訊息：放在工具列旁，桌面在工具列下方、手機在工具列上方；點一下關閉 */
-export function ToastHost({ toaster = defaultToaster }: { toaster?: Toaster }) {
+/** 顯示提示訊息：桌面由上往下、手機由下往上排列；點一下關閉。className 為定位方式 */
+export function ToastHost({ toaster = defaultToaster, className = 'relative' }: { toaster?: Toaster; className?: string }) {
   const items = useSyncExternalStore(toaster.subscribe, toaster.getItems)
   return (
-    <div className="relative z-30 h-0">
+    <div className={`z-30 h-0 ${className}`}>
       <div
         className="pointer-events-none absolute inset-x-0 top-2 flex flex-col items-center gap-2 px-3 mobile:top-auto mobile:bottom-2 mobile:flex-col-reverse"
         role="status" aria-live="polite">

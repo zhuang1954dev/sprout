@@ -3,7 +3,7 @@ import type { NodeBox } from './layout'
 import type { Canvas, MindNode, Segment } from './model'
 import { addChild, createFile } from './operations'
 import { addRelation, updateRelation } from './relations'
-import { isSearchActive, searchCanvas } from './search'
+import { describeHit, isSearchActive, matchesName, searchCanvas } from './search'
 
 const text = (value: string): Segment[] => [{ type: 'text', text: value }]
 
@@ -140,12 +140,55 @@ describe('searchCanvas', () => {
     expect(ids(canvas, '項目', [], sameRow)).toEqual([a, a1, b, root])
   })
 
-  it('線依標籤所在的位置和節點一起排序', () => {
+  it('先列節點再列線，線的位置不影響順序', () => {
     const { canvas: base, root, a, b, boxes } = setup()
     // 根（y=100）到 b（y=200）的線，標籤在終點附近
     const added = addRelation(base, root, b, 1)
     let canvas = updateRelation(added.canvas, added.relationId!, { label: '項目', labelPosition: 0.9 }, 2)
     for (const id of [root, a, b]) canvas = patch(canvas, id, { content: text('項目') })
-    expect(ids(canvas, '項目', [], boxes)).toEqual([a, root, added.relationId, b])
+    expect(ids(canvas, '項目', [], boxes)).toEqual([a, root, b, added.relationId])
+  })
+})
+
+describe('describeHit', () => {
+  const query = (keyword: string) => ({ keyword, tagIds: [] })
+
+  it('節點顯示上層路徑，根節點沒有路徑', () => {
+    let { canvas, root, a, a1 } = setup()
+    canvas = patch(canvas, a, { content: text('需求') })
+    canvas = patch(canvas, a1, { content: text('**訪談**\n安排') })
+    expect(describeHit(canvas, { kind: 'node', id: a1 }, query('訪談'))).toEqual({ label: '訪談 安排', detail: '根 / 需求' })
+    expect(describeHit(canvas, { kind: 'node', id: root }, query('根'))).toEqual({ label: '根', detail: '' })
+  })
+
+  it('只有備註符合時顯示符合的那一行', () => {
+    let { canvas, a } = setup()
+    canvas = patch(canvas, a, { content: text('訪談'), note: text('第一行\n週五前整理完') })
+    expect(describeHit(canvas, { kind: 'node', id: a }, query('週五')).detail).toBe('備註：週五前整理完')
+    expect(describeHit(canvas, { kind: 'node', id: a }, query('訪談')).detail).toBe('根')
+  })
+
+  it('沒有文字的節點以公式或圖片代替', () => {
+    let { canvas, a, b } = setup()
+    canvas = patch(canvas, a, { content: [{ type: 'formula', latex: 'x^2' }] })
+    canvas = patch(canvas, b, { content: [{ type: 'image', assetId: 'i', width: 1, height: 1 }] })
+    expect(describeHit(canvas, { kind: 'node', id: a }, query('')).label).toBe('x^2')
+    expect(describeHit(canvas, { kind: 'node', id: b }, query('')).label).toBe('圖片')
+  })
+
+  it('線顯示兩端的節點', () => {
+    let { canvas, a, b } = setup()
+    canvas = patch(canvas, a, { content: text('訪談') })
+    canvas = patch(canvas, b, { content: text('原型') })
+    const added = addRelation(canvas, a, b, 1)
+    canvas = updateRelation(added.canvas, added.relationId!, { label: '週五確認' }, 2)
+    expect(describeHit(canvas, { kind: 'relation', id: added.relationId! }, query('週五'))).toEqual({ label: '週五確認', detail: '訪談 → 原型' })
+  })
+})
+
+describe('matchesName', () => {
+  it('名稱含有關鍵字，不分大小寫；沒有關鍵字時不符合', () => {
+    expect(matchesName('整張 Markdown', { keyword: ' mark ', tagIds: [] })).toBe(true)
+    expect(matchesName('設定', { keyword: '', tagIds: ['t'] })).toBe(false)
   })
 })

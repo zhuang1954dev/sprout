@@ -1,6 +1,6 @@
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
-import { filterLatexCommands, LATEX_CATEGORIES, LATEX_CATEGORY_LABELS, LATEX_COMMANDS } from './latexCommands'
+import { filterLatexCommands, latexCompletion, LATEX_CATEGORIES, LATEX_CATEGORY_LABELS, LATEX_COMMANDS } from './latexCommands'
 
 const find = (name: string) => LATEX_COMMANDS.find((command) => command.name === name)!
 const names = (prefix: string) => filterLatexCommands(prefix).map((command) => command.name)
@@ -67,5 +67,16 @@ describe('filterLatexCommands', () => {
     expect(names('\\')).toEqual([])
     expect(names('fr')).toEqual([])
     expect(names('^')).toEqual([])
+  })
+})
+
+describe('latexCompletion', () => {
+  it('出現時標示第一個指令', () => {
+    const list = latexCompletion('\\fr')!
+    expect(list.commands[list.selected].name).toBe('\\frac')
+  })
+
+  it('沒有符合的指令時不出現', () => {
+    expect(latexCompletion('\\zzz')).toBeNull()
   })
 })

@@ -9,7 +9,7 @@ Tasks are tracked in GitHub Issues; rules: [issue-workflow.md](.claude/skills/re
 - Build modular, maintainable, reusable code.
 - UX first: when planning, offering options or implementing, compare what the user actually experiences (number of taps, covered content, re-typing, whether mobile can do the same) before choosing.
 - "Same as now" or "simpler to implement" alone is never a reason to recommend something. E.g. whether switching canvas clears the search: compare the extra steps each way; don't recommend clearing because it clears today.
-- Esc closes the most recently opened layer first, one layer per press. E.g. with the tag menu open during search, the first Esc closes the menu and keeps the keyword, the second ends the search.
+- When keys conflict, the most recently opened layer wins: a key that could act in several places acts only in the last one opened; after it closes, the key goes back to the previous one. E.g. with a node selected and 「⋯」 open, arrow keys move inside 「⋯」 and only move between nodes after it closes. Esc likewise closes the most recently opened layer first, one layer per press. E.g. with the tag menu open during search, the first Esc closes the menu and keeps the keyword, the second ends the search.
 
 ## 技術選型
 
@@ -40,6 +40,7 @@ Tasks are tracked in GitHub Issues; rules: [issue-workflow.md](.claude/skills/re
 - Every feature supports both mouse/keyboard and touch.
 - Space never means "add" in any feature (use Enter or a button).
 - Every feature can have a shortcut: register new actions in `SHORTCUTS` in `src/core/shortcuts.ts` (context, name, default key) and update the default-key table in `docs/specs/shortcuts.md` (a test compares them and fails on mismatch). Users can customise them. Give a default key only when a common software convention exists and it doesn't clash with browser-reserved keys; otherwise 「無」. Fixed-key exceptions: 「不包含」 in `docs/specs/shortcuts.md`.
+- Users can customise shortcuts, so conversations, specs and designs refer to a shortcut by its action name (as in the default-key table of `docs/specs/shortcuts.md`), never by key; default keys appear only in that table. E.g. write 「按『增加縮排』快捷鍵」, not 「按 Tab」. Fixed keys that can't be customised (e.g. Esc) are written as the key name.
 - Colours, radii and spacing use the `@theme` tokens in `src/index.css`; no hard-coded values in components ([ADR 0001](docs/adr/0001-tailwind-css.md)).
 - Icons are inline SVG; no icon packages.
 - Features reusable by other tools are built as modules. Read [docs/module-workflow.md](docs/module-workflow.md) before planning a new feature or changing `src/modules/` or `vendor/`.

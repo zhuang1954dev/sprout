@@ -21,13 +21,13 @@ describe('快捷鍵動作註冊', () => {
   })
 
   it('取消註冊只移除自己，不影響之後註冊的函式', () => {
-    const first = registerShortcutCommand('toggleTagPanel', () => {})
+    const first = registerShortcutCommand('tagNode', () => {})
     let second = 0
-    const unregisterSecond = registerShortcutCommand('toggleTagPanel', () => {
+    const unregisterSecond = registerShortcutCommand('tagNode', () => {
       second++
     })
     first()
-    expect(runShortcutCommand('toggleTagPanel')).toBe(true)
+    expect(runShortcutCommand('tagNode')).toBe(true)
     expect(second).toBe(1)
     unregisterSecond()
   })

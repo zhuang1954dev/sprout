@@ -6,18 +6,18 @@ import {
   focusEditor,
   focusPanelOnStart,
   indentEditing,
-  openLinkEditing,
   publishDraft,
   registerEditor,
   registerFocusTarget,
   runEditingAction,
   subscribeDraft,
   toggleEditFocus,
+  labelEditor,
 } from './editorBridge'
 
 describe('editorBridge', () => {
   it('clearDraft 後 currentDraft 為 null（下一個編輯不會讀到上一個的內容）', () => {
-    const unregister = registerEditor({ commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() })
+    const unregister = registerEditor({ commit: vi.fn(), indent: vi.fn() })
     publishDraft([{ type: 'text', text: 'A' }], {})
     expect(currentDraft()).toEqual([{ type: 'text', text: 'A' }])
     clearDraft()
@@ -26,7 +26,7 @@ describe('editorBridge', () => {
   })
 
   it('commitEditing 確認目前註冊的編輯器；取消註冊後不再呼叫', () => {
-    const editor = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
+    const editor = { commit: vi.fn(), indent: vi.fn() }
     const unregister = registerEditor(editor)
     commitEditing()
     expect(editor.commit).toHaveBeenCalledTimes(1)
@@ -36,8 +36,8 @@ describe('editorBridge', () => {
   })
 
   it('舊編輯器取消註冊不影響新編輯器', () => {
-    const first = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
-    const second = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
+    const first = { commit: vi.fn(), indent: vi.fn() }
+    const second = { commit: vi.fn(), indent: vi.fn() }
     const unregisterFirst = registerEditor(first)
     const unregisterSecond = registerEditor(second)
     unregisterFirst()
@@ -48,7 +48,7 @@ describe('editorBridge', () => {
   })
 
   it('indentEditing 交給目前註冊的編輯器；取消註冊後不再呼叫', () => {
-    const editor = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
+    const editor = { commit: vi.fn(), indent: vi.fn() }
     const unregister = registerEditor(editor)
     indentEditing('outdent')
     expect(editor.indent).toHaveBeenCalledWith('outdent')
@@ -57,30 +57,17 @@ describe('editorBridge', () => {
     expect(editor.indent).toHaveBeenCalledTimes(1)
     expect(editor.commit).not.toHaveBeenCalled()
   })
-
-  it('openLinkEditing 交給目前註冊的編輯器；取消註冊後不再呼叫', () => {
-    const editor = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
-    const unregister = registerEditor(editor)
-    openLinkEditing()
-    expect(editor.openLink).toHaveBeenCalledTimes(1)
-    unregister()
-    openLinkEditing()
-    expect(editor.openLink).toHaveBeenCalledTimes(1)
-    expect(editor.commit).not.toHaveBeenCalled()
-  })
 })
 
 describe('編輯面板與節點', () => {
-  it('縮排與連結作用在最後取得焦點的編輯器；結束編輯一律交給節點編輯器', () => {
-    const node = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
-    const panel = { indent: vi.fn(), openLink: vi.fn() }
+  it('縮排作用在最後取得焦點的編輯器；結束編輯一律交給節點編輯器', () => {
+    const node = { commit: vi.fn(), indent: vi.fn() }
+    const panel = { indent: vi.fn() }
     const unregister = registerEditor(node)
     const release = focusEditor(panel)
     indentEditing('indent')
-    openLinkEditing()
     commitEditing()
     expect(panel.indent).toHaveBeenCalledWith('indent')
-    expect(panel.openLink).toHaveBeenCalledTimes(1)
     expect(node.indent).not.toHaveBeenCalled()
     expect(node.commit).toHaveBeenCalledTimes(1)
     release()
@@ -90,7 +77,7 @@ describe('編輯面板與節點', () => {
   })
 
   it('runEditingAction 交給節點編輯器', () => {
-    const node = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn(), run: vi.fn() }
+    const node = { commit: vi.fn(), indent: vi.fn(), run: vi.fn() }
     const unregister = registerEditor(node)
     runEditingAction('editAddChild')
     expect(node.run).toHaveBeenCalledWith('editAddChild')
@@ -101,7 +88,7 @@ describe('編輯面板與節點', () => {
     const source = {}
     const listener = vi.fn()
     const unsubscribe = subscribeDraft(listener)
-    const unregister = registerEditor({ commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() })
+    const unregister = registerEditor({ commit: vi.fn(), indent: vi.fn() })
     publishDraft([{ type: 'text', text: 'a' }], source)
     expect(listener).toHaveBeenCalledWith([{ type: 'text', text: 'a' }], source)
     expect(currentDraft()).toEqual([{ type: 'text', text: 'a' }])
@@ -124,7 +111,7 @@ describe('編輯面板與節點', () => {
   })
 
   it('focusPanelOnStart：面板還沒出現時等它註冊；結束編輯後不再交出', async () => {
-    const editor = { commit: vi.fn(), indent: vi.fn(), openLink: vi.fn() }
+    const editor = { commit: vi.fn(), indent: vi.fn() }
     const unregister = registerEditor(editor)
     const node = target([3, 3])
     const offNode = registerFocusTarget('node', node)
@@ -158,5 +145,17 @@ describe('編輯面板與節點', () => {
     expect(panel.focusAt).toHaveBeenCalledWith(1, 1)
     offPanel()
     offNode()
+  })
+
+  it('labelEditor：動作在編輯面板的相同位置執行；面板沒有輸入區時不動作', () => {
+    const panel = { ...target([0, 0]), wrap: vi.fn() }
+    const label = labelEditor({ text: () => '依據', selection: () => [0, 2], focus: vi.fn(), settle: vi.fn() })
+    label.wrap?.('**')
+    expect(panel.wrap).not.toHaveBeenCalled()
+    const off = registerFocusTarget('panel', panel)
+    label.wrap?.('**')
+    expect(panel.focusAt).toHaveBeenCalledWith(0, 2)
+    expect(panel.wrap).toHaveBeenCalledWith('**')
+    off()
   })
 })

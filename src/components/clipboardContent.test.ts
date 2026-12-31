@@ -49,6 +49,10 @@ describe('貼上外部多行文字', () => {
     ])
   })
 
+  it('有 # 標題行：段落之間的空行略過', () => {
+    expect(plainTextTrees('', '# 甲\n\n一\n\n二')).toEqual([leaf('甲\n一\n二')])
+  })
+
   it('沒有 # 標題行：每行一個節點，依縮排成為子節點', () => {
     expect(plainTextTrees('', '甲\n\t乙\n丙')).toEqual([leaf('甲', [leaf('乙')]), leaf('丙')])
   })

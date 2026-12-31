@@ -7,28 +7,38 @@ import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
-import { currentDraft, isInEditPanel, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
-import { labelOf, mergeLabelNote, splitNoteLines } from '../core/noteLines'
+import { currentDraft, escapeEditing, focusEditor, labelEditor, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
+import type { InputEditor } from './editorBridge'
+import { runSourceAction } from './edit/sourceActions'
+import { contentEquals, normalizeContent, textContent } from '../core/content'
+import { labelOf, labelSource, mergeLabelNote, mergeNoteLines, splitNoteLines } from '../core/noteLines'
+import { formulaToText, textToFormula } from '../core/plainTextFormula'
+import { runShortcutCommand } from './shortcutCommands'
 
 interface Props {
   label: string
+  /** 進入編輯時游標在標籤中的位置；沒有時放在最後 */
+  caret: number | null
   /** 標籤中心（畫布座標） */
   at: Point
   /** 結束編輯（標籤與編輯面板中的 > 備註行一起保存；內容沒變時由 store 略過，不算一步） */
   onFinish: () => void
 }
 
-/** 記錄標籤輸入框的每次輸入；內容為標籤加上編輯面板中的 > 備註行 */
+/** 編輯面板中的 > 備註行 */
+const draftNote = () => {
+  const draft = currentDraft()
+  return draft ? splitNoteLines(draft).note : undefined
+}
+
+/** 記錄標籤輸入框的每次輸入；內容為標籤加上編輯面板中的 > 備註行，和面板一樣以原文（公式寫成 `$...$`）記錄 */
 function createLabelActions(publish: (content: Segment[], edit?: Edit) => void) {
   let el: HTMLTextAreaElement | null = null
   const tracker = createEditTracker(
-    () => {
-      const draft = currentDraft()
-      return {
-        content: mergeLabelNote(el?.value ?? '', draft ? splitNoteLines(draft).note : undefined),
-        selection: [el?.selectionStart ?? 0, el?.selectionEnd ?? 0],
-      }
-    },
+    () => ({
+      content: mergeNoteLines(textContent(el?.value ?? ''), formulaToText(draftNote() ?? [])),
+      selection: [el?.selectionStart ?? 0, el?.selectionEnd ?? 0],
+    }),
     (edit) => publish(edit.after.content, edit),
     publish,
   )
@@ -43,11 +53,14 @@ function createLabelActions(publish: (content: Segment[], edit?: Edit) => void) 
 }
 
 /** 關聯線標籤的編輯框：純文字，可換行，只有標籤（> 備註行在編輯面板編輯），和編輯面板即時同步；按鍵依快捷鍵設定的「編輯中」情境 */
-export function RelationLabelEditor({ label, at, onFinish }: Props) {
+export function RelationLabelEditor({ label, caret, at, onFinish }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLTextAreaElement>(null)
   const finishedRef = useRef(false)
+  const startCaret = useRef(caret)
+  /** 格式、插入等動作移到面板執行 */
+  const panelRef = useRef<InputEditor | null>(null)
 
   const resize = () => {
     const el = ref.current
@@ -60,17 +73,35 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     const el = ref.current
     if (!el) return
     el.focus()
-    el.select()
+    const start = startCaret.current ?? el.value.length
+    el.setSelectionRange(start, start)
     resize()
   }, [])
 
   const [self] = useState(() => ({}))
 
-  const [{ tracker, attach }] = useState(() => createLabelActions((content, edit) => publishDraft(content, self, edit)))
+  const [{ tracker, attach }] = useState(() => createLabelActions((content, edit) => publishDraft(textToFormula(content), self, edit)))
 
   useEffect(() => {
     if (ref.current) return attach(ref.current)
   }, [attach])
+
+  /** 編輯面板底部那一列依這裡的游標換內容，動作移到面板執行 */
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const editor = labelEditor({
+      text: () => el.value,
+      selection: () => [el.selectionStart, el.selectionEnd],
+      focus: () => el.focus(),
+      settle: tracker.settle,
+    })
+    panelRef.current = editor
+    const onFocus = () => void focusEditor(editor)
+    if (document.activeElement === el) onFocus()
+    el.addEventListener('focus', onFocus)
+    return () => el.removeEventListener('focus', onFocus)
+  }, [tracker])
 
   /** 在編輯面板輸入時，這裡的標籤跟著更新 */
   useEffect(
@@ -78,9 +109,9 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
       subscribeDraft((content, source) => {
         const el = ref.current
         if (source === self || !el) return
-        const next = labelOf(content)
-        if (el.value !== next) {
-          el.value = next
+        // 內容相同時保留原本的寫法，例如輸入到一半的 `\$`
+        if (!contentEquals(normalizeContent(content), mergeLabelNote(el.value, draftNote()))) {
+          el.value = labelOf(content)
           resize()
         }
         tracker.reset()
@@ -94,7 +125,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
       subscribeRestore((state) => {
         const el = ref.current
         if (!el) return
-        el.value = labelOf(state.content)
+        el.value = labelSource(state.content)
         el.setSelectionRange(...state.selection)
         resize()
       }),
@@ -112,7 +143,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Escape') {
       e.preventDefault()
-      finish()
+      escapeEditing(finish)
       return
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))
@@ -134,7 +165,7 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
         tracker.input()
       })
       resize()
-    }
+    } else if (action && !(panelRef.current && runSourceAction(panelRef.current, action))) runShortcutCommand(action)
   }
 
   return (
@@ -150,11 +181,6 @@ export function RelationLabelEditor({ label, at, onFinish }: Props) {
         tracker.input()
       }}
       onKeyDown={onKeyDown}
-      onBlur={(e) => {
-        // 焦點移到編輯面板或切換到其他視窗不算結束編輯
-        if (isInEditPanel(e.relatedTarget) || !document.hasFocus()) return
-        finish()
-      }}
     />
   )
 }

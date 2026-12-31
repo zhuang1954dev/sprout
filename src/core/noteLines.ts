@@ -1,10 +1,10 @@
-import { normalizeContent } from './content'
+import { normalizeContent, textContent } from './content'
 import type { Canvas, MindNode, Relation, Segment } from './model'
 import { setNote, setNoteType } from './note'
 import type { NoteTarget } from './note'
 import { NOTE_MARKER, isNoteText } from './noteMarker'
 import { updateContent } from './operations'
-import { formulaToText } from './plainTextFormula'
+import { formulaToText, textToFormula } from './plainTextFormula'
 import { relationsOf, updateRelation } from './relations'
 
 /** 一行內容（不含換行） */
@@ -104,6 +104,19 @@ export function updateContentWithNote(canvas: Canvas, nodeId: string, edited: Se
   return note.length === 0 ? setNoteType(next, target, undefined, now) : next
 }
 
+/** 在內容最後新增一行空白備註，caret 為記號之後的位置；和節點文字之間空一行，最後已經是空白備註時直接使用那一行 */
+export function appendNoteLine(content: Segment[]): { content: Segment[]; caret: number } {
+  const lines = splitLines(content)
+  const last = lines[lines.length - 1]
+  const marker: Line = [{ type: 'text', text: NOTE_MARKER }]
+  const emptyNote = isNoteLine(last) && unitLength(last) === NOTE_MARKER.length
+  const kept = isBlankLine(last) || emptyNote ? lines.slice(0, -1) : lines
+  const beforeLast = kept.at(-1)
+  const gap: Line[] = beforeLast && !isBlankLine(beforeLast) && !isNoteLine(beforeLast) ? [[]] : []
+  const next = [...kept, ...gap, marker]
+  return { content: joinLines(next), caret: next.reduce((sum, line) => sum + unitLength(line) + 1, 0) - 1 }
+}
+
 /** 內容中圖片的位置，依渲染結果的顯示順序（節點文字的圖片在前、`>` 行的圖片在後） */
 export function imageOrder(content: Segment[]): number[] {
   const body: number[] = []
@@ -130,17 +143,22 @@ export function imageOrder(content: Segment[]): number[] {
   return [...body, ...notes]
 }
 
-/** 關聯線標籤（純文字）接上備註，作為編輯面板的內容 */
+/** 關聯線標籤（純文字，公式寫成 `$...$`）接上備註，作為編輯面板的內容 */
 export function mergeLabelNote(label: string, note: Segment[] | undefined): Segment[] {
-  return mergeNoteLines(label ? [{ type: 'text', text: label }] : [], note)
+  return mergeNoteLines(textToFormula(textContent(label)), note)
 }
 
 /** 編輯面板的內容中，`>` 行以外的部分轉成純文字標籤（公式寫成 `$...$`，圖片略過） */
 export function labelOf(edited: Segment[]): string {
-  return formulaToText(splitNoteLines(edited).content)
-    .map((segment) => (segment.type === 'text' ? segment.text : ''))
-    .join('')
+  return textOnly(formulaToText(splitNoteLines(edited).content))
 }
+
+/** 編輯區的原文（公式已寫成 `$...$`）中的標籤 */
+export function labelSource(source: Segment[]): string {
+  return textOnly(splitNoteLines(source).content)
+}
+
+const textOnly = (content: Segment[]) => content.map((segment) => (segment.type === 'text' ? segment.text : '')).join('')
 
 /** 結束關聯線標籤的編輯：標籤與備註一起保存；沒有備註時類型一併移除；沒有改變時回傳原畫布 */
 export function updateRelationWithNote(canvas: Canvas, relationId: string, edited: Segment[], now: number = Date.now()): Canvas {

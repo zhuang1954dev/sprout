@@ -1,0 +1,466 @@
+<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><title>Sprout UX 最終版</title><style>
+:root{--ink:#1f1e1c;--mut:#6b6963;--line:#dedcd6;--g:#3b5bdb;--soft:#e3e8fb;--bg:#faf9f7}
+*{box-sizing:border-box}body{margin:0;padding:56px;background:#e6e4df;color:var(--ink);font:14px/1.5 Inter,"Noto Sans TC","WenQuanYi Zen Hei",sans-serif;width:2600px}
+.board{display:grid;grid-template-columns:1200px 1200px;gap:52px 64px}.cap{font-size:25px;font-weight:700;margin:0 0 4px}.sub{font-size:18px;color:#5f5d58;margin:0 0 14px}
+.f{position:relative;overflow:hidden;width:1200px;height:720px;border-radius:14px;background:var(--bg)}
+.f.m{width:372px;height:760px;border-radius:30px}.mob{grid-column:1/3;display:flex;gap:80px}
+.p{position:absolute;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 16px #1f1e1c1c;display:flex;align-items:center;padding:4px;gap:2px;z-index:3}
+.b{display:flex;align-items:center;gap:7px;height:36px;padding:0 11px;border-radius:8px;white-space:nowrap}.b.i{padding:0 9px}.b.on{background:var(--soft);color:#2b44a8;font-weight:600}.b.pri{background:var(--g);color:#fff;font-weight:600}
+.s{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}.mu{color:var(--mut)}svg.k{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.n{position:absolute;transform:translate(-50%,-50%);padding:7px 14px;border-radius:9px;background:#fff;border:1.5px solid;white-space:nowrap;z-index:1}.n.r{background:#2b2a27;color:#fff;border-color:#2b2a27;font-size:18px;font-weight:700;padding:11px 20px;border-radius:12px}.n.sel{outline:3px solid #3b5bdb;outline-offset:3px}
+.h{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;z-index:2}.h svg{width:15px;height:15px}
+svg.w{position:absolute;inset:0;width:100%;height:100%}
+.pan{position:absolute;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 36px #1f1e1c26;z-index:4;display:flex;flex-direction:column;overflow:hidden}.hd{display:flex;align-items:center;height:50px;padding:0 6px 0 16px;border-bottom:1px solid var(--line);flex:none}.hd b{font-size:15px;flex:1}
+.mt .b{height:32px;gap:4px}.mt svg.k,.hd .dd svg.k{width:14px;height:14px}
+.hd .dd{gap:3px;padding:0 9px}.eh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m .eh .b{padding:0 8px}.m .eh .pri{margin-left:4px;padding:0 11px}
+.eh~.two,.eh~.two .src{overflow:hidden}.src .se{background:#b9c8fa;border-radius:2px}.src .nl{display:block;position:relative;margin:0 -8px;padding:0 8px;background:#fffbe6;border-left:3px solid #f6d365}
+.mt{display:flex;align-items:center;border-top:1px solid var(--line);height:46px;flex:none;padding:0 4px}.mt .b{padding:0 7px;flex:none}.mt .sc{display:flex;align-items:center;overflow:hidden;flex:1;min-width:0}.lb{color:var(--mut);font-size:13px;padding:0 4px 0 7px;flex:none}.tgs{display:inline-block;width:28px;height:16px;border-radius:8px;background:#cfccc4;position:relative;margin-left:3px}.tgs:after{content:'';position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.ex{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:#f7f6f2;flex:none}.ex.t{border-bottom:1px solid var(--line)}.ex.u{border-top:1px solid var(--line)}.ex .o{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;line-height:1.35;white-space:nowrap}.ex .o.on{border-color:var(--g);background:var(--soft);color:#2b44a8;font-weight:600}.ex .o small{display:block;font-size:11.5px;color:var(--mut)}.ex .w{flex-basis:100%}
+.opn{background:var(--soft);color:#2b44a8}
+.two{display:flex;flex:1;min-height:0}.two>div{flex:1;padding:14px 16px;min-width:0}.src{font:13.5px/1.75 "DejaVu Sans Mono","WenQuanYi Zen Hei",monospace;white-space:pre-wrap;border-right:1px solid var(--line)}.src i{font-style:normal;color:#a8a59c}
+.two h3{font-size:20px;margin:0 0 8px}.two h4{font-size:16px;margin:10px 0 2px}.two p{margin:0 0 4px}.nt{border-left:3px solid #f6d365;background:#fffbe6;padding:6px 10px;margin-top:8px;border-radius:0 6px 6px 0}
+.row{display:flex;align-items:center;gap:11px;height:40px;padding:0 12px;border-radius:8px}.row.on{background:var(--soft);color:#2b44a8;font-weight:600}.row .e{margin-left:auto;color:var(--mut);font-weight:400;font-size:13px}.gp{font-size:12.5px;color:var(--mut);padding:10px 12px 3px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.15);z-index:3}.bar .b{flex:1;flex-direction:column;gap:2px;height:54px;padding:6px 0 0;font-size:11.5px;align-items:center}
+.gd{display:grid;grid-template-columns:1fr 1fr;gap:0 4px}.ct{display:flex;align-items:center;gap:8px}.ct>.mu{width:76px;flex:none;font-size:13px}.ct>div{display:flex;gap:8px;flex:1}.tr{display:grid;gap:8px;padding:12px 14px 14px}.tr .b{border:1px solid var(--line);background:#fff}.tr .gone,.tg .gone{border:1.5px dashed #a8a59c;background:none;color:#a8a59c}
+.slot{border:2px dashed var(--g);background:var(--soft);border-radius:8px;height:36px;width:76px;flex:none}.drag{position:absolute;z-index:6;background:#fff;border:1.5px solid var(--g);border-radius:8px;box-shadow:0 8px 20px #1f1e1c40;transform:rotate(-3deg)}.ed{outline:2px solid var(--g);z-index:5}
+.tg{display:grid;gap:6px;padding:10px 10px 12px}.tg .ct{gap:4px}.tg .ct>.mu{width:62px;font-size:12px}.tg .ct>div{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.tg .b{flex-direction:column;justify-content:center;gap:2px;height:50px;padding:0;font-size:11.5px;background:#f3f1ec}.bar .slot{flex:1;width:auto;height:54px}
+.n.fd,svg.w.fd{opacity:.3}.n.hit{border-color:var(--g)!important}.n.cur{outline:3px solid var(--g);outline-offset:3px}.sb{height:48px}.sb .q{flex:1;padding-left:4px}.fl .row{height:36px}
+.pg{position:absolute;inset:0;background:var(--bg);z-index:3;display:flex;flex-direction:column}.pg .top{display:flex;align-items:center;gap:4px;height:60px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line);flex:none}.pg .top>b{font-size:17px;flex:1;padding-left:6px}
+.ls{width:860px;margin:18px auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.ls .row{height:46px}.ls .in{padding-left:48px}.ls .e{display:flex;align-items:center;gap:14px}.pg.mm .top{height:64px;padding:8px 8px 0}.pg.mm .ls{width:auto;margin:12px}.pg.mm .in{padding-left:34px}.pg.mm .row{padding-right:6px;gap:9px}
+.ck{width:18px;height:18px;border:1.8px solid #a8a59c;border-radius:5px;flex:none;display:grid;place-items:center;color:#fff}.ck.y{background:var(--g);border-color:var(--g)}.ck svg{width:13px;height:13px;stroke-width:3}.pin{color:var(--mut);display:flex}.pin svg{width:14px;height:14px}
+.sr{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px}.sr>.mu{width:62px;flex:none;font-size:13px}.sw{width:22px;height:22px;border-radius:50%;border:1px solid #00000026;flex:none;display:grid;place-items:center;color:var(--mut)}.sw svg{width:13px;height:13px}.sw.y{outline:2px solid var(--g);outline-offset:2px}.df{font-size:12.5px;color:var(--mut);margin-left:auto}
+.sg{display:inline-flex;background:#eeece7;border-radius:8px;padding:3px}.sg span{padding:3px 9px;border-radius:6px;font-size:13px}.sg .y{background:#fff;font-weight:600;box-shadow:0 1px 3px #1f1e1c2e}.bt{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px}
+.cp{display:inline-flex;align-items:center;gap:5px;border-radius:11px;color:#fff;font-size:12px;line-height:1;padding:5px 9px}.inp{flex:1;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 12px;display:flex;align-items:center;color:var(--mut)}.n .cp{padding:3px 8px;margin-top:4px}
+.sheet{left:0;right:0;bottom:0;border-radius:18px 18px 0 0;padding-bottom:12px}.sheet:before{content:'';width:36px;height:4px;border-radius:2px;background:#cfccc4;margin:8px auto 0}.sheet .sr{gap:5px}.sheet .sr>.mu{width:56px}
+.gh{display:flex;align-items:center;justify-content:space-between;height:36px;padding:0 12px;font-size:12.5px;color:var(--mut)}.gh svg{width:18px;height:18px}.gh+.row .e,.gh~.row .e{display:flex}
+.ca{display:inline-block;width:2px;height:20px;background:var(--g);vertical-align:-4px;margin-left:1px}
+.kb{position:absolute;left:0;right:0;bottom:0;height:290px;background:#d3d5db;z-index:5;padding:8px 4px;display:flex;flex-direction:column;gap:9px}.kb div{display:flex;gap:5px;justify-content:center}.kb span{flex:1;max-width:32px;height:44px;background:#fff;border-radius:6px;display:grid;place-items:center;font-size:17px;box-shadow:0 1px 0 #898a8d}.kb .g{background:#abb0ba;max-width:44px;font-size:13px}.kb .w{max-width:none;flex:5;font-size:14px}
+.tc{display:flex;flex-wrap:wrap;gap:8px;padding:4px 12px 10px}.tc .cp,.cl .cp{font-size:13px;padding:7px 11px;border-radius:14px}.cp.of{background:#fff!important;color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c)}.cp svg{width:12px;height:12px;stroke-width:3}
+.ti{display:inline-flex;align-items:center;height:26px;min-width:92px;padding:0 9px;border:1.5px solid var(--g);border-radius:13px;background:#fff;font-size:12.5px;color:var(--mut);font-weight:400}.ti .ca{height:14px;margin:0 2px 0 0}
+.cls{display:flex;gap:16px;padding:22px 24px;align-items:flex-start}.cl{width:250px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 0 10px}.cl .h2{display:flex;align-items:center;height:48px;padding:0 8px 0 14px;font-weight:700}.cl .h2 .b{margin-left:auto;font-weight:400;font-size:13px;height:32px}.cl .l{display:grid;gap:9px;justify-items:start;padding:4px 14px 8px}.cl.to{outline:2px dashed var(--g);background:var(--soft)}.cl .ad{color:var(--mut);padding:4px 14px}
+.stg{position:relative;background:#f3f1ec;border-radius:12px}.stg .nd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:210px;height:112px;border:1.5px solid #a8a59c;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:17px}.ps{position:absolute;transform:translate(-50%,-50%);width:46px;height:18px;border:1.5px dashed #a8a59c;border-radius:9px;background:#fff;z-index:2}.ps.y{border:0;background:none;width:auto;height:auto}
+.vt{display:flex;align-items:center;gap:2px;padding:5px 6px;border-bottom:1px solid var(--line);flex:none}.vt .b{height:34px;padding:0 9px;gap:5px}.vt .r{margin-left:auto;display:flex}
+.vr{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px}.vr>.mu{width:32px;flex:none;font-size:13px}.vr .sw{width:25px;height:25px}.no{background:linear-gradient(135deg,#fff 46%,#c92a2a 46%,#c92a2a 54%,#fff 54%)}
+.th{height:36px;min-width:46px;padding:0 9px;border-radius:8px;display:grid;place-items:center;background:#f3f1ec;font-size:13px}.th.y{background:var(--soft);outline:2px solid var(--g);color:#2b44a8;font-weight:600}.th i{display:block;width:30px}.vh{font-weight:700;font-size:13.5px;padding:12px 14px 2px}
+.sheet.nh:before{display:none}.sheet .vr{gap:6px;padding:0 10px}.sheet .vr .sw{width:23px;height:23px}.sheet .vt .b{padding:0 7px}.cmp .vr{min-height:42px}.cmp .vh{padding-top:9px}
+.b.zb{padding:0 6px}.b.cb{padding:0 8px;gap:5px}.f:not(.m):not(:has(.n.sel,.n.cur,.rs)) .nc{color:#a8a59c}
+.da{display:inline-flex;align-items:center;gap:2px}.hd .da svg.k,.mt .da svg.k{width:13px;height:13px}.eh .b{gap:5px;padding:0 7px}.hd.eh .dd>svg.k,.eh .b>svg.k,.mt .b>svg.k{width:16px;height:16px}.mt .b .ma{font-size:14px}.m .mt{height:56px}.m .mt .b,.m .eh .b:not(.pri){flex-direction:column;justify-content:center;gap:1px;height:48px;font-size:11.5px;padding:0 7px}.m .hd.eh{height:56px;padding-left:12px}.m .mt .b>svg.k,.m .eh .b>svg.k,.m .hd.eh .dd>svg.k{width:18px;height:18px}.m .mt .tgs{display:none}.m .mt .b .ma{font-size:15px;line-height:20px}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.82em;line-height:1.25}.fr>:first-child{border-bottom:1.3px solid;padding:0 3px}.ma{font-family:"DejaVu Serif",serif;font-style:italic}.fx{background:#fffbe6;border-radius:3px}.sy .o{height:38px;width:42px;padding:0;display:grid;place-items:center;font-size:16px;flex:none}.m .sy{flex-wrap:nowrap;overflow:hidden}.cpl{border-radius:8px;z-index:7;overflow:hidden}.cpl div{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;flex:none}.cpl div+div{border-top:1px solid var(--line)}.cpl .y{background:var(--soft)}.cpl .ma{width:36px;text-align:center;font-size:15px;flex:none}.cpl code{font:13px "DejaVu Sans Mono",monospace;flex:1}.cpl .mu{font-size:12px}.m .cpl{border-radius:10px}.m .cpl div{height:44px}.m .cpl .ma{width:44px;font-size:17px}.m .cpl code{font-size:14px}.m .cpl .mu{font-size:13px}.pvw{display:flex;align-items:center;gap:10px;padding:0 14px;height:52px;border-top:1px solid var(--line);background:#fffbe6;flex:none;font-size:18px}.pvw .mu{font-size:12.5px}
+.f:not(.m) .mt .b{padding:0 5px}
+.sl{flex:1;height:4px;border-radius:2px;background:#cfccc4;position:relative;min-width:50px}.sl i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--g)}.sl b{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:var(--g);transform:translate(-50%,-50%)}
+.cu2{display:flex;align-items:center;gap:10px;margin:0 14px 6px;padding:8px 12px;background:#f7f6f2;border-radius:8px;font-size:13px}.er{color:#c92a2a;font-size:13px;padding:8px 12px 2px}.im{height:92px;border-radius:6px;background:linear-gradient(160deg,#bee3f8 45%,#c6f6d5 45%)}
+.tst{position:absolute;left:50%;transform:translateX(-50%);z-index:9;background:#2b2a27;color:#fff;border-radius:8px;padding:9px 14px;white-space:nowrap}
+
+.hb{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;z-index:2;display:grid;place-items:center;font-size:12px;background:#fff;border:1.5px solid #a8a59c;color:var(--mut)}svg.w.fd~.hb{opacity:.3}
+#A>h1{font-size:44px;margin:0 0 8px}#A>h2{font-size:36px;margin:72px 0 0;padding-top:28px;border-top:3px solid var(--ink)}#A>h3{font-size:26px;margin:28px 0 20px;color:var(--mut)}
+.toc{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:20px}.toc a{color:#2b44a8}
+.pcs,.phs{display:grid;gap:52px 64px;grid-template-columns:repeat(2,1200px)}.phs{grid-template-columns:repeat(5,440px);gap:52px 60px}.pcs>div,.phs>div{width:auto!important;display:flex;flex-direction:column}.pcs>div>.sub,.phs>div>.sub{margin-bottom:auto;padding-bottom:14px}
+</style><div id="A"></div><script>
+/** 各畫面先放進 B，最後依分類與桌面／手機排到頁面上（見最後一段 script） */
+const B=document.createElement('div');
+const P={copy:'M9 9h11v11H9zM5 15H4V4h11v1',big:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',sml:'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',menu:'M4 7h16M4 12h16M4 17h16',down:'m6 9 6 6 6-6',undo:'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',redo:'m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',plus:'M12 5v14M5 12h14',minus:'M5 12h14',pen:'m4 20 1-5L16 4l4 4L9 19z',pal:'M12 3a9 9 0 1 0 0 18c2 0 1.5-2 1.5-3s1-2 2.500-2H18a3 3 0 0 0 3-3c0-5-4-10-9-10M8 10h.01M12 7h.01M16 10h.01',tag:'M4 4h8l8 8-8 8-8-8zM8 8h.01',rel:'M5 19C5 9 11 6 18 6M14 2l4 4-4 4',fold:'M7 4l5 5 5-5M7 20l5-5 5 5',more:'M5 12h.01M12 12h.01M19 12h.01',md:'M2 5h20v14H2zM6 15V9l3 3.500L12 9v6M17 9v6M15 13l2 2 2-2',x:'M6 6l12 12M18 6 6 18',dock:'M3 4h18v16H3zM14 4v16',split:'M3 4h18v16H3zM12 4v16',code:'m8 7-5 5 5 5M16 7l5 5-5 5',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5',file:'M6 3h8l4 4v14H6zM14 3v4h4',fit:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',img:'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5',sig:'M18 5H6l7 7-7 7h12',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',map:'M3 9h6v6H3zM15 3h6v6h-6zM15 15h6v6h-6zM9 12h3M15 6h-3v12h3',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',note:'M5 4h14v16H5zM8 9h8M8 13h5'};
+const k=n=>`<svg class="k" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`,b=(i,t='',c='')=>`<span class="b ${t?'':'i'} ${c}">${i?k(i):''}${t}</span>`,s='<span class="s"></span>';
+const C=Array(4).fill('#dedcd6');
+/** 分支旁的收合按鈕，t 為所屬的節點 */
+const hb=(x,y,t)=>`<span class="hb" data-t="${t}" style="left:${x}px;top:${y}px">−</span>`;
+function map(ox,oy,z,sel,mob){const N=[],E=[];const add=(t,x,y,c,cl,pt)=>{x=ox+x*z;y=oy+y*z;N.push(`<div class="n ${cl} ${t===sel?'sel':''}" style="left:${x}px;top:${y}px;${c?`border-color:${c};`:''}${cl==='a'?``:''}">${t}</div>`);if(pt){const m=(pt[0]+x)/2;E.push(`<path d="M${pt[0]} ${pt[1]}C${m} ${pt[1]} ${m} ${y} ${x} ${y}" stroke="#a8a59c" stroke-width="2.200" fill="none"/>`)}return[x,y]};
+const r=add('專案規劃',0,0,'','r');const T=mob?[['需求',1,-90,['訪談']],['設計',1,90,['原型']]]:[['需求',1,-95,['訪談','規格']],['設計',1,95,['原型','配色']],['開發',-1,-95,['前端','同步']],['上線',-1,95,['測試']]];
+T.forEach(([t,d,y,l],i)=>{const q=add(t,d*(mob?105:165),y,C[i],'a',r);N.push(hb(q[0]+d*(t===sel?47:42),q[1],t));l.forEach((u,j)=>add(u,d*(mob?200:300),y+(l.length>1?(j-.5)*76:0),C[i],'',q))});return`<svg class="w">${E.join('')}</svg>${N.join('')}`}
+const abar=(x,y,...on)=>`<div class="p" style="left:${x}px;top:${y}px;transform:translateX(-50%)">${[['pen','編輯'],['pal','樣式'],['tag','標籤'],['rel','關聯線'],['fold','收合']].map(([i,n])=>b(i,n,on.includes(n)?'on':'')).join('')}${b('more')}</div>`;
+/** 左上角的名稱：點文字直接改名（r 為 f 檔名、c 畫布名），箭頭才是展開面板 */
+const nm=(n,ed)=>ed?`<span class="inp" style="flex:none;height:30px;padding:0 8px;color:var(--ink);border:1.5px solid var(--g)">${n}<span class="ca" style="height:16px"></span></span>`:`<span class="b" style="padding:0 7px;height:30px">${n}</span>`;
+const crumb=(o,m)=>`${m?'':nm('工作筆記',o.r==='f')+'<span class="mu">/</span>'}${nm('專案規劃',o.r==='c')}${b('down','',o.f?'on':'')}`;
+/** 縮放與置中（#567）：畫面置中為中心主題移到中央，節點置中為選取的節點移到中央；沒有選取時「節點置中」停用 */
+Object.assign(P,{cv:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 10h6v4H9z',cn:'M7 9h10v6H7zM12 2v4M12 18v4M2 12h2M20 12h2'});
+const zb=i=>`<span class="b i zb">${k(i)}</span>`,cb=t=>`<span class="b cb ${t==='節點置中'?'nc':''}">${k(t==='節點置中'?'cn':'cv')}${t}</span>`;
+/** 展開收合（#551）：固定在上方中間，作用在整張心智圖；any 有節點被收合，nt 備註都已展開；手機放在第二列 */
+Object.assign(P,{unf:'M7 9l5-5 5 5M7 15l5 5 5-5'});
+const cbar=(o,m)=>`<div class="p" style="left:50%;top:${m?72:16}px;transform:translateX(-50%)">${b(o.any?'unf':'fold',o.any?'全部展開':'全部收合')}${s}${b('note',o.nt?'隱藏備註':'顯示備註')}</div>`;
+const base=(o={})=>`${cbar(o)}<div class="p" style="left:16px;top:16px">${b('gear','',o.g?'on':'')}${s}${crumb(o)}${s}${b('lm','',o.v?'on':'')}</div>
+<div class="p" style="right:16px;top:16px">${b('undo')}${b('redo')}${s}${b('md','Markdown',o.md?'on':'')}</div>
+${o.nocmd?'':`<div class="p" style="${o.ed?'left:348px;bottom:16px;width:380px':'left:50%;bottom:16px;transform:translateX(-50%);width:380px'}">${b('search','<span class="mu">搜尋節點、檔案，或輸入動作</span>')}</div>`}
+<div class="p" style="left:16px;bottom:16px">${zb('minus')}<span>100%</span>${zb('plus')}${s}${cb('畫面置中')}${cb('節點置中')}</div>`;
+/** 編輯面板的動作（#563）：固定在面板底部一列，依狀態換內容：type 打字中、sel 選取文字、note 游標在備註裡；沒有懸浮的按鈕與選單 */
+/** 編輯面板的按鈕一律圖示加文字；手機的圖示在文字上方 */
+Object.assign(P,{bold:'M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z',ital:'M10 5h8M6 19h8M14 5l-4 14',strk:'M5 12h14M8 8c0-2 2-3 4-3s4 1 4 2.500M16 16c0 2-2 3-4 3s-4-1-4-2.500',cblk:'M4 5h16v14H4zM10 10l-2 2 2 2M14 10l2 2-2 2',ind:'M4 6h16M11 12h9M4 18h16M4 10l3 2-3 2',outd:'M4 6h16M11 12h9M4 18h16M7 10l-3 2 3 2',conv:'M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3',inl:'M3 12h4M17 12h4M10 9h4v6h-4z',blk:'M4 5h16M7 9h10v6H7zM4 19h16',both:'M3 4h18v16H3zM12 4v16M6 9h3M6 13h3M15 9h3M15 13h3',posi:'M3 4h18v16H3zM14 9h4v7h-4z'});
+const IC={上一步:'undo',下一步:'redo',原始碼:'code',渲染結果:'eye',兩者:'both',位置:'posi',放大:'big',縮回:'sml',複製:'copy',網址:'link',連結節點:'map',公式:'sig',圖片:'img',程式碼區塊:'cblk',備註:'note',粗體:'bold',斜體:'ital',刪除線:'strk',程式碼:'code','轉為…':'conv',無類型:'note',增加縮排:'ind',減少縮排:'outd',行內:'inl',區塊:'blk'};
+const dd=(t,o)=>`<span class="b dd ${o?'opn':''}">${IC[t]?k(IC[t]):''}<span class="da">${t}${k(o?'cu':'down')}</span></span>`,tx=(...a)=>a.map(x=>b(IC[x]||'',x)).join('');
+const caret='<span class="ca" style="height:18px"></span>',aIns=tx('網址','連結節點','公式','圖片','程式碼區塊');
+/** 底部那一列：o 為展開中的項目，m 為手機（最後多縮排），copy 為手機整張心智圖的「複製」 */
+const abr=(q,o,m,copy)=>`<div class="mt"><div class="sc"${o==='to'&&!m?' style="justify-content:flex-end"':''}>${{type:`${aIns}${b('note','備註')}`,sel:tx('粗體','斜體','刪除線','程式碼','網址','連結節點')+dd('轉為…',o==='to'),note:dd('無類型',o==='ty')+b('eye','顯示備註<i class="tgs"></i>')+s+aIns}[q]}${m?s+tx('增加縮排','減少縮排'):''}</div>${copy?s+b('copy','複製'):''}</div>`;
+/** 展開的選項佔一塊空間，編輯區變矮：to 轉為、ty 備註類型在底部那一列上方；mo 顯示模式、po 位置在標題列下方 */
+const eo=(n,on,d)=>`<span class="o ${on?'on':''}">${n}${d?`<small>${d}</small>`:''}</span>`;
+const exp=(o,m)=>({to:()=>eo('表格')+eo('程式碼區塊')+'<span class="w"></span>'+eo('以下轉為備註',0,'到內容最後')+eo('段落轉為備註',0,'到空行為止')+eo('該行轉為備註',0,'只有選取的行'),ty:()=>eo('無類型',1)+eo('待辦')+eo('疑問'),mo:()=>eo('原始碼',m)+eo('渲染結果')+eo('兩者',!m),po:()=>eo('右',1)+eo('左')+eo('下')+eo('浮動')})[o]();
+const extop=(o,m)=>o==='mo'||o==='po'?`<div class="ex t">${exp(o,m)}</div>`:'',exbot=(o,m)=>o==='to'||o==='ty'?`<div class="ex u">${exp(o,m)}</div>`:'';
+const EL=['訪談 5 位使用者','重點：手機操作要能單手完成','下週找三位使用者再訪談一次','記錄每一位的痛點','整理成一頁摘要'];
+/** 原始碼與渲染結果 */
+const edit=q=>[EL.map((x,i)=>q==='type'&&i===2?x+caret:q==='sel'&&i===1?x.replace('重點','<span class="se">重點</span>'):x).join('\n')+`\n\n<span class="nl">週五前整理完${q==='note'?caret:''}</span>`,EL.map(x=>`<p>${x}</p>`).join('')+'<div class="nt">週五前整理完</div>'];
+/** full 為按「放大」後佔滿畫布，copy 為顯示整張心智圖時的「複製」 */
+const panel=(st,t,a,z,full,copy,q='type',o)=>`<div class="pan" style="${st}"><div class="hd eh"><b>${t}</b>${dd('兩者',o==='mo')}${dd('位置',o==='po')}${b(full?'sml':'big',full?'縮回':'放大')}${copy?b('copy','複製'):''}${b('x')}</div>${extop(o)}<div class="two"><div class="src">${a}</div><div>${z}</div></div>${exbot(o)}${abr(q,o)}</div>`;
+const [nodeA,nodeB]=edit('type');
+const D='<i>#</i> 專案規劃\n\n<i>##</i> 需求\n\n<i>###</i> 訪談\n\n<i>###</i> 規格\n\n<i>##</i> 設計\n\n<i>###</i> 原型\n\n<i>###</i> 配色',DR='<h3>專案規劃</h3><h4>需求</h4><p>訪談</p><p>規格</p><h4>設計</h4><p>原型</p><p>配色</p><h4>開發</h4><p>前端</p><p>同步</p>';
+const row=(i,t,e='',c='')=>`<div class="row ${c}">${k(i)}${t}<span class="e">${e}</span></div>`;
+Object.assign(P,{cu:'m6 15 6-6 6 6',pr:'m15 6-6 6 6 6',nx:'m9 6 6 6-6 6',dir:'M3 6h6l2 2h10v11H3z',dirp:'M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5',here:'M3 6h6l2 2h10v11H3zM12 13.5h.01',flt:'M4 5h16l-6 8v6l-4-2v-4z',chk:'M4 4h16v16H4zM8 12l3 3 5-6',ok:'m5 12 5 5 9-10',lm:'M9 9h6v6H9zM2 5h3M2 19h3M19 5h3M19 19h3M5 5c3 0 1 5 4 6M5 19c3 0 1-5 4-6M19 5c-3 0-1 5-4 6M19 19c-3 0-1-5-4-6',lg:'M2 9h6v6H2zM8 12h13M12 5v14M12 5h9M12 19h9',gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',pin:'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',back:'M19 12H5M11 6l-6 6 6 6'});
+/** 搜尋「收合」：把範例節點改名，符合的加 hit（目前這一個再加 cur），其餘變淡 */
+const find=(h,names)=>{const to=Object.values(names);Object.entries(names).forEach(([a,c])=>{h=h.replace(`">${a}</div>`,`">${c}</div>`)});return h.replace('class="w"','class="w fd"').replace(/class="n ([^"]*)"([^>]*)>([^<]*)</g,(_,c,r,t)=>`class="n ${c} ${to.includes(t)?'hit'+(t===to[0]?' cur':''):'fd'}"${r}>${t}<`)};
+const sbar=(st,open,n,m)=>`<div class="p sb" style="${st}">${b('search')}<span class="q">收合</span>${open?'':`<span class="mu">1 / ${n}</span>${b('pr')}${b('nx')}`}${s}${m?b('tag'):b('tag','標籤')}${b(open?'down':'cu')}${b('x')}</div>`;
+const flist=(st,nodes)=>`<div class="pan fl" style="${st};padding:8px"><div class="gp">節點</div>${nodes.map(([t,e],i)=>row('map',t,e,i?'':'on')).join('')}<div class="gp">動作</div>${row('fold','全部收合')}${row('fold','收合全部子節點及其備註')}${row('note','全部收起備註')}<div class="gp">檔案</div>${row('file','收合測試','昨天')}</div>`;
+const H={'前端':'收合動畫','規格':'收合規則','測試':'測試收合'},HM={'訪談':'收合規則','原型':'收合動畫'};
+/** 展開的清單：只有畫布可以改名與刪除，最近的檔案只用來切換；r 為改名中的畫布 */
+const ic=(...n)=>`<span style="display:flex;gap:14px">${n.map(k).join('')}</span>`,rn=n=>`<div class="row" style="padding-right:4px">${k('map')}<span class="inp" style="height:32px;padding:0 8px;color:var(--ink);border:1.5px solid var(--g)">${n}<span class="ca" style="height:16px"></span></span>${b('ok')}</div>`;
+const cvr=r=>`<div class="gh">工作筆記的畫布<span title="新增畫布" style="display:flex">${k('plus')}</span></div>${['專案規劃','會議紀錄'].map((n,i)=>n===r?rn(n):row('map',n,ic('pen','trash'),i?'':'on')).join('')}`;
+const fl=`<div class="gh">最近的檔案</div>${['工作筆記','讀書筆記','旅行','會議記錄','採購清單'].map((n,i)=>row('file',n,'',i?'':'on')).join('')}`,cvs=cvr(),lay=`${row('lm','心智圖','使用中','on')}${row('lg','邏輯圖')}`;
+const F=[['2. 選取節點，動作出現在節點旁邊','動作列浮在上方並避開子節點；新增子節點與同層節點在「⋯」裡。按「節點置中」後選取的節點移到畫面中央，按「畫面置中」後中心主題移到中央，仍為選取',base()+map(600,350,1,'需求')+`<div class="p" style="left:765px;top:140px;transform:translateX(-50%)">${b('pen','編輯')}${b('pal','樣式')}${b('tag','標籤')}${b('rel','關聯線')}${b('fold','收合')}${b('more')}</div>`],
+['3. 編輯節點','面板可固定在右、左、下或浮動；編輯中動作列仍在節點旁邊，點其他節點時面板直接換成該節點。輸入框排在縮放按鈕右邊',base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+panel('right:16px;top:74px;bottom:16px;width:440px','訪談',nodeA,nodeB)],
+['4. 整張心智圖的 Markdown：面板浮動','和編輯節點是同一個面板，位置可以選擇',base({md:1})+map(360,350,.95)+panel('right:40px;top:92px;height:540px;width:470px','專案規劃（整張）',D,DR,0,1)],
+['5. 一個輸入框找到所有東西','清單從輸入框往上展開；查到的節點變亮，其他變淡，按 ↑／↓ 時畫布移到該節點',base({nocmd:1})+find(map(840,226,.8),H)+flist('left:340px;bottom:72px;width:520px',[['收合動畫','專案規劃 / 開發'],['收合規則','專案規劃 / 需求'],['測試收合','專案規劃 / 上線']])+sbar('left:340px;bottom:16px;width:520px',1)],
+['6. 檔案與畫布收在左上角','按名稱旁的箭頭展開，用來切換檔案與畫布；畫布可以改名與刪除，最近的檔案只用來切換',base({f:1})+map(690,350,.9)+`<div class="pan" style="left:16px;top:72px;width:500px"><div class="two"><div style="padding:8px;border-right:1px solid var(--line)">${fl}</div><div style="padding:8px">${cvs}</div></div></div>`]];
+B.innerHTML=F.map(([c,u,h])=>`<div><p class="cap">${c}</p><p class="sub">${u}</p><div class="f">${h}</div></div>`).join('');
+const mtop=(o={})=>`${cbar(o,1)}<div class="p" style="left:12px;top:14px">${b('gear','',o.g?'on':'')}${s}${crumb(o,1)}${b('lm','',o.v?'on':'')}</div><div class="p" style="right:12px;top:14px">${b('undo')}${b('redo')}${b('md')}</div>`;
+/** 手機編輯面板：bot 為鍵盤高度，all 為整張心智圖的 Markdown */
+const medit=(bot=0,q='type',all,o)=>`<div class="pan" style="inset:0 0 ${bot}px;border:0;border-radius:0"><div class="hd eh"><b>${all?'專案規劃（整張）':'訪談'}</b>${tx('上一步','下一步')}${dd('原始碼',o==='mo')}${b('','完成','pri')}</div>${extop(o,1)}<div class="two"><div class="src" style="border:0;font-size:16px">${all||edit(q)[0]}</div></div>${exbot(o,1)}${abr(q,o,1,all)}</div>`;
+const M=[['8. 手機：選取節點','輸入框換成這個節點的動作',mtop()+map(105,360,1,'需求',1)+`<div class="p bar" style="left:12px;right:12px;bottom:18px">${[['pen','編輯','on'],['plus','子節點'],['plus','同層'],['pal','樣式'],['fold','收合'],['more','更多']].map(x=>b(...x)).join('')}</div>`]];
+B.insertAdjacentHTML('beforeend',`<div class="mob">${M.map(([c,u,h])=>`<div><p class="cap">${c}</p><p class="sub">${u}</p><div class="f m">${h}</div></div>`).join('')}</div>`);
+Object.assign(P,{copy:'M9 9h11v11H9zM5 15H4V4h11v1',cut:'M6 4l12 14M18 4 6 18M6 18a2 2 0 1 0 .01 0M18 18a2 2 0 1 0 .01 0',paste:'M6 5h12v16H6zM9 3h6v4H9z',up:'M12 20V5M6 11l6-6 6 6',dn:'M12 4v15M6 13l6 6 6-6',mv:'M4 12h14M13 6l6 6-6 6M4 5v14',wid:'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3',auto:'M4 6h16M4 12h10M4 18h7',set:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4'});
+const X=[['節點',[['plus','子節點','Tab'],['plus','同層','Enter'],['trash','刪除','Delete']]],['移動節點',[['mv','搬到…','Alt+M'],['up','上移','Alt+↑'],['dn','下移','Alt+↓']]],['剪貼簿',[['copy','複製','Ctrl+C'],['cut','剪下','Ctrl+X'],['paste','貼上','Ctrl+V']]],['插入內容',[['sig','公式'],['img','圖片']]],['外觀',[['wid','統一寬度','Alt+W'],['auto','恢復自動寬度']]],['收合與備註',[['fold','收合子節點及其備註'],['fold','收合全部子節點及其備註'],['note','顯示／隱藏備註']]]];
+const col=g=>`<div>${g.map(([n,l])=>`<div class="gp">${n}</div>${l.map(([i,t,e])=>row(i,t,e||'')).join('')}`).join('')}</div>`,cat=(g,drag)=>g.map(([n,l])=>`<div class="ct"><span class="mu">${n}</span><div>${l.map(([i,t])=>b(i,t,drag&&t==='刪除'?'gone':'')).join('')}</div></div>`).join('');
+const G=[['10. 按「⋯」','依類別列出沒有放在工具列上的動作，最下面是「編輯工具列」',base()+map(600,350,1,'需求')+`<div class="p" style="left:765px;top:140px;transform:translateX(-50%)">${b('pen','編輯')}${b('pal','樣式')}${b('tag','標籤')}${b('rel','關聯線')}${b('fold','收合')}${b('more','','on')}</div><div class="pan fl" style="left:566px;top:192px;width:480px;padding:8px"><div class="gd">${col([X[0],X[1],X[3]])}${col([X[2],X[4],X[5]])}</div><div style="border-top:1px solid var(--line);margin:6px 0"></div>${row('set','編輯工具列')}</div>`],
+['11. 編輯工具列','工具列留在原位；拖進來加入、左右拖曳換位置、拖出去移除；這時按按鈕不會執行動作',base()+map(600,350,1,'需求')+`<div class="dim"></div><div class="p ed" style="left:765px;top:140px;transform:translateX(-50%)">${b('pen','編輯')}<span class="slot"></span>${b('pal','樣式')}${b('tag','標籤')}${b('rel','關聯線')}${b('fold','收合')}<span class="b i" style="color:#a8a59c">${k('more')}</span>${s}${b('','完成','pri')}</div><div class="drag b" style="left:573px;top:162px">${k('trash')}刪除</div><div class="pan" style="left:430px;top:212px;width:670px"><div class="gp" style="padding:12px 14px 0">可以加入的動作　拖到上方工具列加入；從工具列拖出來就是移除</div><div class="tr">${cat(X,1)}</div></div>`]];
+const Y=[['節點',[['trash','刪除']]],['移動節點',[['mv','搬到…'],['up','上移'],['dn','下移']]],['剪貼簿',[['copy','複製'],['cut','剪下'],['paste','貼上']]],['插入內容',[['sig','公式'],['img','圖片'],['rel','關聯線'],['tag','標籤']]],['外觀',[['wid','統一寬度'],['auto','自動寬度']]],['收合與備註',[['fold','子節點備註'],['fold','全部子節點'],['note','備註']]]];
+const mb=[['pen','編輯'],['plus','子節點'],['plus','同層'],['pal','樣式'],['fold','收合']].map(x=>b(...x));
+const W=[['12. 手機：按「更多」','其餘動作依類別從底部展開，最下面是「編輯工具列」',mtop()+map(105,236,.9,'需求',1)+`<div class="pan" style="left:12px;right:12px;bottom:92px"><div class="tg">${cat(Y)}</div><div style="border-top:1px solid var(--line);padding:6px">${row('set','編輯工具列')}</div></div><div class="p bar" style="left:12px;right:12px;bottom:18px">${mb.join('')}${b('more','更多','on')}</div>`],
+['13. 手機：編輯工具列','按住動作後拖到底部的工具列；拖出去就是移除',mtop()+map(105,236,.9,'需求',1)+`<div class="dim"></div><div class="pan" style="left:12px;right:12px;bottom:92px"><div class="hd"><b>編輯工具列</b>${b('','完成','pri')}</div><div class="gp">拖到下方加入；從下方拖出來就是移除</div><div class="tg">${cat(Y,1)}</div></div><div class="p bar ed" style="left:12px;right:12px;bottom:18px">${mb[0]}<span class="slot"></span>${mb.slice(1).join('')}<span class="b" style="color:#a8a59c">${k('more')}更多</span></div><div class="drag b" style="left:58px;bottom:44px">${k('trash')}刪除</div>`]];
+const cell=(c,u,h,m)=>`<div${m?' style="width:480px"':''}><p class="cap">${c}</p><p class="sub">${u}</p><div class="f ${m}">${h}</div></div>`;
+B.insertAdjacentHTML('beforeend',G.map(x=>cell(...x,'')).join('')+`<div class="mob">${W.map(x=>cell(...x,'m')).join('')}</div>`);
+const S=[['15. 手機：搜尋清單展開','清單從底部的輸入框往上展開',mtop()+find(map(-14,240,1,'',1),HM)+flist('left:12px;right:12px;bottom:78px',[['收合規則','專案規劃 / 需求'],['收合動畫','專案規劃 / 設計']])+sbar('left:12px;right:12px;bottom:18px',1,2,1)],
+['16. 手機：搜尋清單收合','只剩輸入框，按 ‹ › 換到下一個節點',mtop()+find(map(-14,470,1,'',1),HM)+sbar('left:12px;right:12px;bottom:18px',0,2,1)]];
+B.insertAdjacentHTML('beforeend',cell('14. 搜尋清單收合','只剩輸入框，查到的節點不會被擋住；按 ‹ › 或 Enter 換到下一個節點',base({nocmd:1})+find(map(840,456,.8),H)+sbar('left:340px;bottom:16px;width:520px',0,3),'')+`<div class="mob">${S.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 所有檔案：[類型, 名稱, 時間, 釘選]；d 展開的資料夾、c 收合的資料夾、i 資料夾內的檔案、f 不放資料夾的檔案 */
+const FL=[['d','工作','今天',1],['i','工作筆記','今天'],['i','會議記錄','昨天'],['c','舊資料','12/3'],['f','讀書筆記','昨天',1],['f','旅行','週一'],['f','採購清單','12/20'],['f','健身計畫','12/18']];
+/** 每一列左邊固定有勾選框；y 為勾選的名稱 */
+const files=(...y)=>`<div class="ls">${FL.map(([g,n,tm,p])=>`<div class="row ${g==='i'?'in':''} ${y.includes(n)?'on':''}"><span class="ck ${y.includes(n)?'y':''}">${y.includes(n)?k('ok'):''}</span>${k('if'.includes(g)?'file':'dir')}${n}${p?`<span class="pin">${k('pin')}</span>`:''}<span class="e">${tm}${'if'.includes(g)?'':k(g==='d'?'down':'nx')}</span></div>`).join('')}</div>`;
+const tools2=m=>`${b('flt',m?'':'篩選與排序')}${b('here',m?'':'只顯示目前資料夾')}`;
+const FA=[['pen','改名'],['pin','釘選'],['dir','移動'],['img','匯出'],['trash','刪除']],DA=[['pen','改名'],['pal','顏色'],['pin','取消釘選'],['img','匯出'],['trash','刪除']],MA=[['dir','移動']];
+/** 勾選後從底部出現的動作列 */
+const sel=(n,a)=>`<div class="p" style="left:50%;bottom:20px;transform:translateX(-50%);height:52px;padding:4px 8px"><span style="padding:0 10px;white-space:nowrap">${n}</span>${s}${a.map(x=>b(...x)).join('')}${s}${b('x')}</div>`;
+const selm=(n,a)=>`<div class="pan" style="left:12px;right:12px;bottom:18px;border-radius:12px"><div style="display:flex;align-items:center;padding:2px 4px 0 14px"><span style="flex:1">${n}</span>${b('x')}</div><div class="bar" style="display:flex;padding:0 4px 4px">${a.map(x=>b(...x)).join('')}</div></div>`;
+const all=(h,...y)=>`<div class="pg"><div class="top">${b('back')}<b>所有檔案</b>${tools2()}${s}${b('plus','新增檔案')}${b('dirp','新增資料夾')}${b('img','匯入檔案')}</div>${files(...y)}</div>${h}`;
+const allm=(h,...y)=>`<div class="pg mm"><div class="top">${b('back')}<b>所有檔案</b>${tools2(1)}</div>${files(...y)}</div>${h||`<div class="p bar" style="left:12px;right:12px;bottom:18px">${b('plus','新增檔案')+b('dirp','新增資料夾')+b('img','匯入檔案')}</div>`}`;
+const Q=[['17. 所有檔案','點名稱開啟檔案，點左邊的勾選框選取；每一列沒有「⋯」',all('')],
+['43. 所有檔案：選取多個檔案','繼續勾選其他檔案，底部只留下可以一起做的動作；按「移動」選擇資料夾',all(sel('已選 3 個',MA)+`<div class="pan" style="left:520px;bottom:80px;width:200px;padding:8px">${row('file','不放資料夾')}${row('dir','工作','','on')}${row('dir','舊資料')}</div>`,'會議記錄','旅行','採購清單')],
+['44. 所有檔案：選取資料夾','和檔案相同，動作換成資料夾的動作；按「匯出」再選擇格式',all(sel('工作',DA)+`<div class="pan" style="left:640px;bottom:80px;width:200px;padding:8px">${row('img','zip','','on')}${row('md','Markdown zip')}</div>`,'工作')]];
+const mq=`<div class="p" style="left:12px;right:12px;bottom:18px;height:52px">${b('search','<span class="mu">搜尋，或輸入動作</span>')}</div>`;
+const R=[['19. 手機：檔案與畫布','按名稱旁的箭頭展開，畫布在上、檔案在下',mtop({f:1})+map(105,480,1,'',1)+`<div class="pan" style="left:12px;right:12px;top:68px;padding:8px">${cvs}<div style="border-top:1px solid var(--line);margin:6px 0 0"></div>${fl}</div>`+mq],
+['20. 手機：所有檔案','和電腦相同，新增與匯入在底部',allm('')],['21. 手機：選取一個檔案','勾選後，底部換成這個檔案的動作',allm(selm('旅行',FA),'旅行')]];
+B.insertAdjacentHTML('beforeend',Q.map(x=>cell(...x,'')).join('')+`<div class="mob">${R.map(x=>cell(...x,'m')).join('')}</div>`);
+const gm=`${row('plus','新增檔案')}${row('img','匯入檔案')}${row('dir','所有檔案',k('nx'))}`;
+P.user='M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-4 3-6 8-6s8 2 8 6';
+/** 齒輪選單：上面是檔案，下面是設定與帳號；u 為帳號那一列 */
+const gmu=u=>`${gm}<div style="border-top:1px solid var(--line);margin:6px 0"></div>${row('set','設定')}${u}`;
+const acct=`<div class="row on"><span style="width:22px;height:22px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-size:11px;flex:none">王</span>王小明<span class="e">${k('nx')}</span></div>`;
+const apop=(x,y)=>`<div class="pan" style="left:${x}px;top:${y}px;width:150px;padding:6px;z-index:6"><div class="row">切換帳號</div><div class="row">登出</div></div>`;
+const mgear=u=>mtop({g:1})+map(105,360,1,'',1)+`<div class="pan" style="left:12px;top:68px;width:220px;padding:8px">${gmu(u)}</div>`+mq;
+B.insertAdjacentHTML('beforeend',cell('22. 按齒輪，再按帳號','「設定」與帳號是兩個項目；按帳號彈出選單，選擇「切換帳號」或「登出」',base({g:1})+map(600,350,1)+`<div class="pan" style="left:16px;top:72px;width:220px;padding:8px">${gmu(acct)}</div>`+apop(242,253),'')+cell('23. 手機：按齒輪，再按帳號','選單彈出在帳號下方',mgear(acct)+apop(82,302),'m'));
+B.insertAdjacentHTML('beforeend',cell('24. 切換心智圖／邏輯圖','平常只顯示目前版面的圖示，按下才列出兩種版面',base({v:1})+map(600,350,1)+`<div class="pan" style="left:270px;top:72px;width:200px;padding:8px">${lay}</div>`,'')+cell('25. 手機：切換心智圖／邏輯圖','和電腦相同',mtop({v:1})+map(105,360,1,'',1)+`<div class="pan" style="left:164px;top:68px;width:196px;padding:8px">${lay}</div>`+mq,'m'));
+const LC=['#ffffff','#fed7d7','#feebc8','#fefcbf','#c6f6d5','#bee3f8','#e9d8fd','#2d3748'],DC=['#1a202c','#e53e3e','#dd6b20','#b7791f','#38a169','#3182ce','#805ad5','#ffffff'];
+const sr=(n,h)=>`<div class="sr"><span class="mu">${n}</span>${h}</div>`,seg=(l,y)=>`<span class="sg">${l.map((x,i)=>`<span class="${i===y?'y':''}">${x}</span>`).join('')}</span>`;
+/** 樣式依節點的部位分組；每一項直接畫出套用後的樣子，第一個都是「預設」 */
+const vr=(n,h)=>`<div class="vr"><span class="mu">${n}</span>${h}</div>`,th=(l,y)=>l.map((x,i)=>`<span class="th ${i===y?'y':''}">${x}</span>`).join('');
+const vs=(c,y)=>`<span class="sw no ${y<0?'y':''}" title="預設"></span>`+c.map((x,i)=>`<span class="sw ${i===y?'y':''}" style="background:${x}"></span>`).join('')+`<span class="sw" title="自訂">${k('plus')}</span>`;
+const ln=(w,d='solid')=>`<i style="border-top:${w}px ${d} currentColor"></i>`,shp=(r,o='')=>`<i style="height:18px;border:1.8px solid currentColor;border-radius:${r};${o}"></i>`;
+Object.assign(P,{al:'M4 6h16M4 12h9M4 18h12',ac:'M4 6h16M8 12h8M6 18h12',ar:'M4 6h16M11 12h9M8 18h12',txt:'M5 6V4h14v2M12 4v16M9 20h6',bgc:'M4 4h16v16H4zM4 14 14 4M4 20 20 4M10 20 20 10',brd:'M4 4h16v16H4zM8 8h8v8H8z',shp:'M3 8h11v11H3zM14 14a6 6 0 1 0-5-6',ae:'M4 12h15M14 7l5 5-5 5',as:'M20 12H5M10 7l-5 5 5 5',ab:'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4'});
+const lns=y=>vr('線型',th([ln(2),ln(2,'dashed'),ln(2,'dotted')],y));
+const SG={文字:vr('顏色',vs(DC,-1))+vr('大小',th(['預設',...[12,14,16,20,24].map(x=>`<span style="font-size:${x*.8}px">${x}</span>`)],0))+vr('對齊',th(['預設',k('al'),k('ac'),k('ar')],0)),
+背景:vr('顏色',vs(LC,5)),框線:vr('顏色',vs(DC,5))+vr('粗細',th(['預設','無',ln(1),ln(2),ln(3)],3))+lns(0),
+形狀:vr('外形',th([shp('6px'),shp('0'),shp('50%'),shp('0','border-width:0 0 1.8px')],0))+vr('寬度',`<span class="bt">統一寬度</span><span class="bt" style="color:#a8a59c">恢復自動寬度</span>`)};
+const vt=(on,r='')=>`<div class="vt">${[['txt','文字'],['bgc','背景'],['brd','框線'],['shp','形狀']].map(([i,n])=>b(i,n,n===on?'on':'')).join('')}<span class="r">${r}</span></div>`;
+const RL=vr('箭頭',th(['無',k('ae'),k('as'),k('ab')],1))+vr('顏色',vs(DC,5))+lns(1)+`<div class="vr"><span class="mu">彎度</span><span class="bt" style="color:#a8a59c">重設彎度</span></div>`;
+const rhd=r=>`<div class="vt"><b style="padding-left:10px">關聯線</b><span class="r">${r}</span></div>`;
+const chip=(t,c)=>`<span class="cp" style="background:${c}">${t}</span>`,mst=(on)=>`<div class="pan sheet nh">${vt(on,b('','完成','pri')).replace(/<\/svg>(文字|背景|框線|形狀)/g,'</svg>$1')}<div style="height:146px;padding-top:4px">${SG[on]}</div></div>`;
+/** 標籤膠囊：on 為已貼在節點上（填色加勾），否則只有外框 */
+const tgl=(t,c,on)=>`<span class="cp ${on?'':'of'}" style="--c:${c};background:${c}">${on?k('ok'):''}${t}</span>`;
+const typ=q=>`<span class="ti"><span class="ca"></span>${q||'輸入或點選'}</span>`;
+const cloud=`<div class="gp">狀態</div><div class="tc">${tgl('待辦',DC[1],1)}${tgl('進行中',DC[3])}${tgl('完成',DC[4])}</div><div class="gp">一般</div><div class="tc">${tgl('重要',DC[2],1)}${tgl('訪談',DC[5])}${tgl('會議',DC[6])}</div>`;
+const tb=on=>abar(465,140,on);
+const look=(h,t)=>(t&&t!==1?h.replace(/left:465px(;top:\d+px;[^>]*>需求<)/,'left:436px$1'):h).replace('">需求</div>',t?`;text-align:center;z-index:4">需求<br><span style="display:inline-flex;gap:5px;align-items:center;margin-top:5px">${chip('待辦',DC[1])}${chip('重要',DC[2])}${t===1?'':t}</span></div>`:';background:#bee3f8;border-color:#3182ce">需求</div>');
+const U=[['26. 樣式：節點旁邊','依部位分成文字、背景、框線、形狀，一次只顯示一組；每個選項直接畫出套用後的樣子',base()+look(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;width:424px;padding-bottom:6px">${vt('框線',b('dock')+b('x'))}${SG.框線}</div>`],
+['27. 標籤：直接在節點上貼','沒有面板；節點上出現輸入位置，下方列出用過的標籤，點一下貼上，再點一下拿掉',base()+look(map(300,350,1,'需求'),typ())+tb('標籤')+`<div class="pan" style="left:330px;top:308px;width:290px;padding-top:4px">${cloud}<div style="border-top:1px solid var(--line);padding:4px">${row('set','整理標籤',k('nx'))}</div></div>`]];
+const V=[['28. 手機：樣式','底部換成樣式，高度固定，上方看得到節點套用後的樣子',mtop()+look(map(105,330,1,'需求',1))+mst('框線')],['29. 手機：標籤','底部動作換成標籤，點一下貼上、再點一下拿掉；要輸入新名稱才按輸入框',mtop()+look(map(105,300,1,'需求',1),1)+`<div class="pan" style="left:12px;right:12px;bottom:18px;padding-top:4px">${cloud}<div style="display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px"><span class="inp">輸入標籤名稱</span>${b('set')}${b('','完成','pri')}</div></div>`]];
+B.insertAdjacentHTML('beforeend',U.map(x=>cell(...x,'')).join('')+`<div class="mob">${V.map(x=>cell(...x,'m')).join('')}</div>`);
+const kb=`<div class="kb">${['ㄅㄉㄓㄚㄞㄢㄦ','ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ','ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ'].map(r=>`<div>${[...r].map(c=>`<span>${c}</span>`).join('')}</div>`).join('')}<div><span class="g">123</span>${[...'ㄈㄌㄏㄒㄖㄙㄩ'].map(c=>`<span>${c}</span>`).join('')}<span class="g">⌫</span></div><div><span class="w">空格</span><span class="g" style="max-width:88px;flex:2">換行</span></div></div>`;
+const Z=[['30. 手機：編輯節點','面板佔滿畫面，按「完成」回到心智圖。標題列留在最上方，動作貼在鍵盤上方，內容在中間捲動；鍵盤收起時，動作移到畫面最下方',medit(290)+kb]];
+B.insertAdjacentHTML('beforeend',`<div class="mob">${Z.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 標籤的其餘畫面 */
+const clm=(n,l,o={})=>`<div class="cl ${o.to?'to':''}" style="${o.w||''}"><div class="h2">${n}${b('pal','外觀')}</div><div class="l">${l.map(([t,c])=>chip(t,c)).join('')}</div><div class="ad">＋ 新增標籤</div></div>`;
+const c1=[['待辦',DC[1]],['進行中',DC[3]],['完成',DC[4]]],c2=[['重要',DC[2]],['會議',DC[6]]];
+const edt=`<div style="padding:12px 12px 4px"><span class="inp" style="color:var(--ink)">會議<span class="ca"></span></span></div><div style="display:flex;gap:9px;padding:10px 14px">${DC.map((x,i)=>`<span class="sw ${i===6?'y':''}" style="background:${x}"></span>`).join('')}<span class="sw">${k('plus')}</span></div><div style="border-top:1px solid var(--line);padding:4px;color:#c92a2a">${row('trash','刪除標籤')}</div>`;
+/** 十個位置：直接在範例節點上點選，y 為目前選的位置 */
+const PO=[[0,-76],[0,-56],[0,-36],[0,36],[0,56],[0,76],[-72,0],[72,0],[-138,0],[138,0]];
+const stage=(w,h)=>`<div class="stg" style="${w?`width:${w}px`:''};height:${h}px"><div class="nd">需求</div>${PO.map(([x,y],i)=>`<span class="ps ${i===4?'y':''}" style="left:calc(50% + ${x}px);top:calc(50% + ${y}px)">${i===4?chip('待辦',DC[1]):''}</span>`).join('')}</div>`;
+const opt=sr('對齊',seg(['靠左','置中','靠右'],1))+sr('形狀',seg(['同節點','圓角','直角','橢圓','底線'],3))+sr('框線粗細',seg(['無','1px','2px','3px'],0))+sr('框線線型',seg(['實線','虛線','點線'],0))+sr('填色',seg(['填滿','只有框與字'],0))+sr('字級',seg([12,14,16,20,24],0));
+/** 整理標籤與類型的外觀：右上角的上一步／下一步，只退回打開後的修改（#586） */
+const ur=`<span style="display:flex;gap:4px;margin-left:auto">${b('undo')}<span style="display:flex;opacity:.35">${b('redo')}</span></span>`;
+const ptop=(t,r='',m)=>`<div class="pg ${m?'mm':''}"><div class="top">${b('back')}<b>${t}</b>${r}</div>`;
+const T1=[['36. 標籤：輸入名稱','邊輸入邊篩選；沒有相同名稱時按 Enter 新增並貼上',base()+look(map(300,350,1,'需求'),`<span class="ti" style="color:var(--ink)">訪<span class="ca" style="margin:0 0 0 1px"></span></span>`)+tb('標籤')+`<div class="pan" style="left:330px;top:308px;width:290px;padding:6px"><div class="row on">${k('plus')}新增「訪」<span class="e">Enter</span></div><div class="gp">符合的標籤</div><div class="tc" style="padding-bottom:8px">${tgl('訪談',DC[5])}</div></div>`],
+['37. 整理標籤','整頁，一個類型一欄；把標籤拖到另一欄就是換類型，點標籤可以改名、換顏色、刪除。右上角可以退回打開這一頁之後的修改，不能用時變淡',ptop('整理標籤',ur+b('plus','新增類型'))+`<div class="cls">${clm('狀態',c1,{to:1})}${clm('一般',c2)}${clm('人員',[['小安',DC[5]]])}</div></div><div class="drag" style="left:150px;top:196px;border:0;border-radius:14px;box-shadow:0 8px 20px #1f1e1c40">${`<span class="cp" style="background:${DC[5]};font-size:13px;padding:7px 11px;border-radius:14px">訪談</span>`}</div><div class="pan" style="left:306px;top:222px;width:300px">${edt}</div>`],
+['38. 類型的外觀','按欄位上的「外觀」；直接在範例節點上點虛線位置，標籤就移到那裡',ptop('狀態的外觀',ur+b('','設為預設類型')+b('trash','刪除類型'))+`<div style="display:flex;gap:28px;padding:32px 40px">${stage(620,420)}<div style="width:430px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 0;align-self:flex-start">${opt}</div></div></div>`]];
+const T2=[['39. 手機：整理標籤','類型上下排列；按住標籤拖到另一個類型，點標籤可以改名、換顏色、刪除',ptop('整理標籤',ur+b('plus','類型'),1)+`<div style="display:grid;gap:12px;padding:12px">${[['狀態',c1],['一般',[...c2,['訪談',DC[5]]]],['人員',[['小安',DC[5]]]]].map(([n,l])=>clm(n,l,{w:'width:auto'}).replace('class="l"','class="l" style="display:flex;flex-wrap:wrap"')).join('')}</div></div>`],
+['40. 手機：類型的外觀','範例節點固定在上方，選項在下方',ptop('狀態的外觀',ur+b('more'),1)+`<div style="padding:12px">${stage(0,250)}</div><div style="background:#fff;border-top:1px solid var(--line);flex:1;padding-top:8px">${opt}</div></div>`]];
+B.insertAdjacentHTML('beforeend',T1.map(x=>cell(...x,'')).join('')+`<div class="mob">${T2.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 樣式的其餘畫面：固定在右側、位置選單、和編輯面板同時顯示、關聯線 */
+const EP='right:16px;top:74px;bottom:16px;width:440px',SW='width:424px;padding-bottom:6px';
+const esty=`<div class="pan cmp" style="${EP}"><div class="hd"><b>樣式</b>${b('dock','','on')}${b('x')}</div>${['文字','背景','框線','形狀'].map(n=>`<div class="vh">${n}</div>${SG[n]}`).join('')}</div>`;
+const pos=`<div class="pan" style="left:944px;top:184px;width:190px;padding:6px;z-index:6">${row('map','節點旁邊','','on')}${row('dock','固定在右側')}</div>`;
+const rline=(x1,y1,x2,y2,c)=>`<svg class="w" style="z-index:2"><path d="M${x1} ${y1}C${x1+c} ${y1} ${x2+c} ${y2} ${x2} ${y2}" stroke="#3182ce" stroke-width="3.5" stroke-dasharray="8 6" fill="none"/><path d="M${x2+13} ${y2-8}L${x2+1} ${y2}L${x2+13} ${y2+8}" stroke="#3182ce" stroke-width="3.5" fill="none"/></svg>`;
+/** 選取的關聯線：rh 為兩端的把手，rbar 為線旁邊的動作列，mrbar 為手機底部的動作 */
+const rh=(x1,y1,x2,y2,d)=>`<svg class="w" style="z-index:2">${[[x1,y1],[x2,y2]].map(([x,y])=>`<path d="M${x} ${y}H${x+d}" stroke="#3b5bdb" stroke-width="1.2"/><circle cx="${x+d}" cy="${y}" r="7" fill="#fff" stroke="#3b5bdb" stroke-width="2.5"/>`).join('')}</svg>`;
+const RA=[['pen','編輯文字'],['pal','樣式'],['trash','刪除']],dsel=rline(626,217,626,407,95)+rh(626,217,626,407,62),msel=rline(301,210,301,390,50)+rh(301,210,301,390,36);
+const rbar=on=>`<div class="p" style="left:716px;top:289px">${RA.map(([i,n])=>b(i,n,n===on?'on':'')).join('')}</div>`;
+const mrbar=()=>`<div class="p bar" style="left:12px;right:12px;bottom:18px">${RA.map(x=>b(...x)).join('')}</div>`;
+const V1=[['32. 樣式：固定在右側','四組一次列出；點其他節點時面板不動，只換成該節點，適合連續設定很多節點',base({ed:1})+look(map(300,350,1,'需求'))+tb('樣式')+esty],
+['33. 選擇樣式的位置','按樣式面板上的位置按鈕，在「節點旁邊」與「固定在右側」之間選擇；選過的位置會記住',base()+look(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;${SW}">${vt('框線',b('dock','','on')+b('x'))}${SG.框線}</div>`+pos],
+['34. 編輯中按「樣式」：節點旁邊','從節點的動作列開啟，兩個面板同時顯示；關掉樣式不會結束編輯',base({ed:1})+map(295,525,.8,'訪談')+abar(490,328,'編輯','樣式')+panel(EP,'訪談',nodeA,nodeB)+`<div class="pan" style="left:290px;top:74px;${SW}">${vt('文字',b('dock')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div>${SG.文字}</div>`],
+['42. 編輯中按「樣式」：固定在右側','編輯面板也在右側時，上下排列',base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯','樣式')+panel('right:16px;top:74px;height:356px;width:440px','訪談',nodeA,nodeB)+`<div class="pan" style="right:16px;bottom:16px;height:248px;width:440px">${vt('文字',b('dock','','on')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div><div style="padding-top:4px">${SG.文字}</div></div>`],
+['35. 選取關聯線，按「樣式」','動作列出現在線的旁邊；線的兩端出現把手，拖曳可以調整彎度。樣式開在動作列下方，同樣可以固定在右側',base()+map(300,350,1)+dsel+'<i class="rs"></i>'+rbar('樣式')+`<div class="pan" style="left:716px;top:345px;width:424px;padding-bottom:6px">${rhd(b('dock')+b('x'))}${RL}</div>`]];
+B.insertAdjacentHTML('beforeend',V1.map(x=>cell(...x,'')).join('')+`<div class="mob">${cell('57. 手機：選取關聯線','輸入框換成這條線的動作',mtop()+map(75,300,1,'',1)+msel+mrbar(),'m')}${cell('41. 手機：關聯線的樣式','底部的動作換成樣式，按「完成」回到動作列',mtop()+map(75,300,1,'',1)+msel+`<div class="pan sheet nh">${rhd(b('','完成','pri'))}<div style="padding-top:4px">${RL}</div></div>`,'m')}</div>`);
+B.insertAdjacentHTML('beforeend',cell('45. 直接修改檔名與畫布名稱','點左上角的檔名或畫布名就能修改；按 Enter 或點其他地方完成，按 Esc 取消',base({r:'c'})+map(600,350,1),'')+`<div class="mob">${cell('47. 手機：直接修改畫布名稱','點左上角的名稱修改，鍵盤跳出；按「換行」完成',mtop({r:'c'})+map(105,270,1,'',1)+kb,'m')}</div>`);
+B.insertAdjacentHTML('beforeend',cell('48. 在展開的清單修改畫布名稱','按筆後在原位修改，按 Enter 或勾完成，按 Esc 取消；不會切換到該畫布，清單保持開啟',base({f:1})+map(690,350,.9)+`<div class="pan" style="left:16px;top:72px;width:500px"><div class="two"><div style="padding:8px;border-right:1px solid var(--line)">${fl}</div><div style="padding:8px">${cvr('會議紀錄')}</div></div></div>`,''));
+const tg=(y=1)=>`<span style="width:40px;height:24px;border-radius:12px;background:${y?'var(--g)':'#cfccc4'};display:block;position:relative"><i style="position:absolute;${y?'right':'left'}:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff"></i></span>`;
+const li=(a,v)=>`<div style="display:flex;align-items:center;min-height:46px;gap:12px;border-top:1px solid var(--line);padding:6px 16px"><span style="flex:none">${a}</span><span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${v}</span></div>`;
+const bt=v=>`<span class="bt">${v}</span>`,sec=(t,h)=>`<div style="font-weight:700;margin:20px 0 8px">${t}</div><div style="background:#fff;border:1px solid var(--line);border-top:0;border-radius:12px;overflow:hidden">${h}</div>`;
+const sv=m=>sec('畫面',li('動畫效果',tg())+li('動畫延遲時間',bt('0 ms'))+li('動畫時間',bt('200 ms'))+li('聚焦節點的畫面移動',m?bt('超出畫面才移動 ▾'):seg(['置中','超出畫面才移動','不移動'],1))+li('進入編輯時縮放',tg())+li('縮放比例',bt('100%'))+(m?'':li('進入編輯時的焦點',seg(['編輯面板','節點'],0)))+li('換行自動編號：節點',tg())+li('換行自動編號：編輯面板',tg())+li('換行自動編號：關聯線標籤',tg()));
+/** 快捷鍵段（#585）：依小分類由上往下列出，小分類內依情境分區塊 */
+const SC=['節點','選取與檢視','收合','編輯文字','一般'],ky=v=>v?v.split('、').map(x=>bt(x+' <span class="mu">×</span>')).join('')+bt('＋'):'<span class="mu" style="align-self:center">無</span>'+bt('＋');
+const skc=(t,l)=>`<div style="font-weight:700;margin:20px 0 0">快捷鍵 · ${t}</div><div class="mu" style="font-size:13px;margin:10px 0 6px">未編輯（已選取節點）</div><div style="background:#fff;border:1px solid var(--line);border-top:0;border-radius:12px;overflow:hidden">${l.map(([a,v])=>li(a,ky(v))).join('')}</div>`;
+const sk=skc('節點',[['進入編輯','F2、空白鍵'],['新增子節點','Tab'],['新增同層節點','Enter']]);
+const sk2=skc('選取與檢視',[['選取上方節點','↑'],['選取下方節點','↓'],['選取左方節點','←'],['選取右方節點','→'],['搜尋','Ctrl+F'],['切換心智圖／邏輯圖'],['畫面置中'],['節點置中'],['放大'],['縮小'],['依標籤篩選']])+skc('收合',[['收合／展開','Ctrl+/']]);
+const nty=sec('備註類型',li('無類型 <span class="mu">（固定）</span>',bt('樣式'))+li('待辦',bt('樣式')+bt('改名')+bt('刪除'))+li('<span class="mu">輸入名稱</span>',bt('新增')));
+/** a 目前的段落；u 快捷鍵段目前的小分類，電腦一直列出小分類，手機只在快捷鍵段列出 */
+const spg=(a,h,m,u)=>{const c=['畫面','快捷鍵','色票','備註類型'];return ptop('設定','',m)+(m?`<div style="display:flex;gap:6px;padding:12px 12px 0;flex:none">${c.map((t,i)=>`<span class="b ${i===a?'on':''}" style="${i===a?'':'background:#fff;border:1px solid var(--line);'}height:34px">${t}</span>`).join('')}</div>${a===1?`<div style="display:flex;gap:18px;padding:6px 14px 0;flex:none;overflow:hidden;border-bottom:1px solid var(--line)">${SC.map((x,j)=>`<span style="flex:none;padding:8px 2px;border-bottom:2px solid ${j===u?'var(--g)':'transparent'};${j===u?'font-weight:700':'color:var(--mut)'}">${x}</span>`).join('')}</div>`:''}<div style="padding:0 12px;overflow:hidden">${h}</div></div>`:`<div style="display:flex;flex:1;min-height:0;overflow:hidden"><div style="width:220px;padding:16px 12px;flex:none">${c.map((t,i)=>`<div class="row ${i===a&&u===undefined?'on':''}">${t}</div>`+(i===1?SC.map((x,j)=>`<div class="row ${j===u?'on':''}" style="padding-left:28px">${x}</div>`).join(''):'')).join('')}</div><div style="width:680px;padding:0 24px">${h}</div></div></div>`)};
+const ver='<div class="mu" style="text-align:center;font-size:13px;margin:26px 0">a1b2c3d · 2026-12-24 10:30</div>';
+/** 登入畫面維持 main 的樣子 */
+const sign=`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--mut)"><div style="display:flex;align-items:center;gap:8px;font-size:24px;font-weight:700;color:var(--ink)"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#3b5bdb" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 26.5C7.5 24 11.5 23 15.6 23 M13.2 24.6C18 22.4 23.5 23.4 29 26.5 M15.6 23C16.8 20.4 14.4 18.4 15.1 15.4 15.7 12.8 17.6 10.6 20 8.8 M15.2 16.6C13 15.4 10.8 14.4 8.4 13.6 M15.6 13.8C14.6 8.4 18.2 4.8 25 3.6 25.4 9.6 22 12.8 17 13.6 M14.6 16.4C13.2 11.8 9.6 10.2 5 11.4 7 15.2 10.4 17 13.6 16.8"/></svg>Sprout</div><span style="height:44px;display:flex;align-items:center;padding:0 20px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:16px;color:var(--ink)">使用 Google 登入</span><span style="height:44px;display:flex;align-items:center;font-size:16px;text-decoration:underline">免登入使用</span><span style="font-size:13px">免登入時資料只存在這台裝置，不上傳雲端。</span></div>`;
+B.insertAdjacentHTML('beforeend',cell('49. 設定','整頁，所有項目由上往下列出；點左邊的分類或小分類跳到該處。打開時直接到上次看的地方；按箭頭或 Esc 回到打開設定之前的畫面',spg(0,sv()+sk),'')+cell('50. 設定：捲到最下方','最後一段是備註類型，下面是版本資訊',spg(3,nty+ver),'')+`<div class="mob">${cell('51. 手機：設定','分類改為上方一列；按箭頭返回',spg(0,sv(1)+sk,1),'m')}${cell('52. 手機：免登入時按齒輪','帳號的位置改為「使用 Google 登入」；電腦相同',mgear(row('user','使用 Google 登入')),'m')}</div>`+cell('176. 設定：快捷鍵','所有動作由上往下列出，捲動時左邊標示的小分類跟著換',spg(1,sk2,0,1),'')+`<div class="mob">${cell('177. 手機：設定的快捷鍵','到這一段時，分類下方多一列小分類；其他段不顯示',spg(1,sk2,1,1),'m')}</div>`+cell('53. 登入畫面','維持 main 的樣子；登入失敗的訊息在最下方',sign,'')+cell('54. 手機：登入畫面','和電腦相同',sign,'m'));
+/** 整張心智圖的 Markdown（#546） */
+const D2=D+'\n\n<i>##</i> 開發\n\n<i>###</i> 前端\n\n<i>###</i> 同步\n\n<i>##</i> 上線\n\n<i>###</i> 測試',DR2=DR+'<h4>上線</h4><p>測試</p>';
+const mdp=(st,full)=>panel(st,'專案規劃（整張）',D2,DR2,full,1);
+B.insertAdjacentHTML('beforeend',cell('58. Markdown 與心智圖並排','按右上角「Markdown」開啟面板，再按一次關閉，只留下心智圖。「複製」在標題列；編輯單一節點時沒有這個按鈕',base({md:1,ed:1})+map(360,350,.95)+mdp('right:16px;top:74px;bottom:16px;width:440px'),'')+cell('59. 只看 Markdown','按「放大」後面板佔滿畫布，上方兩組按鈕保留；再按一次縮回原本的位置',base({md:1,nocmd:1})+mdp('left:16px;right:16px;top:74px;bottom:16px',1),'')+`<div class="mob">${cell('60. 手機：整張心智圖的 Markdown','按右上角的 Markdown 後佔滿畫面，按「完成」回到心智圖。「複製」固定在底部最右邊，左右滑動時不移走',medit(0,'type',D2),'m')}</div>`);
+/** 在整張的 Markdown 修改（#547）：hl 為選取節點對應的那一行，warn 為無法更新時的原因 */
+const hl=(h,a,c)=>h.replace(a,`<span style="background:var(--soft);border-radius:4px;box-shadow:0 0 0 4px var(--soft)">${c||a}</span>`);
+const EPM='right:16px;top:74px;bottom:16px;width:440px',warn=`<div style="padding:9px 16px;background:#fff5f5;color:#c92a2a;border-bottom:1px solid var(--line);font-size:13px">每張畫布最多 1500 個節點，心智圖維持上一次的結果</div>`;
+B.insertAdjacentHTML('beforeend',cell('61. 整張的 Markdown：點一下節點','面板維持整張，捲到該節點那一行並標示；點兩下或按「編輯」才換成該節點',base({md:1,ed:1})+map(360,350,.95,'配色')+abar(500,512)+panel(EPM,'專案規劃（整張）',hl(D2,'<i>###</i> 配色'),hl(DR2,'配色'),0,1),'')+cell('62. 整張的 Markdown：無法更新','內容是空的或超過 1500 個節點時，心智圖不變，標題列下方顯示原因',base({md:1,ed:1})+map(360,350,.95)+panel(EPM,'專案規劃（整張）',D2,DR2,0,1).replace('<div class="two">',warn+'<div class="two">'),''));
+/** 整張 Markdown 的複製與匯出（#548） */
+B.insertAdjacentHTML('beforeend',cell('64. 所有檔案：匯出檔案','勾選檔案後按「匯出」，再選擇格式；不會切換到該檔案',all(sel('旅行',FA)+`<div class="pan" style="left:640px;bottom:80px;width:200px;padding:8px">${row('img','JSON','','on')}${row('md','Markdown zip')}</div>`,'旅行'),''));
+/** 編輯面板的三種狀態與展開的選項（#563）；打字中見畫面 3、30 */
+const epc=(q,o)=>base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+panel(EP,'訪談',...edit(q),0,0,q,o),emb=(q,o)=>medit(290,q,0,o)+kb;
+const ES=[['66. 編輯：選取文字','底部那一列換成格式動作，放不下時可以左右捲動','sel'],['69. 編輯：展開「轉為…」','在底部那一列上方展開，編輯區變矮','sel','to'],['70. 編輯：游標在備註裡，展開備註類型','底部那一列換成備註的動作；按類型後在上方展開，列出設定中的類型，「待辦」「疑問」為舉例','note','ty'],['71. 編輯：展開顯示模式','在標題列下方展開，內容往下移','type','mo'],['72. 編輯：展開「位置」','和顯示模式相同，只有電腦','type','po']];
+const EM=[['76. 手機：選取文字，展開「轉為…」','鍵盤上方換成格式動作；展開時編輯區變矮，不蓋住文字','sel','to'],['77. 手機：游標在備註裡，展開備註類型','鍵盤上方換成備註的動作；展開時編輯區變矮，不蓋住文字','note','ty'],['78. 手機：展開顯示模式','在標題列下方展開，內容往下移','type','mo']];
+B.insertAdjacentHTML('beforeend',ES.map(([c,u,q,o])=>cell(c,u,epc(q,o),'')).join('')+`<div class="mob">${EM.map(([c,u,q,o])=>cell(c,u,emb(q,o),'m').replace('width:480px','width:420px')).join('')}</div>`);
+/** 點選節點中（#564）：下方中間（手機為底部）的輸入框換成提示與按鈕，節點旁的動作列收起；fin 為統一寬度才有的「完成」 */
+const pick=(t,fin,m)=>`<div class="p" style="${m?'left:12px;right:12px;bottom:18px;height:52px':'left:50%;bottom:16px;transform:translateX(-50%);width:380px'}"><span style="flex:1;padding-left:12px">${t}</span>${b('','取消')}${fin?b('','完成','pri'):''}</div>`;
+const mark=(h,t)=>h.replace(new RegExp(`style="([^"]*)">${t}</div>`),(_,c)=>`style="${c};outline:2px dashed var(--g);outline-offset:3px">${t}</div>`);
+const prev=`<svg class="w"><path d="M936 217C1010 217 1010 407 936 407" stroke="#3b5bdb" stroke-width="2" stroke-dasharray="6 4" fill="none"/></svg>`;
+const PK=[['79. 按「關聯線」後','輸入框換成提示與「取消」，節點旁的動作列收起；虛線跟著滑鼠',base({nocmd:1})+map(600,350,1,'訪談')+prev+pick('點選要連到的節點')],
+['80. 按「搬到…」後','用方向鍵選目標時，目前的目標顯示虛線框',base({nocmd:1})+mark(map(600,350,1,'訪談'),'設計')+pick('點選要搬到的節點')],
+['81. 按「統一寬度」後','點過的節點顯示虛線框，再點一次移出；右邊多「完成」',base({nocmd:1})+mark(mark(map(600,350,1,'訪談'),'規格'),'原型')+pick('點選要統一寬度的節點',1)]];
+const PM=[['82. 手機：關聯線、搬到…','底部的動作換成提示與「取消」；「搬到…」的位置與按鈕相同，文字為「點選要搬到的節點」',mtop()+map(105,360,1,'訪談',1)+pick('點選要連到的節點',0,1)],['84. 手機：統一寬度','右邊多「完成」',mtop()+mark(map(105,360,1,'訪談',1),'原型')+pick('點選要統一寬度的節點',1,1)]];
+B.insertAdjacentHTML('beforeend',PK.map(x=>cell(...x,'')).join('')+`<div class="mob">${PM.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 輸入框的搜尋與標籤篩選（#565）：q5 為輸入框，l5 為往上展開的清單，rl 為符合的關聯線 */
+const q5=(t,o={})=>`<div class="p sb" style="${o.m?`left:12px;right:12px;bottom:${o.bot||18}px`:'left:340px;bottom:16px;width:520px'}">${b('search')}<span class="q">${t||`<span class="ca" style="margin:0 3px 0 0"></span><span class="mu">${o.m?'搜尋，或輸入動作':'搜尋節點、檔案，或輸入動作'}</span>`}</span>${o.c?`<span class="mu">${o.c}</span>${b('pr')}${b('nx')}`:''}${s}${b('tag',(o.m?'':'標籤')+(o.n?` ${o.n}`:''),o.on?'on':'')}${o.list?b('down'):o.cu?b('cu'):''}${b('x')}</div>`;
+const l5=(h,m,st)=>`<div class="pan fl" style="${st||(m?'left:12px;right:12px;bottom:78px':'left:340px;bottom:72px;width:520px')};padding:8px">${h}</div>`;
+const fade=(h,hit,cur)=>h.replace('class="w"','class="w fd"').replace(/class="n ([^"]*)"([^>]*)>([^<]*)</g,(_,c,r,t)=>`class="n ${c} ${hit.includes(t)?'hit'+(t===cur?' cur':''):'fd'}"${r}>${t}<`);
+const rl=(x,y1,y2,w)=>`<svg class="w"><path d="M${x} ${y1}C${x+w} ${y1} ${x+w} ${y2} ${x} ${y2}" stroke="#3b5bdb" stroke-width="2.4" stroke-dasharray="6 4" fill="none"/></svg><span style="position:absolute;left:${x+w*.75}px;top:${(y1+y2)/2}px;transform:translate(-50%,-50%);white-space:nowrap;background:#faf9f7;padding:1px 4px;font-size:12.5px;z-index:2">週五確認</span>`;
+const R5=`<div class="gp">節點</div>${row('map','訪談','備註：週五前整理完','on')}<div class="gp">關聯線</div>${row('rel','週五確認','訪談 → 原型')}`;
+const N5='<div class="row mu">沒有符合的項目</div>';
+const T5=[['重要','#c92a2a',1],['待確認','#b35c00'],['完成','#2b7a3d']].map(([t,c,y])=>`<div class="row"><span class="ck ${y?'y':''}">${y?k('ok'):''}</span><span class="cp" style="background:${c}">${t}</span></div>`).join('');
+const dm=()=>map(840,226,.8),mm=()=>map(75,250,1,'',1);
+const D5=[['85. 備註與關聯線也找得到','符合的是備註時，右邊顯示那段備註；關聯線自成一組，排在節點之後',base({nocmd:1})+fade(dm(),['訪談'],'訪談')+rl(1112,120,272,50)+l5(R5)+q5('週五',{list:1})],
+['86. 標籤篩選','按「標籤」往上展開，可以複選；按鈕顯示勾選的數量',base({nocmd:1})+fade(dm(),['訪談','原型'],'')+l5(T5,0,'left:640px;bottom:72px;width:220px')+q5('',{n:1,on:1})],
+['87. 沒有符合的項目','清單只顯示一行文字，節點與線全部變淡。只有動作或檔案符合時，清單照常列出，節點與線同樣全部變淡',base({nocmd:1})+fade(map(600,350,1),[],'')+l5(N5)+q5('預算',{list:1})],
+['88. 還沒輸入文字','不展開清單，畫布不變',base({nocmd:1})+map(600,350,1)+q5('')]];
+const M5=[['89. 手機：備註與關聯線','和電腦相同',mtop()+fade(mm(),['訪談'],'訪談')+rl(305,160,340,38)+l5(R5,1)+q5('週五',{list:1,m:1})],
+['90. 手機：標籤篩選','標籤只顯示圖示與數量',mtop()+fade(mm(),['訪談','原型'],'')+l5(T5,1)+q5('',{n:1,on:1,m:1})],
+['91. 手機：沒有符合的項目','和電腦相同；只有動作或檔案符合時，清單照常列出',mtop()+fade(mm(),[],'')+l5(N5,1)+q5('預算',{list:1,m:1})],
+['92. 手機：還沒輸入文字','鍵盤跳出，輸入框貼在鍵盤上方',mtop()+mm()+q5('',{m:1,bot:300})+kb]];
+
+const thick=h=>h.replace('stroke-width="2.4"','stroke-width="4.5"');
+const TL=`<div class="gp">節點</div>${row('map','訪談','專案規劃 / 需求','on')}${row('map','原型','專案規劃 / 設計')}`;
+D5.push(['93. 走到關聯線','清單收合後按 ›，走完節點接著走關聯線；總數包含關聯線，目前這條線加粗',base({nocmd:1})+fade(map(600,350,1),['訪談'],'')+'<i class="rs"></i>'+thick(rl(936,217,407,74))+q5('週五',{c:'2 / 2',cu:1})],
+['94. 只勾選標籤的結果','關掉標籤選單後列出符合的節點，沒有動作與檔案',base({nocmd:1})+fade(dm(),['訪談','原型'],'訪談')+l5(TL)+q5('',{n:1,list:1})]);
+M5.push(['96. 手機：走到關聯線','和電腦相同',mtop()+fade(mm(),['訪談'],'')+thick(rl(305,160,340,38))+q5('週五',{c:'2 / 2',cu:1,m:1})],
+['97. 手機：只勾選標籤的結果','和電腦相同',mtop()+fade(mm(),['訪談','原型'],'訪談')+l5(TL,1)+q5('',{n:1,list:1,m:1})]);
+B.insertAdjacentHTML('beforeend',D5.map(x=>cell(...x,'')).join('')+[M5.slice(0,4),M5.slice(4)].map(g=>`<div class="mob">${g.map(x=>cell(...x,'m')).join('')}</div>`).join(''));
+/** 「所有檔案」的小視窗（#566）：在按下的按鈕旁邊展開，手機從底部展開；刪除確認在畫面中央 */
+const op6=(l,y)=>`<div style="display:flex;flex-wrap:wrap;gap:7px">${l.map((t,i)=>`<span class="th ${i===y?'y':''}" style="height:32px">${t}</span>`).join('')}</div>`;
+const flt5=(m,d)=>`<div class="hd" style="padding-right:8px"><b>篩選與排序</b>${b('','清除')}${m?b('','完成','pri'):b('x')}</div><div style="display:grid;gap:8px;padding:12px 14px 16px"><span class="mu">檔名</span><span class="inp" style="flex:none">輸入檔名</span><span class="mu" style="margin-top:6px">更新時間</span>${op6(['全部時間','今天','最近 7 天','最近 30 天','自訂日期'],d?4:0)}${d?`<div style="display:flex;align-items:center;gap:8px">從<span class="inp" style="color:var(--ink);padding:0 9px">2026/12/15</span>到<span class="inp" style="color:var(--ink);padding:0 9px">2026/12/20</span></div>`:''}<span class="mu" style="margin-top:6px">排序</span>${op6(['時間 新→舊','時間 舊→新','名稱 A→Z','名稱 Z→A'],0)}</div>`;
+const mvl=`${row('file','不放資料夾','目前位置','mu')}${row('dir','工作')}${row('dir','舊資料')}`;
+const dcf=(t,p,a,m)=>`<div class="dim" style="z-index:5"></div><div class="pan" style="left:50%;top:50%;transform:translate(-50%,-50%);width:${m?324:420}px;padding:20px;z-index:6"><b style="font-size:17px">${t}</b><p style="margin:8px 0 18px;color:var(--mut)">${p}</p><div style="display:flex;gap:8px;${m?'flex-direction:column':'justify-content:flex-end'}">${a.map(([x,d])=>`<span class="b" style="justify-content:center;${d?'background:#c92a2a;color:#fff;font-weight:600':'border:1px solid var(--line)'}">${x}</span>`).join('')}</div></div>`;
+const at5=(l,w,h)=>`<div class="pan" style="left:${l}px;bottom:80px;width:${w}px">${h}</div>`,sh5=(t,h)=>`<div class="dim"></div><div class="pan sheet nh">${t?`<div class="hd" style="padding-right:8px"><b>${t}</b>${b('x')}</div>`:''}${h}</div>`;
+const pd6=h=>`<div style="padding:8px">${h}</div>`,cl6=`<div class="vr" style="min-height:52px">${vs(DC,5)}</div>`;
+const DF=['刪除「旅行」？','刪除後無法復原。',[['取消'],['刪除',1]]],DD=['刪除資料夾「工作」？','資料夾中有 2 個檔案。「全部刪除」會一併刪除這些檔案，無法復原；「只刪除資料夾」會保留檔案，改為不放資料夾。',[['取消'],['只刪除資料夾'],['全部刪除',1]]];
+const D6=[['100. 所有檔案：選取一個檔案，按「移動」','勾選後，這個檔案能做的動作出現在底部。按「移動」在上方展開，點資料夾就移動；目前的位置不能選',all(sel('旅行',FA)+at5(530,240,pd6(mvl)),'旅行')],
+['101. 所有檔案：資料夾顏色','在「顏色」上方展開，點顏色立即套用到資料夾圖示',all(sel('工作',DA)+at5(430,380,cl6),'工作')],
+['102. 所有檔案：刪除檔案','畫面中央的視窗',all(sel('旅行',FA),'旅行')+dcf(...DF)],
+['103. 所有檔案：刪除資料夾','顯示檔案數，選擇要不要連檔案一起刪除',all(sel('工作',DA),'工作')+dcf(...DD)]];
+const M6=[['105. 手機：移動','從底部展開，點資料夾就移動',allm(sh5('把「旅行」移到',pd6(mvl)),'旅行')],['106. 手機：資料夾顏色','從底部展開',allm(sh5('「工作」的顏色',`<div class="vr" style="min-height:60px;justify-content:space-between">${vs(DC,5)}</div>`),'工作')],['107. 手機：刪除檔案','畫面中央的視窗',allm(selm('旅行',FA),'旅行')+dcf(...DF,1)],['108. 手機：刪除資料夾','按鈕上下排列',allm(selm('工作',DA),'工作')+dcf(...DD,1)]];
+/** 有篩選條件：按鈕強調並加小圓點，清單只剩符合的檔案 */
+const act=h=>h.replace(/<span class="b (i)? ?">(<svg class="k" viewBox="0 0 24 24"><path d="M4 5h16l)/,(_,i,r)=>`<span class="b ${i||''} on" style="position:relative"><i style="position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--g)"></i>${r}`).replace(/<div class="row [^"]*">.*?<\/div>/g,r=>/採購清單|健身計畫/.test(r)?r:'');
+D6.push(['109. 所有檔案：篩選與排序','在按鈕下方展開，修改立即生效；選「自訂日期」才多出「從」「到」，可以只填一個。點其他地方關閉，條件保留，按鈕以底色與小圓點標示',act(all(''))+`<div class="pan" style="right:300px;top:66px;width:400px">${flt5(0,1)}</div>`]);
+const M7=[['111. 手機：篩選與排序','從底部展開，其他和電腦相同；關閉後條件保留，按鈕以底色與小圓點標示',act(allm(sh5('',flt5(1,1))))]];
+B.insertAdjacentHTML('beforeend',D6.map(x=>cell(...x,'')).join('')+[M6,M7].map(g=>`<div class="mob">${g.map(x=>cell(...x,'m').replace('width:480px','width:420px')).join('')}</div>`).join(''));
+/** 置中與比例（#567）：畫面置中為中心主題移到中央，節點置中為選取的節點移到中央；手機在看不到該對象時才出現，pct 只在兩指縮放時出現 */
+const cen=(bot,...n)=>`<div class="p" style="right:12px;bottom:${bot}px">${n.map(x=>cb(x)).join(s)}</div>`,pct=`<div class="p" style="left:50%;bottom:82px;transform:translateX(-50%);height:36px;padding:0 14px">125%</div>`;
+const fg=(x,y)=>`<span style="position:absolute;left:${x}px;top:${y}px;width:44px;height:44px;border-radius:50%;background:#1f1e1c22;border:1.5px solid #1f1e1c55;z-index:4;transform:translate(-50%,-50%)"></span>`;
+const mb7=`<div class="p bar" style="left:12px;right:12px;bottom:18px">${mb.join('')}${b('more','更多')}</div>`;
+const M8=[['115. 手機：置中按鈕','看不到中心主題時出現「畫面置中」，看不到選取的節點時出現「節點置中」，兩個都看不到時並排；按下後移到畫面中央',mtop()+map(-250,360,1,'訪談',1)+cen(94,'畫面置中','節點置中')+mb7],
+['116. 手機：兩指縮放中','顯示目前比例，手指離開後消失',mtop()+map(95,360,1.25,'',1)+fg(120,250)+fg(230,470)+pct+mq]];
+B.insertAdjacentHTML('beforeend',`<div class="mob">${M8.map(x=>cell(...x,'m')).join('')}</div>`);
+/** 標籤類型改名（#555）：點類型名稱在原位修改；v 為輸入中的名稱，e 為不能儲存的原因 */
+const tyi=(v,e)=>`<span class="inp" style="flex:1;min-width:0;height:32px;padding:0 8px;color:var(--ink);font-weight:700;border:1.5px solid ${e?'#c92a2a':'var(--g)'}">${v}<span class="ca" style="height:16px"></span></span>`;
+const tyr=(v,e,o)=>clm('狀態',c1,o).replace('狀態',tyi(v,e)).replace('class="h2"','class="h2" style="gap:6px;padding-left:8px"').replace('<div class="l"',(e?`<div style="color:#c92a2a;font-size:13px;padding:0 14px 6px">${e}</div>`:'')+'<div class="l"');
+const tyl=(v,e,o)=>[tyr(v,e,o),clm('一般',[...c2,['訪談',DC[5]]],o),clm('人員',[['小安',DC[5]]],o)];
+const tyd=(v,e)=>ptop('整理標籤',ur+b('plus','新增類型'))+`<div class="cls">${tyl(v,e).join('')}</div></div>`;
+const tym=(v,e)=>ptop('整理標籤',ur+b('plus','類型'),1)+`<div style="display:grid;gap:12px;padding:12px">${tyl(v,e,{w:'width:auto'}).map(h=>h.replace('class="l"','class="l" style="display:flex;flex-wrap:wrap"')).join('')}</div></div>`+kb;
+B.insertAdjacentHTML('beforeend',cell('121. 整理標籤：類型改名','點類型名稱後在原位修改；按 Enter 或點其他地方完成，按 Esc 取消。名稱重複時不儲存，下方顯示原因（圖中），這時點其他地方會恢復原本的名稱',tyd('人員','類型名稱已存在'),'')+`<div class="mob">${cell('123. 手機：類型改名','鍵盤跳出，按「換行」完成；名稱重複時和電腦相同（圖中）',tym('人員','類型名稱已存在'),'m')}</div>`);
+/** 展開收合的畫面（#551）：cl 全部收合、only 只收合這些節點、nt 備註展開、m 手機；分支旁的圓圈控制該分支 */
+const CN={訪談:'週五前整理完',原型:'先畫手機'};
+const cmap=(ox,oy,o={})=>{const E=[],N=[`<div class="n r" style="left:${ox}px;top:${oy}px">專案規劃</div>`],dx=o.m?88:175,dl=o.m?(o.nt?116:100):165;
+const ln=(a,c,d,e)=>{const m=(a+d)/2;E.push(`<path d="M${a} ${c}C${m} ${c} ${m} ${e} ${d} ${e}" stroke="#a8a59c" stroke-width="2.2" fill="none"/>`)};
+const nd=(t,x,y,h='')=>N.push(`<div class="n" style="left:${x}px;top:${y}px;border-color:#dedcd6">${t}${h}</div>`);
+(o.m?[['需求',1,-120,['訪談']],['設計',1,120,['原型']]]:[['需求',1,-120,['訪談','規格']],['設計',1,120,['原型','配色']],['開發',-1,-120,['前端','同步']],['上線',-1,120,['測試']]]).forEach(([t,d,y,l])=>{const x=ox+d*dx,Y=oy+y,c=o.cl||(o.only||[]).includes(t),bx=x+d*42;
+ln(ox,oy,x,Y);nd(t,x,Y);N.push(`<span style="position:absolute;left:${bx}px;top:${Y}px;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;z-index:2;display:grid;place-items:center;font-size:12px;${c?'background:var(--g);color:#fff;font-weight:600':'background:#fff;border:1.5px solid #a8a59c;color:var(--mut)'}">${c?l.length:'−'}</span>`);
+if(!c)l.forEach((u,j)=>{const X=x+d*dl,V=Y+(l.length>1?(j-.5)*(o.nt?92:76):0);ln(bx,Y,X,V);nd(u,X,V,!CN[u]?'':o.nt?`<div class="nt" style="margin-top:4px;padding:3px 7px;font-size:12px">${CN[u]}</div>`:`<span style="position:absolute;right:-8px;top:-9px;color:#b7791f;background:#fff;border-radius:4px;display:flex">${k('note').replace('class="k"','class="k" style="width:15px;height:15px"')}</span>`)})});
+return`<svg class="w">${E.join('')}</svg>${N.join('')}`};
+const cd=(t,u,o={})=>cell(t,u,base({any:o.cl||o.only,nt:o.nt})+cmap(600,340,o),''),cm=(t,u,o={})=>cell(t,u,mtop({any:o.cl,nt:o.nt})+cmap(o.nt?102:118,370,{...o,m:1})+mq,'m');
+B.insertAdjacentHTML('beforeend',cd('124. 平常的畫布','沒有側欄，固定顯示的只有五組按鈕；上方中間控制整張心智圖，分支旁的 − 只控制那個分支。沒有選取節點時「節點置中」停用')+cd('125. 按「全部收合」後','只留第一層，圓圈顯示收起來的節點數；按鈕變成「全部展開」',{cl:1})+cd('126. 按「顯示備註」後','所有備註一起展開；按鈕變成「隱藏備註」',{nt:1})+cd('127. 只收合一個分支','點「需求」旁的 − 就收合，點 2 再展開；有分支收合時，上方為「全部展開」',{only:['需求']})+`<div class="mob">${cm('128. 手機：平常的畫布','輸入框在拇指按得到的位置；最上面一列放不下「全部收合」「顯示備註」，所以放在第二列的中間')}${cm('129. 手機：按「全部收合」後','和電腦相同',{cl:1})}${cm('130. 手機：按「顯示備註」後','和電腦相同',{nt:1})}</div>`);
+/** 公式輸入（#551）：直接在內文輸入，沒有公式視窗；游標在公式裡時底部那一列換成公式的動作，指令選單在游標下方 */
+const frc=(a,c)=>`<span class="fr"><span>${a}</span><span>${c}</span></span>`,fbx='<span style="display:inline-block;width:8px;height:9px;border:1px dashed #a8a59c"></span>';
+const fsrc=f=>`${EL[0]}\n${EL[1]}\n平均時間 <span class="fx">$${f}$</span>\n${EL[3]}\n${EL[4]}`,fout=f=>[EL[0],EL[1],`平均時間 <span class="ma">${f}</span>`,EL[3],EL[4]].map(x=>`<p>${x}</p>`).join('');
+const fbar=on=>`<div class="mt"><div class="sc">${b('inl','行內','on')}${b('blk','區塊')}${s}${[['a/b','結構'],['α','希臘字母'],['±','運算'],['≤','關係'],['→','箭頭'],['A','字型']].map(([i,n])=>`<span class="b ${on===n?'opn':''}"><span class="ma">${i}</span>${n}</span>`).join('')}</div></div>`;
+const CF=[[frc('a','b'),'\\frac','分數'],['⌢','\\frown','下彎弧線']],CS=[['√□','\\sqrt','根號'],['∑','\\sum','總和'],['∖','\\setminus','差集'],['⊂','\\subset','子集'],['∼','\\sim','相似、服從分布']];
+const cpl=(st,a=CF)=>`<div class="pan cpl" style="${st}">${a.map(([v,c,d],i)=>`<div class="${i?'':'y'}"><span class="ma">${v}</span><code>${c}</code><span class="mu">${d}</span></div>`).join('')}</div>`;
+const FV={new:[caret,fbx],hit:['\\fr'+caret,'<span style="color:#a8a59c">\\fr</span>'],many:['\\s'+caret,'<span style="color:#a8a59c">\\s</span>'],sym:[`\\frac{總時間}{${caret}}`,frc('總時間',fbx),'希臘字母']};
+const fsy=v=>FV[v][2]?`<div class="ex u sy">${[...'αβγδεζηθικλμνξπρστυφχψω'].map(c=>`<span class="o ma">${c}</span>`).join('')}</div>`:'';
+const fpd=v=>base({ed:1})+map(360,350,1,'訪談')+abar(500,132,'編輯')+`<div class="pan" style="right:16px;top:74px;width:440px;bottom:16px"><div class="hd eh"><b>訪談</b>${dd('兩者')}${dd('位置')}${b('big','放大')}${b('x')}</div><div class="two"><div class="src">${fsrc(FV[v][0])}</div><div>${fout(FV[v][1])}</div></div>${fsy(v)}${fbar(FV[v][2])}</div>`+(v==='hit'?cpl('left:850px;top:216px;width:320px'):'');
+const fpm=v=>`<div class="pan" style="inset:0 0 290px;border:0;border-radius:0"><div class="hd eh"><b>訪談</b>${tx('上一步','下一步')}${dd('原始碼')}${b('','完成','pri')}</div><div class="two"><div class="src" style="border:0;font-size:16px">${fsrc(FV[v][0])}</div></div>${fsy(v)}<div class="pvw"><span class="mu">預覽</span><span class="ma">${FV[v][1]}</span></div>${fbar(FV[v][2])}</div>${v==='hit'?cpl('left:12px;right:12px;top:156px'):v==='many'?cpl('left:12px;right:12px;top:156px;height:198px',CS):''}${kb}`;
+B.insertAdjacentHTML('beforeend',[['132. 公式：輸入 \\fr','選單在游標下方，每一列都有樣子、指令、說明；選好或按 Esc 就消失','hit'],['133. 公式：展開「希臘字母」','按「公式」直接在內文插入空的公式，底部那一列換成公式的動作；符號在上方展開，點一下插入到游標處。游標移出公式就恢復','sym']].map(([t,u,v])=>cell(t,u,fpd(v),'')).join('')+`<div class="mob">${[['136. 手機：公式，展開「希臘字母」','按「公式」後和電腦相同；只看原始碼時多一列預覽。符號排成一列，左右滑動','sym'],['137. 手機：公式選單','選單在游標下方；選項多時在選單裡上下捲動，不蓋住預覽與鍵盤','many']].map(([t,u,v])=>cell(t,u,fpm(v),'m')).join('')}</div>`);
+/** 電腦編輯時的輸入框（#551）：排在縮放按鈕右邊，不蓋住固定的面板；放不下時縮成「搜尋」按鈕 */
+{const inp=st=>`<div class="p" style="${st}">${b('search','<span class="mu">搜尋節點、檔案，或輸入動作</span>')}</div>`;
+const sb=(st,q)=>`<div class="p sb" style="${st}">${b('search')}<span class="q">${q||'<span class="ca" style="margin:0 3px 0 0"></span><span class="mu">搜尋，或輸入動作</span>'}</span>${s}${b('tag','標籤')}${q?b('down'):''}${b('x')}</div>`;
+const zm=(h,l,bt)=>h.replace('style="left:16px;bottom:16px"',`style="left:${l}px;bottom:${bt}px"`);
+const bs=()=>base({nocmd:1}),pn=(st)=>panel(st,'訪談',nodeA,nodeB);
+/** 編輯面板在下方時開啟樣式：btm 為畫布與編輯面板，sone 為一次顯示一組的樣式面板 */
+const btm=(mx,ix)=>zm(bs(),16,276)+map(mx,265,.62,'訪談')+abar(460,108,'編輯','樣式')+pn('left:16px;right:16px;bottom:16px;height:244px')+inp(`left:${ix}px;bottom:276px;width:380px`);
+const sone=(st,on)=>`<div class="pan" style="${st}">${vt('文字',b('dock','',on)+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div><div style="padding-top:4px">${SG.文字}</div></div>`;
+const L=`<div class="gp">節點</div>${row('map','規格','專案規劃 / 需求','on')}<div class="gp">檔案</div>${row('file','規格草稿','昨天')}`;
+B.insertAdjacentHTML('beforeend',[
+['139. 編輯中搜尋','清單往上展開，不蓋住編輯面板；查詢時面板不變，按 ✕ 後才換成找到的節點',bs()+fade(map(360,320,.95,'訪談'),['規格'],'規格')+pn(EP).replace(caret,'')+l5(L,0,'left:348px;bottom:72px;width:380px')+sb('left:348px;bottom:16px;width:380px','規格<span class="ca"></span>')],
+['140. 面板拉寬，放不下輸入框','縮成「搜尋」按鈕',bs()+map(262,350,.72,'訪談')+abar(300,170,'編輯')+pn('right:16px;top:74px;bottom:16px;width:640px')+`<div class="p" style="left:348px;bottom:16px">${b('search','搜尋')}</div>`],
+['141. 按「搜尋」後','輸入框展開，暫時蓋住縮放按鈕，按 ✕ 縮回',bs()+map(262,350,.72,'訪談')+abar(300,170,'編輯')+pn('right:16px;top:74px;bottom:16px;width:640px').replace(caret,'')+sb('left:16px;bottom:16px;width:512px')],
+['142. 面板在左側','縮放按鈕和輸入框一起移到面板右邊',zm(bs(),472,16)+map(840,350,.95,'訪談')+abar(935,132,'編輯')+pn('left:16px;top:74px;bottom:16px;width:440px')+inp('left:804px;bottom:16px;width:380px')],
+['143. 面板在下方','縮放按鈕和輸入框一起移到面板上方；輸入框維持在正中間',zm(bs(),16,276)+map(600,265,.62,'訪談')+abar(790,108,'編輯')+pn('left:16px;right:16px;bottom:16px;height:244px')+inp('left:410px;bottom:276px;width:380px')],
+['170. 編輯面板在下方，樣式：節點旁邊','樣式面板不蓋住編輯面板與輸入框，放不下時往上移，還是不夠時內容可以捲動；點其他節點時跟著移動',btm(360,410)+sone('left:600px;top:156px;width:424px;padding-bottom:6px','')],
+['171. 編輯面板在下方，樣式：固定在右側','編輯面板維持全寬，樣式面板只佔上方，一次顯示一組；開關樣式時編輯面板的寬度不變',btm(370,348)+sone('right:16px;top:74px;bottom:276px;width:440px','on')]
+].map(x=>cell(...x,'')).join(''));}
+</script><script>
+/** 連結與圖片（#579）：「網址」直接在內文插入語法，「連結節點」用畫布下方的搜尋；圖片維持滑桿，那一列排在內容區下面 */
+{const ca='<span class="ca" style="height:18px;margin:0 0 0 1px"></span>',src=x=>`${EL[0]}\n${EL[1]}\n整理成${x}\n${EL[3]}`,A='<span style="color:#2b44a8;text-decoration:underline">訪談紀錄</span>',ren=x=>[EL[0],EL[1],'整理成'+x,EL[3]].map(t=>`<p>${t}</p>`).join('');
+const I='canvas:5d0e#77c1',U='https://example.com',W='left:348px;bottom:16px;width:380px',g=t=>`<div class="gp">${t}</div>`;
+P.fwd='M5 12h13M13 7l5 5-5 5';
+const on=t=>t.replace(/<span class="b  ">(<svg[^>]*><path[^>]*\/><\/svg>連結節點)<\/span>/,'<span class="b opn">$1</span>');
+const fld=(h,x,ph,on)=>`<span class="inp" style="background:#fff;color:var(--ink);border:1.5px solid ${on?'var(--g)':'var(--line)'};flex:1;min-width:0;padding:0 9px;height:${h}px;white-space:nowrap;overflow:hidden">${x}${on?ca:''}${x?'':`<span class="mu" style="margin-left:2px">${ph}</span>`}</span>`;
+const lb=x=>`<span class="mu" style="font-size:13px;width:54px;flex:none">${x}</span>`,del=`<span style="display:flex;align-items:center;gap:5px;color:#c92a2a;font-size:13px;white-space:nowrap">${k('trash')}移除連結</span>`;
+/** 搜尋清單最下面的一列，可以改顯示文字；cur 為既有連結目前的目標 */
+const nf=(n,ph,o,m)=>`<div style="display:flex;align-items:center;gap:6px;margin:8px -8px -8px;padding:8px;border-top:1px solid var(--line);background:#f7f6f2">${lb('顯示文字')}${fld(m?42:34,n,ph)}<span class="b pri" style="height:${m?42:34}px;flex:none">${o||'加入'}</span></div>`;
+const cur=(t,p)=>`<div style="display:flex;align-items:center;padding:8px 12px 8px;margin:-8px -8px 4px;border-bottom:1px solid var(--line);background:#f7f6f2;font-size:13px"><span class="mu">目前連到　</span>${t}<span class="mu">　${p}</span><span style="flex:1"></span>${del}</div>`;
+const li=g('節點')+row('map','規格','專案規劃 / 需求','on')+row('map','原型','備註：依規格畫第一版')+g('畫布')+row('map','規格彙整')+g('其他畫布')+row('map','規格審查','會議紀錄 / 十二月');
+const nb=(v,m,st)=>`<div class="p sb" style="${st}">${b('search')}<span class="q">${v}</span>${s}${b('tag',m?'':'標籤')}${b('down')}${b('x')}</div>`;
+const ed=(x,z,q='type')=>base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+panel(EP,'訪談',src(x),z,0,0,q);
+const fd=(x,z,l)=>base({nocmd:1})+fade(map(360,205,.95,'訪談'),['規格','原型'],'規格')+on(panel(EP,'訪談',src(x),z,0,0,'type'))+l5(l,0,'left:348px;bottom:72px;width:380px')+nb('規格'+ca,0,W);
+const ms=x=>medit(290,'type').replace(/<div class="src"[^>]*>.*?<\/div><\/div>(?=<div class="mt">)/s,`<div class="src" style="border:0;font-size:16px">${src(x)}</div></div>`)+kb;
+const nx=t=>t.replace('<div class="mt"><div class="sc">',`<div class="mt"><div class="sc"><span class="b" style="color:var(--g)">${k('fwd')}下一格</span>`);
+const D=[
+['145. 填寫網址','按「網址」插入 []()，先在 [] 裡寫顯示文字；按「跳到下一格」快捷鍵移到 () 裡填網址（圖中），再按一次移到連結後面。先選取文字再按「網址」時，文字成為顯示文字，游標直接在 () 裡',ed(`[訪談紀錄](${ca})`,ren('訪談紀錄'))],
+['149. 按「連結節點」','用畫布下方的搜尋選節點或整張畫布，多「畫布」「其他畫布」兩組；最下面可以改顯示文字，留空時用節點或畫布名稱',fd('',ren(''),li+nf('','規格'))],
+['150. 游標在連到節點的連結中，按「連結節點」','寫出目前連到哪裡；選好其他節點或畫布後按「更新」',fd(`[訪談紀錄](${I})`,ren(A),cur('原型','專案規劃 / 設計')+li+nf('訪談紀錄','','更新'))]];
+const M=[
+['153. 手機：填寫網址','按「網址」插入 []()，底部最左邊多一個「下一格」；按下後移到 () 裡填網址（圖中），再按一次游標到連結後面，按鈕消失',nx(ms(`[訪談紀錄](${ca})`))],
+['155. 手機：按「連結節點」','暫時回到心智圖搜尋，加入後自動回到編輯，游標在連結後面，可以接著寫',mtop()+fade(map(105,290,1,'訪談',1),['原型'],'原型')+l5(g('節點')+row('map','原型','專案規劃 / 設計','on')+g('畫布')+row('map','原型測試')+g('其他畫布')+row('map','原型檢討','會議紀錄 / 十二月')+nf('','原型','',1),1)+nb('原型',1,'left:12px;right:12px;bottom:18px')]];
+const sl=p=>`<span class="sl"><i style="width:${p}%"></i><b style="left:${p}%"></b></span>`;
+const igt=m=>`<div class="ex u" style="flex-wrap:nowrap;gap:${m?4:8}px"><span class="mu" style="white-space:nowrap;font-size:13px">寬度 240px</span>${sl(36)}${b('eye','預覽')}${b('trash','刪除')}${b('x')}</div>`;
+const IS='訪談 5 位使用者\n\n<i>[圖片]</i>\n\n整理成一頁摘要',IR=o=>`<p>訪談 5 位使用者</p><div class="im" style="margin:8px 0;${o?'outline:3px solid var(--g);outline-offset:2px':''}"></div><p>整理成一頁摘要</p>`;
+const pnx=(st,a,z,x,q,hot)=>{let t=panel(st,'訪談',a,z,0,0,q).replace('<div class="mt">',x+'<div class="mt">');return hot?t.replace(new RegExp(`<span class="b  ">(<svg[^>]*><path[^>]*/></svg>${hot})</span>`),'<span class="b opn">$1</span>'):t};
+const edb=(p)=>base({ed:1})+map(360,350,.95,'訪談')+abar(500,132,'編輯')+p;
+const mx=(bot,mode,body,x,q)=>{let t=medit(bot,q);t=t.replace(/<div class="two">.*<\/div><\/div>(?=<div class="mt">)/s,`<div class="two">${body}</div>${x}`);return mode?t.replace('原始碼',mode):t};
+D.push(['151. 點渲染結果中的圖片','滑桿調整寬度，放開時套用；這一列排在內容區下面，捲到底也看得到最後一行',edb(pnx(EP,IS,IR(1),igt(),'type'))]);
+M.push(['157. 手機：點圖片','顯示模式為「渲染結果」或「兩者」時',mx(0,'渲染結果',`<div>${IR(1).replace('margin:8px 0','margin:8px 0;height:150px')}</div>`,igt(1),'type')]);
+B.insertAdjacentHTML('beforeend',D.map(x=>cell(...x,'')).join('')+`<div class="mob">${M.slice(0,3).map(x=>cell(...x,'m')).join('')}</div><div class="mob">${M.slice(3).map(x=>cell(...x,'m')).join('')}</div>`);}
+/** 固定在右側的寬度（#580）、自訂顏色與透明度（#581）、編輯中建立關聯線（#582） */
+{const sl=p=>`<span class="sl"><i style="width:${p}%"></i><b style="left:${p}%"></b></span>`;
+const W2=w=>base({nocmd:1})+map(262,350,.72,'訪談')+abar(300,170,'編輯','樣式')+panel(`right:16px;top:74px;height:356px;width:${w}px`,'訪談',nodeA,nodeB)+`<div class="pan" style="right:16px;bottom:16px;height:248px;width:${w}px">${vt('文字',b('dock','','on')+b('x'))}<div style="padding:10px 14px 2px">${seg(['節點','備註'],0)}</div><div style="padding-top:4px">${SG.文字}</div></div>`;
+const hd=(r,t,ht)=>`<i style="position:absolute;right:${r}px;top:${t}px;height:${ht}px;width:4px;background:var(--g);border-radius:2px;z-index:8"></i><span style="position:absolute;right:${r-9}px;top:${t+ht/2-12}px;z-index:9;width:22px;height:24px;border-radius:6px;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:700">⇔</span>`;
+const cu=(m)=>`<div class="cu2" style="${m?'margin:0 10px 4px;padding:6px 10px':''}"><span style="width:40px;height:24px;border-radius:5px;background:#3b5bdb;border:1px solid #00000026;flex:none"></span><span class="mu">透明度</span>${sl(75)}<span>75%</span></div>`;
+const vsc=c=>vs(c,99).replace('class="sw" title="自訂"','class="sw y" title="自訂"');
+const tc=(m)=>{const r=SG.文字.split('<div class="vr">').filter(Boolean).map(x=>'<div class="vr">'+x);return vr('顏色',vsc(DC))+cu(m)+r[1]+r[2]};
+const cn2=h=>h.replace('">需求</div>',';color:rgba(59,91,219,.75);font-weight:700">需求</div>');
+const rl=(dash)=>`<svg class="w"><path d="M676 224C728 224 728 404 676 404" stroke="${dash?'#3b5bdb':'#6b6963'}" stroke-width="2" ${dash?'stroke-dasharray="6 4"':''} fill="none"/>${dash?'':'<path d="M685 398L675 404L685 410" stroke="#6b6963" stroke-width="2" fill="none"/>'}</svg>`;
+const pkE=pick('點選要連到的節點').replace('left:50%;bottom:16px;transform:translateX(-50%);width:380px','left:348px;bottom:16px;width:380px');
+B.insertAdjacentHTML('beforeend',[
+['159. 拖曳左邊緣調寬','兩個面板一起變寬；記住寬度，下次開啟相同',W2(620)+hd(634,74,630)+`<div class="p" style="left:348px;bottom:16px">${b('search','搜尋')}</div>`],
+['160. 樣式：按色票最右邊的「＋」','在色票下方多出一列，不蓋住色票；按色塊開啟瀏覽器的選色器',base()+cn2(map(300,350,1,'需求'))+tb('樣式')+`<div class="pan" style="left:716px;top:140px;${SW}">${vt('文字',b('dock')+b('x'))}<div style="padding-top:4px">${tc()}</div></div>`],
+['161. 編輯「訪談」時按「關聯線」','編輯面板保留，輸入框的位置換成提示與「取消」。建立後留在「訪談」繼續編輯，游標在原處；要編輯線時再點那條線',base({nocmd:1})+map(360,350,.95,'訪談')+rl(1)+pkE+panel(EP,'訪談',nodeA,nodeB)]].map(x=>cell(...x,'')).join('')
++`<div class="mob">${cell('163. 手機：按色票最右邊的「＋」','面板加高一列，全部看得到，不用捲動',mtop()+cn2(map(105,330,1,'需求',1))+`<div class="pan sheet nh">${vt('文字',b('','完成','pri'))}<div style="padding-top:4px">${tc(1)}</div></div>`,'m')}</div>`);}
+/** 標籤加不進去時的提示（#583）：在輸入框旁邊；目前的檔案被刪除（#577）：回到「所有檔案」，返回箭頭改為齒輪（#576） */
+{const er=t=>`<div class="er">${t}</div>`,lnk=`<div style="border-top:1px solid var(--line);padding:4px">${row('set','整理標籤',k('nx'))}</div>`;
+const tin=t=>`<span class="ti" style="color:var(--ink);border-color:#c92a2a">${t}<span class="ca" style="margin:0 0 0 1px"></span></span>`,off='<span class="ti" style="background:#f3f1ec;border-color:var(--line);color:#a8a59c">輸入或點選</span>';
+const T10=[['待辦',1],['重要',2],['進行中',3],['完成',4],['訪談',5],['會議',6],['設計',5],['開發',3],['客戶',1],['急件',2]];
+const lk10=(h,x)=>h.replace(/(style="left:)([\d.]+)(px;top:)([\d.]+)(px;[^"]*)">需求<\/div>/,(_,a,l,c,t,d)=>`${a}${x?l:+l-20}${c}${t}${d};text-align:center;z-index:4;white-space:normal;width:${x?200:250}px">需求<br><span style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:5px">${T10.map(([t,c])=>chip(t,DC[c])).join('')}${x?'':off}</span></div>`);
+const c10=`<div class="gp">狀態</div><div class="tc">${T10.slice(0,4).map(([t,c])=>tgl(t,DC[c],1)).join('')}</div><div class="gp">一般</div><div class="tc">${T10.slice(4).map(([t,c])=>tgl(t,DC[c],1)).join('')}<span style="opacity:.4">${tgl('備用',DC[4])}</span></div>`;
+const mfoot=(t,d)=>`<div style="display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:8px"><span class="inp" style="${d?'background:#f3f1ec;color:#a8a59c':'color:var(--ink);border-color:#c92a2a'}">${t}</span>${b('set')}${b('','完成','pri')}</div>`;
+const mer=t=>`<div class="er" style="border-top:1px solid var(--line);padding:8px 14px 0">${t}</div>`;
+/** 拿掉返回箭頭與被刪除的檔案 */
+const gone=t=>t.replace(b('back'),b('gear')).replace(/<div class="row in ">(?:(?!<div class="row).)*?工作筆記.*?<\/div>/s,''),tst=y=>`<div class="tst" style="${y}">「工作筆記」已在其他裝置刪除</div>`;
+B.insertAdjacentHTML('beforeend',cell('164. 標籤：名稱有空白','輸入框下方顯示原因，不加入；刪掉空白後消失',base()+look(map(300,350,1,'需求'),tin('待 辦'))+tb('標籤')+`<div class="pan" style="left:330px;top:308px;width:290px">${er('標籤名稱不能有空白')}${cloud}${lnk}</div>`,'')
++cell('165. 標籤：已有 10 個','輸入框停用，沒貼上的標籤變淡；點已貼上的標籤可以拿掉',base()+lk10(map(300,350,1,'需求'))+tb('標籤').replace('top:140px','top:112px')+`<div class="pan" style="left:320px;top:346px;width:400px">${er('最多 10 個標籤')}${c10}${lnk}</div>`,'')
++cell('166. 目前的檔案在其他裝置被刪除','回到「所有檔案」並顯示通知；左上角的返回箭頭改為齒輪，點檔案開啟',gone(all(tst('top:72px'))),'')
++`<div class="mob">${[cell('167. 手機：標籤名稱有空白','輸入框上方顯示原因',mtop()+look(map(105,272,.9,'需求',1),1)+`<div class="pan" style="left:0;right:0;bottom:290px;border-radius:14px 14px 0 0;padding-top:4px">${cloud}${mer('標籤名稱不能有空白')}${mfoot('待 辦<span class="ca" style="height:16px"></span>').replace('border-top:1px solid var(--line);','')}</div>`+kb,'m'),cell('168. 手機：已有 10 個標籤','輸入框停用，沒貼上的標籤變淡',mtop()+lk10(map(105,300,1,'需求',1),1)+`<div class="pan" style="left:12px;right:12px;bottom:18px;padding-top:4px">${c10}${mer('最多 10 個標籤')}${mfoot('輸入標籤名稱',1).replace('border-top:1px solid var(--line);','')}</div>`,'m'),cell('169. 手機：目前的檔案在其他裝置被刪除','和電腦相同；通知顯示在底部按鈕的上方',gone(allm('')).replace(/$/,tst('bottom:100px')),'m')].join('')}</div>`);}
+/** 新增資料夾後直接取名（#575）：新的一列排在釘選的「工作」之後，名稱全選 */
+const nfr=`<div class="row"><span class="ck "></span>${k('dir')}<span class="inp" style="min-width:0;height:34px;padding:0 8px;color:var(--ink);font-weight:400;border:1.5px solid var(--g);margin-right:6px"><span style="background:#b9c8fa;border-radius:2px">未命名資料夾</span><span class="ca" style="height:18px"></span></span><span class="e" style="margin-left:0">今天${k('nx')}</span></div>`;
+const nfo=`<div class="row  "><span class="ck "></span>${k('dir')}舊資料`;
+const nfa=h=>{if(!h.includes(nfo))throw Error('找不到舊資料');return h.replace(nfo,nfr+nfo)};
+B.insertAdjacentHTML('beforeend',cell('172. 所有檔案：新增資料夾','按「新增資料夾」後，名稱已全選，直接輸入就會取代；按 Enter 或點其他地方完成，按 Esc 保留「未命名資料夾」',nfa(all('')),'')+`<div class="mob">${cell('173. 手機：新增資料夾','鍵盤自動跳出，直接輸入就會取代；按「換行」或點其他地方完成',nfa(allm(kb)),'m')}</div>`);
+/** 沒有任何檔案（#576）：中間兩個按鈕；左上角沒有返回箭頭，同一個位置是齒輪 */
+const efb=(i,t,c='')=>b(i,t,c).replace('class="b','style="height:44px;padding:0 18px;border:1px solid var(--line);background:'+(c?'var(--g);border-color:var(--g)':'#fff')+'" class="b');
+const efp=m=>`<div class="pg ${m?'mm':''}"><div class="top">${b('gear')}<b>所有檔案</b>${b('dirp','新增資料夾')}</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding-bottom:60px"><span style="font-size:18px;font-weight:600">還沒有檔案</span><div style="display:flex;gap:12px">${efb('plus','新增檔案','pri')}${efb('img','匯入檔案')}</div></div></div>`;
+B.insertAdjacentHTML('beforeend',cell('174. 所有檔案：沒有任何檔案','按「新增檔案」直接進入空白的心智圖；左上角沒有返回箭頭，改為齒輪，可以開啟設定與帳號',efp(),'')+`<div class="mob">${cell('175. 手機：沒有任何檔案','和電腦相同',efp(1),'m')}</div>`);
+/** 從畫布匯入資料夾 zip 後（#593）：開啟「所有檔案」，剛匯入的「課程」已展開；排在釘選的「工作」之後 */
+{const cr=(g,n)=>`<div class="row ${g==='i'?'in':''} "><span class="ck "></span>${k(g==='i'?'file':'dir')}${n}<span class="e">今天${g==='i'?'':k('down')}</span></div>`;
+const imp=h=>{if(!h.includes(nfo))throw Error('找不到舊資料');return h.replace(nfo,cr('d','課程')+cr('i','第一週')+cr('i','第二週')+nfo)};
+B.insertAdjacentHTML('beforeend',cell('180. 從畫布匯入資料夾 zip 後','自動開啟「所有檔案」並展開剛匯入的「課程」；點「第一週」就能開啟，按返回箭頭回到原本的畫布',imp(all('')),'')+`<div class="mob">${cell('181. 手機：從畫布匯入資料夾 zip 後','和電腦相同',imp(allm('')),'m')}</div>`);}
+/** 檔案太大、無法同步（#588）：左上角面板下方靠左的警告圖示，說明是自訂的提示 */
+const wrn=(l,t)=>`<div style="position:absolute;z-index:6;left:${l}px;top:${t}px;width:46px;height:46px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc9a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.6h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0zM12 9.5v4.5M12 17.2v.01"/></svg></div><div style="position:absolute;z-index:7;left:${l}px;top:${t+54}px;background:#2b2a27;color:#fff;font-size:13px;line-height:1.5;border-radius:8px;padding:8px 12px;box-shadow:0 4px 12px #0003">「工作筆記」檔案太大，無法同步，資料保留在本機。<i style="position:absolute;left:18px;top:-5px;width:10px;height:10px;background:#2b2a27;transform:rotate(45deg)"></i></div>`;
+const wrc=(n,t,d,m)=>{const e=[...B.querySelectorAll('.cap')].find(p=>parseInt(p.textContent)===n).parentElement.cloneNode(true);e.querySelector('.cap').textContent=t;e.querySelector('.sub').textContent=d;e.querySelector('.f').insertAdjacentHTML('beforeend',m?wrn(12,72):wrn(16,70)+`<svg style="position:absolute;z-index:8;left:44px;top:96px" width="18" height="22" viewBox="0 0 18 22"><path d="M1 1v16l4-4 3 7 3-1-3-7h6z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg>`);return e};
+B.append(wrc(124,'178. 檔案太大，無法同步','左上角面板下方出現警告圖示，滑鼠移上去顯示說明；有多個檔案時列出所有檔名，全部都能同步後消失',0));
+{const d=document.createElement('div');d.className='mob';d.append(wrc(128,'179. 手機：檔案太大，無法同步','點一下圖示顯示說明，再點一下或點其他地方關閉',1));B.append(d)}
+</script><script>
+/** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
+const GROUPS=[
+['畫布與節點動作',[124,2,10,11,24,125,126,127,178],[128,8,12,13,25,129,130,179]],
+['置中、縮放與點選節點',[79,80,81,161],[115,116,82,84]],
+['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
+['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
+['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
+['編輯面板',[3,66,69,70,71,72,139,140,141,142,143],[30,76,77,78]],
+['整張 Markdown',[4,58,59,61,62],[60]],
+['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],
+['樣式與關聯線',[26,32,33,34,42,170,171,159,160,35],[28,163,57,41]],
+['標籤',[27,36,164,165,37,121,38],[29,167,168,39,123,40]],
+['設定與登入',[49,176,50,53],[51,177,54]]];
+const cells={};B.querySelectorAll('.cap').forEach(p=>cells[parseInt(p.textContent)]=p.parentElement);
+const pageEl=document.getElementById('A');
+pageEl.innerHTML='<h1>Sprout UX 最終版</h1><p class="toc">'+GROUPS.map(([n],i)=>`<a href="#g${i+1}">${i+1}. ${n}</a>`).join('')+'</p>';
+GROUPS.forEach(([n,d,m],i)=>{pageEl.insertAdjacentHTML('beforeend',`<h2 id="g${i+1}">${i+1}. ${n}</h2>`);
+[['桌面','pcs',d],['手機','phs',m]].forEach(([t,c,l])=>{pageEl.insertAdjacentHTML('beforeend',`<h3>${t}（${l.length}）</h3><div class="${c}"></div>`);l.forEach(x=>pageEl.lastElementChild.append(cells[x]))})});
+/** 貼了標籤的節點比較寬：收合按鈕移到節點右邊，子節點跟著右移 */
+pageEl.querySelectorAll('.n.sel+.hb').forEach(h=>{const n=h.previousElementSibling;if(n.offsetWidth<80)return;const x=n.offsetLeft+n.offsetWidth/2+19;h.style.left=x+'px';for(let c=h.nextElementSibling;c&&c.matches('.n:not(.a)');c=c.nextElementSibling)c.style.left=Math.max(c.offsetLeft+28,x+17+c.offsetWidth/2)+'px'});
+</script></html>

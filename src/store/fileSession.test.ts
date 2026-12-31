@@ -1,17 +1,19 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { describe, expect, it } from 'vitest'
+import { textContent } from '../core/content'
 import { createFile } from '../core/operations'
 import { createIndexedDbStorage } from '../storage/indexedDbStorage'
 import { createEditorStore, currentFile } from './editorStore'
+import type { FileSessionOptions } from './fileSession'
 import { createFileSession, NEW_FILE_TITLE, NEW_ROOT_TEXT, newFile } from './fileSession'
 
 const DELAY = 20
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function setup() {
+function setup(onClose?: FileSessionOptions['onClose']) {
   const storage = createIndexedDbStorage(new IDBFactory(), 'test')
   const store = createEditorStore(createFile('暫存'))
-  const session = createFileSession(store, storage, { delay: DELAY })
+  const session = createFileSession(store, storage, { delay: DELAY, onClose })
   const file = () => currentFile(store.getState())
   return { storage, store, session, file }
 }
@@ -114,26 +116,34 @@ describe('fileSession', () => {
     expect((await storage.listFiles()).map((f) => f.id)).toEqual([file().id])
   })
 
-  it('remove 目前檔案時開啟下一個最近的檔案，且未存的變更不會寫回', async () => {
-    const { storage, store, session, file } = setup()
+  it('remove 目前檔案時關閉檔案、不開啟其他檔案，且未存的變更不會寫回', async () => {
+    const closed: [string, boolean][] = []
+    const { storage, store, session, file } = setup(({ id }, elsewhere) => closed.push([id, elsewhere]))
     await session.create()
     const other = newFile(100)
     await storage.saveFile(other)
     const currentId = file().id
     store.addChild()
     await session.remove(currentId)
+    store.addChild()
     await wait(DELAY * 3)
-    expect(file().id).toBe(other.id)
-    expect(await storage.getFile(currentId)).toBeUndefined()
+    expect(session.openFileId()).toBe('')
+    expect(closed).toEqual([[currentId, false]])
+    expect((await storage.listFiles()).map((f) => f.id)).toEqual([other.id])
+    await session.open(other.id)
+    expect(session.openFileId()).toBe(other.id)
   })
 
-  it('remove 最後一個檔案時新增一個空白檔案', async () => {
-    const { storage, session, file } = setup()
+  it('其他裝置刪除目前檔案時關閉檔案；刪除其他檔案時不變', async () => {
+    const closed: [string, boolean][] = []
+    const { session, file } = setup(({ id }, elsewhere) => closed.push([id, elsewhere]))
     await session.create()
-    const onlyId = file().id
-    await session.remove(onlyId)
-    expect(file().id).not.toBe(onlyId)
-    expect((await storage.listFiles()).map((f) => f.id)).toEqual([file().id])
+    const currentId = file().id
+    await session.closeRemoved('其他檔案')
+    expect(session.openFileId()).toBe(currentId)
+    await session.closeRemoved(currentId)
+    expect(session.openFileId()).toBe('')
+    expect(closed).toEqual([[currentId, true]])
   })
 
   it('saveImage 存到目前檔案，刪除檔案時一併刪除', async () => {
@@ -160,5 +170,39 @@ describe('fileSession', () => {
     expect(await storage.getFile(imported.id)).toEqual(imported)
     expect((await storage.getAsset('img'))?.fileId).toBe(imported.id)
     expect(await session.loadImage('img')).toBeDefined()
+  })
+
+  it('匯入期間繼續輸入的內容也存進原本的檔案，再切換（#637）', async () => {
+    const { storage, store, session, file } = setup()
+    await session.create()
+    const { id, canvases } = file()
+    const { rootId } = canvases[0]
+    const type = (before: string, after: string) =>
+      store.recordEdit({ kind: 'node', id: rootId }, textContent(after), {
+        kind: 'insert',
+        before: { content: textContent(before), selection: [before.length, before.length] },
+        after: { content: textContent(after), selection: [after.length, after.length] },
+      })
+    store.startEditing(rootId)
+    type(NEW_ROOT_TEXT, '第一段')
+    store.saveEditing()
+    const imported = newFile(300)
+    const importing = session.importFile(imported, [{ id: 'img', blob: new Blob(['A']) }])
+    type('第一段', '第一段第二段')
+    await importing
+    expect(file().id).toBe(imported.id)
+    expect((await storage.getFile(id))?.canvases[0].nodes[rootId].content).toEqual(textContent('第一段第二段'))
+  })
+
+  it('編輯中切換檔案前呼叫 onLeave，讓編輯區先送出還沒記錄的輸入', async () => {
+    const storage = createIndexedDbStorage(new IDBFactory(), 'test')
+    const store = createEditorStore(createFile('暫存'))
+    const left: string[] = []
+    const session = createFileSession(store, storage, { delay: DELAY, onLeave: () => left.push(session.openFileId()) })
+    await session.create()
+    const first = session.openFileId()
+    store.startEditing(store.getState().selectedId!)
+    await session.importFile(newFile(300), [])
+    expect(left).toContain(first)
   })
 })

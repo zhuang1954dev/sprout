@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH } from '../core/content'
 import type { ImageSegment } from '../core/model'
+import type { IconName } from './Icon'
 import { Icon } from './Icon'
-import { panelButton } from './ui'
 
 interface Props {
   image: ImageSegment
@@ -12,7 +12,7 @@ interface Props {
   onClose: () => void
 }
 
-/** 渲染結果中點圖片後出現：寬度滑桿（放開時套用）、預覽、刪除 */
+/** 渲染結果中點圖片後出現在內容下方，不蓋住內容：寬度滑桿（放開時套用）、預覽、刪除 */
 export function ImageTools({ image, onResize, onPreview, onDelete, onClose }: Props) {
   const [width, setWidth] = useState(image.width)
   const [applied, setApplied] = useState(image.width)
@@ -25,18 +25,29 @@ export function ImageTools({ image, onResize, onPreview, onDelete, onClose }: Pr
     if (width !== image.width) onResize(width)
   }
   const keep = (e: { preventDefault: () => void }) => e.preventDefault()
+  const action = (icon: IconName, label: string, run: () => void) => (
+    <button
+      type="button"
+      className="flex h-8 flex-none cursor-pointer items-center gap-1.75 rounded-lg border-none bg-transparent px-2 font-family-inherit text-14 text-ink hover:bg-hover mobile:h-10"
+      onMouseDown={keep}
+      onClick={run}
+    >
+      <Icon name={icon} size={16} />
+      {label}
+    </button>
+  )
   return (
     <div
       role="group"
       aria-label="調整圖片"
-      className="absolute inset-x-2 bottom-2 z-20 flex flex-wrap items-center gap-2 rounded-md border border-line bg-white p-2 shadow-panel"
+      className="flex h-13 flex-none items-center gap-1 border-t border-t-line bg-tile px-2.5"
     >
-      <label className="flex min-w-40 flex-1 items-center gap-2 text-12 text-muted">
-        <span className="w-20 flex-none">寬度 {width}px</span>
+      <label className="mr-1 flex min-w-0 flex-1 items-center gap-2 text-13 text-subtle">
+        <span className="w-20 flex-none whitespace-nowrap">寬度 {width}px</span>
         <input
           type="range"
           aria-label="圖片寬度"
-          className="min-w-0 flex-1 mobile:h-8"
+          className="min-w-0 flex-1 accent-accent mobile:h-8"
           min={MIN_IMAGE_WIDTH}
           max={MAX_IMAGE_WIDTH}
           value={width}
@@ -46,16 +57,12 @@ export function ImageTools({ image, onResize, onPreview, onDelete, onClose }: Pr
           onBlur={commit}
         />
       </label>
-      <button type="button" className={panelButton} onMouseDown={keep} onClick={onPreview}>
-        預覽
-      </button>
-      <button type="button" className={panelButton} onMouseDown={keep} onClick={onDelete}>
-        刪除
-      </button>
+      {action('preview', '預覽', onPreview)}
+      {action('delete', '刪除', onDelete)}
       <button
         type="button"
         aria-label="關閉圖片調整"
-        className="flex size-8 cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:bg-hover mobile:size-10"
+        className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 text-icon hover:bg-hover mobile:size-10"
         onMouseDown={keep}
         onClick={onClose}
       >

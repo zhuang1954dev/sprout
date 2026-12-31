@@ -10,21 +10,21 @@ import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { contentEquals, normalizeContent } from '../core/content'
 import { mergeNoteLines } from '../core/noteLines'
 import type { EditorStore } from '../store/editorStore'
-import { currentCanvas, currentFile } from '../store/editorStore'
+import { currentCanvas } from '../store/editorStore'
 import type { ContentPos } from './contentDom'
 import { contentToHtml } from './contentDom'
-import type { LinkTarget, SaveImage } from './contentEditor'
+import type { SaveImage } from './contentEditor'
 import { createActions, hydrateImages, listenNoteMarker, padImages, placeCaret, skipPadding } from './contentEditor'
 import { isMobile } from './mobile'
 import { formatMarker } from './inlineFormats'
 import { runShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
-import { useLatexAssist } from './useLatexAssist'
+import { createAssistLink, useLatexAssist } from './useLatexAssist'
 import {
   NOTE_CONVERT_ACTIONS,
   focusEditor,
   focusPanelOnStart,
-  isInEditPanel,
+  escapeEditing,
   publishDraft,
   registerEditor,
   clearDraft,
@@ -37,9 +37,7 @@ import {
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import type { LoadImage } from './imageUrl'
 import { contentTarget } from './latexTarget'
-import { LinkDialog } from './LinkDialog'
 import { useShortcutStore } from './shortcutKeys'
-import { formatLink } from '../core/linkSyntax'
 import { borderWidthOf, fontSizeOf, lineHeightOf, paddingOf } from './nodeAppearance'
 
 interface Props {
@@ -68,8 +66,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const [merged] = useState(() => mergeNoteLines(node.content, node.note))
-  const initial = useRef({ content: merged, caretPos, loadImage })
-  const [link, setLink] = useState<LinkTarget | null>(null)
+  const initial = useRef({ content: merged, caretPos, loadImage, focus: !isMobile() })
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))
   const [actions] = useState(() =>
@@ -86,10 +83,12 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         onDraft({ key: editKey, content: next })
         publishDraft(textToFormula(next), self, edit)
       },
-      setLink,
       moveEditing,
     ),
   )
+  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  const [assist] = useState(createAssistLink)
+  const [editor] = useState(() => ({ ...actions, ...assist.actions }))
   const nodeId = node.id
   const mountedAt = useRef(0)
   const runRef = useRef<(action: ShortcutAction) => void>(() => undefined)
@@ -98,29 +97,32 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     const el = ref.current
     if (!el) return
     mountedAt.current = performance.now()
-    const { content, caretPos: pos, loadImage: load } = initial.current
+    const { content, caretPos: pos, loadImage: load, focus } = initial.current
     el.innerHTML = contentToHtml(formulaToText(content), { filler: true })
     hydrateImages(el, load)
     padImages(el)
     const detach = actions.attach(el)
     highlightFormulas(el)
     // 手機在全螢幕編輯面板輸入，節點上不取得焦點（不跳出鍵盤）
-    if (!isMobile()) el.focus({ preventScroll: true })
-    placeCaret(el, content, pos)
-    actions.saveSelection()
+    if (focus) el.focus({ preventScroll: true })
+    if (focus || isMobile()) {
+      placeCaret(el, content, pos)
+      actions.saveSelection()
+    }
     document.addEventListener('selectionchange', actions.saveSelection)
     const stopNoteMarker = listenNoteMarker(el, actions)
     const target: NoteTarget = { kind: 'node', id: nodeId }
     const unregister = registerEditor({
-      ...actions,
+      ...editor,
       run: (action) => runRef.current(action),
+      save: store.saveEditing,
       record: (content, edit) => store.recordEdit(target, content, edit),
       move: store.moveEditing,
     })
     const unregisterFocus = registerFocusTarget('node', actions)
     publishDraft(content, self)
     // 桌面依設定把輸入焦點交給編輯面板，游標位置不變
-    if (!isMobile() && animation.getState().editFocus === 'panel') focusPanelOnStart()
+    if (focus && animation.getState().editFocus === 'panel') focusPanelOnStart()
     return () => {
       detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
@@ -129,7 +131,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       unregister()
       clearFormulaHighlight(el)
     }
-  }, [actions, self, animation, store, nodeId])
+  }, [actions, editor, self, animation, store, nodeId])
 
   /** 退回或重做編輯中的一步 */
   useEffect(
@@ -151,6 +153,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   )
 
   const latex = useLatexAssist(() => ref.current && contentTarget(ref.current, actions), latexRegion)
+  useEffect(() => {
+    assist.set(latex)
+  })
 
   /** 快捷鍵設定「編輯中」情境的動作；編輯面板中按下時也由這裡執行 */
   const run = (action: ShortcutAction | undefined) => {
@@ -171,7 +176,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         actions.indent(action)
         break
       case 'insertLink':
-        actions.openLink()
+        editor.insertUrl()
         break
       case 'convertNoteBelow':
       case 'convertNoteParagraph':
@@ -183,6 +188,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         break
       case 'codeBlock':
         actions.insertCodeBlock()
+        break
+      case 'insertNote':
+        actions.insertNote()
         break
       case 'editAddChild':
         actions.commit()
@@ -228,11 +236,11 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
   })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (latex.onKeyDown(e) || e.nativeEvent.isComposing || link) return
+    if (latex.onKeyDown(e) || e.nativeEvent.isComposing) return
     if (!e.shiftKey) skipPadding(e.key)
     if (e.key === 'Escape') {
       e.preventDefault()
-      actions.commit()
+      escapeEditing(actions.commit)
       return
     }
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))
@@ -293,26 +301,10 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       onCut={(e) => onCopy(e, true)}
       onMouseDown={onMouseDown}
       onDrop={(e) => e.preventDefault()}
-      onFocus={() => focusEditor(actions)}
-      onBlur={(e) => {
-        latex.close()
-        // 焦點移到編輯面板、切換到其他視窗（例如選擇圖片檔案）不算結束編輯
-        if (!isInEditPanel(e.relatedTarget) && document.hasFocus()) actions.commit()
-      }}
+      onFocus={() => focusEditor(editor)}
+      onBlur={latex.close}
     />
     {latex.list}
-    {link && (
-      <LinkDialog
-        label={link.label}
-        url={link.url}
-        editing={link.editing}
-        canvases={currentFile(store.getState()).canvases}
-        currentCanvasId={currentCanvas(store.getState()).id}
-        onSubmit={(label, url) => actions.closeLink(link, formatLink(label, url))}
-        onRemove={() => actions.closeLink(link, link.rawLabel, true)}
-        onCancel={() => actions.closeLink(link)}
-      />
-    )}
     </>
   )
 }

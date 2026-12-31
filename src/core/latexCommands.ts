@@ -1,7 +1,7 @@
-/** 指令的類別，也是公式小視窗按鈕面板的頁籤 */
+/** 指令的類別，也是編輯面板底部那一列的按鈕 */
 export type LatexCategory = 'structure' | 'greek' | 'operator' | 'relation' | 'arrow' | 'font'
 
-/** 頁籤的順序 */
+/** 按鈕的順序 */
 export const LATEX_CATEGORIES: readonly LatexCategory[] = ['structure', 'greek', 'operator', 'relation', 'arrow', 'font']
 
 export const LATEX_CATEGORY_LABELS: Record<LatexCategory, string> = {
@@ -20,7 +20,7 @@ export interface LatexTemplate {
 }
 
 export interface LatexCommand {
-  /** 輸入時比對的文字，例如 `\frac`；上下標為 `^`、`_`，只出現在按鈕面板 */
+  /** 輸入時比對的文字，例如 `\frac`；上下標為 `^`、`_`，只出現在展開的符號 */
   name: string
   category: LatexCategory
   template: LatexTemplate
@@ -192,7 +192,7 @@ const ROWS: Record<LatexCategory, Row[]> = {
   ],
 }
 
-/** 自動完成與按鈕面板共用的常用指令 */
+/** 自動完成與展開的符號共用的常用指令 */
 export const LATEX_COMMANDS: readonly LatexCommand[] = LATEX_CATEGORIES.flatMap((category) =>
   ROWS[category].map(([name, description, template = name, preview = name]) => ({
     name,
@@ -208,4 +208,10 @@ export function filterLatexCommands(prefix: string): LatexCommand[] {
   if (!/^\\[A-Za-z]/.test(prefix)) return []
   const matches = LATEX_COMMANDS.filter((command) => command.name.startsWith(prefix))
   return [...matches.filter((command) => command.name === prefix), ...matches.filter((command) => command.name !== prefix)]
+}
+
+/** 自動完成清單剛出現的內容：標示第一個，直接按「選取指令」就能選；沒有符合的指令時為 null */
+export function latexCompletion(prefix: string): { commands: LatexCommand[]; selected: number } | null {
+  const commands = filterLatexCommands(prefix)
+  return commands.length > 0 ? { commands, selected: 0 } : null
 }

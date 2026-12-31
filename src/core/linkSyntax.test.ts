@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { parseInline } from './inlineMarks'
+import { nextSlot } from './latexInput'
 import { textToFormula } from './plainTextFormula'
 import {
   canvasLinkUrl,
   escapeLinkLabel,
   findLinkAt,
   formatLink,
-  normalizeUrl,
+  insertUrlAt,
   parseCanvasLink,
   remapCanvasLinks,
+  sourceLinkLabel,
   unescapeLinkLabel,
 } from './linkSyntax'
 
@@ -51,39 +53,56 @@ describe('findLinkAt', () => {
   })
 })
 
-describe('normalizeUrl', () => {
-  it('沒有開頭時補 https://', () => {
-    expect(normalizeUrl('react.dev')).toBe('https://react.dev')
-    expect(normalizeUrl('localhost:3000/a')).toBe('https://localhost:3000/a')
+describe('sourceLinkLabel', () => {
+  it('保留行內格式與已有的跳脫，跳脫 ]、$ 與最後的 \\', () => {
+    expect(sourceLinkLabel(' **重點**說明 ')).toBe('**重點**說明')
+    expect(sourceLinkLabel('a\\]b')).toBe('a\\]b')
+    expect(sourceLinkLabel('[1] `x`')).toBe('[1\\] `x`')
+    expect(sourceLinkLabel('$a^2$ \\$5')).toBe('\\$a^2\\$ \\$5')
+    expect(sourceLinkLabel('a\\')).toBe('a\\\\')
+  })
+})
+
+describe('insertUrlAt', () => {
+  const inserted = (text: string, from: number, to = from) => {
+    const found = insertUrlAt(text, from, to)
+    if (!found) return null
+    const { edit, frame } = found
+    const after = text.slice(0, edit.from) + edit.insert + text.slice(edit.to)
+    const at = (pos: number) => `${after.slice(0, pos)}|${after.slice(pos)}`
+    return [edit.caret, nextSlot([frame], edit.caret)!, nextSlot([frame], frame.slots[1])!].map(at)
+  }
+
+  it('沒有選取：游標在 [] 裡，下一格是 ()，再下一格是連結後面', () => {
+    expect(inserted('看 文件', 2)).toEqual(['看 [|]()文件', '看 [](|)文件', '看 []()|文件'])
   })
 
-  it('接受 http、https、mailto，開頭轉小寫', () => {
-    expect(normalizeUrl(' http://a.com ')).toBe('http://a.com')
-    expect(normalizeUrl('HTTPS://a.com')).toBe('https://a.com')
-    expect(normalizeUrl('mailto:me@a.com')).toBe('mailto:me@a.com')
+  it('選取文字：成為顯示文字，游標在 () 裡', () => {
+    expect(inserted('整理成訪談紀錄', 3, 7)?.[0]).toBe('整理成[訪談紀錄](|)')
+    expect(inserted('整理成 訪談 後', 3, 7)?.[0]).toBe('整理成 [訪談](|) 後')
   })
 
-  it('其他開頭或空白回傳 null', () => {
-    expect(normalizeUrl('ftp://a.com')).toBeNull()
-    expect(normalizeUrl('javascript:alert(1)')).toBeNull()
-    expect(normalizeUrl('   ')).toBeNull()
-    expect(normalizeUrl('https://')).toBeNull()
+  it('選取多行或圖片：不取代選取的內容，插入在後面', () => {
+    expect(inserted('一\n二', 0, 3)?.[0]).toBe('一\n二[|]()')
+    expect(inserted('a\uFFFC', 0, 2)?.[0]).toBe('a\uFFFC[|]()')
   })
 
-  it('空白與括號編碼', () => {
-    expect(normalizeUrl('https://a.com/x y(1)')).toBe('https://a.com/x%20y%281%29')
+  it('已經在連結語法裡時不插入；剛好在前後邊界時插入', () => {
+    expect(insertUrlAt('[]()', 1, 1)).toBeNull()
+    expect(insertUrlAt('[a\\]b](a.com)', 9, 9)).toBeNull()
+    expect(insertUrlAt('[a](a.com)', 10, 10)).not.toBeNull()
   })
 })
 
 describe('formatLink', () => {
-  it('產生連結語法，名稱留空時以網址為名稱', () => {
+  it('產生連結語法，名稱前後的空白不留', () => {
     expect(formatLink('React', 'https://react.dev')).toBe('[React](https://react.dev)')
-    expect(formatLink('  ', 'https://react.dev')).toBe('[https://react.dev](https://react.dev)')
+    expect(formatLink(' React ', 'https://react.dev')).toBe('[React](https://react.dev)')
   })
 
   it('含特殊符號的名稱與網址能被解析還原', () => {
     const label = 'a [b] (c) *d* `e` ~f~ \\g'
-    const url = normalizeUrl('https://x.com/p a(1)')!
+    const url = 'https://x.com/p%20a%281%29'
     const leaves = parseInline(formatLink(label, url))
     expect(leaves.map((leaf) => leaf.text).join('')).toBe(label)
     expect(leaves.every((leaf) => leaf.link === url)).toBe(true)
@@ -122,10 +141,6 @@ describe('畫布連結', () => {
     const text = formatLink('架構', canvasLinkUrl({ canvasId: 'c1', nodeId: 'n1' }))
     expect(parseInline(text)).toEqual([{ text: '架構', start: 1, marks: [], link: 'canvas:c1#n1' }])
     expect(findLinkAt(text, 2, 2)?.url).toBe('canvas:c1#n1')
-  })
-
-  it('使用者輸入的網址不接受 canvas: 開頭', () => {
-    expect(normalizeUrl('canvas:c1')).toBeNull()
   })
 
   it('remapCanvasLinks 換掉連結中的畫布與節點 ID，其他文字不變', () => {

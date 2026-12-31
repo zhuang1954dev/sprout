@@ -7,6 +7,8 @@ export const FLOATING_DEFAULT: Size = { width: 440, height: 480 }
 
 /** 第一次浮動時，面板與畫布右上角的距離 */
 const DEFAULT_MARGIN = 16
+/** 第一次浮動時上方留給固定按鈕的高度 */
+const DEFAULT_TOP = 74
 /** 指標離邊緣多近時停靠 */
 const DOCK_DISTANCE = 48
 
@@ -50,7 +52,7 @@ export function resizeRect(rect: Rect, handle: ResizeHandle, delta: Point, view:
 /** 第一次浮動時的位置：畫布右上角 */
 export function defaultFloatingRect(canvas: Rect, view: Size): Rect {
   const { width, height } = FLOATING_DEFAULT
-  return fitRect({ x: canvas.x + canvas.width - width - DEFAULT_MARGIN, y: canvas.y + DEFAULT_MARGIN, width, height }, view)
+  return fitRect({ x: canvas.x + canvas.width - width - DEFAULT_MARGIN, y: canvas.y + DEFAULT_TOP, width, height }, view)
 }
 
 /** 拖曳標題列時指標靠近的邊緣（area 為畫布與面板所在的區域）；不停靠時為 null。同時靠近兩邊時取較近的 */

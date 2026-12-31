@@ -5,6 +5,7 @@ import type { NoteTarget } from '../core/note'
 import { addRelation, relationsOf } from '../core/relations'
 import * as ops from '../core/operations'
 import { getAvailableActions } from './availableActions'
+import { replaceAll } from './documentTestUtils'
 import { createEditorStore, currentCanvas, currentFile } from './editorStore'
 
 function setup() {
@@ -38,6 +39,19 @@ describe('編輯中的復原紀錄', () => {
     store.updateContentWithNote(rootId, textContent('根一'))
     expect(plainText(shown().content)).toBe('根一')
     expect(store.getState()).toMatchObject({ editingId: null, session: null, settled: null })
+  })
+
+  it('結束編輯時網址補上 https://，併入最後一步，畫布名稱用顯示文字', () => {
+    const { store, rootId, shown } = setup()
+    store.startEditing(rootId)
+    typist(store, { kind: 'node', id: rootId }, '根')('[說明](google.com)')
+    const steps = store.getState().history.past.length
+    store.updateContentWithNote(rootId, textContent('[說明](google.com)'))
+    expect(plainText(shown().content)).toBe('[說明](https://google.com)')
+    expect(currentCanvas(store.getState()).title).toBe('說明')
+    expect(store.getState().history.past).toHaveLength(steps)
+    store.undo()
+    expect(plainText(shown().content)).toBe('根')
   })
 
   it('結束編輯後依序逐步退回；編輯中設定的樣式依實際順序排列', () => {
@@ -154,6 +168,90 @@ describe('編輯中的復原紀錄', () => {
   })
 })
 
+describe('編輯中使用編輯面板以外的功能', () => {
+  /** 根節點底下有甲（含子節點）與乙，正在編輯甲並輸入「甲一」 */
+  function editing() {
+    const { store, rootId } = setup()
+    const add = (parent: string, text: string) => {
+      store.select(parent)
+      store.addChild()
+      const id = store.getState().selectedId!
+      store.updateContent(id, textContent(text))
+      return id
+    }
+    const a = add(rootId, '甲')
+    const a1 = add(a, '甲之子')
+    const b = add(rootId, '乙')
+    store.startEditing(a)
+    typist(store, { kind: 'node', id: a }, '甲')('甲一')
+    const text = (id: string) => plainText(currentCanvas(store.getState()).nodes[id].content)
+    const isEditing = (id: string) => store.getState().editingId === id && store.getState().session?.target.id === id
+    return { store, rootId, a, a1, b, text, isEditing }
+  }
+
+  it('保存內容後仍在編輯，仍可退回到進入編輯時的內容', () => {
+    const { store, a, text, isEditing } = editing()
+    expect(text(a)).toBe('甲')
+    store.saveEditing()
+    expect([text(a), isEditing(a)]).toEqual(['甲一', true])
+    expect(store.moveEditing('undo')).not.toBeNull()
+    expect(plainText(store.getState().history.present.canvases[0].nodes[a].content)).toBe('甲')
+    expect(store.moveEditing('undo')).toBeNull()
+  })
+
+  it('收合其他節點、切換版面、貼標籤、移動節點、改畫布名稱：內容已保存，仍在編輯甲', () => {
+    const operations: ((s: ReturnType<typeof editing>) => void)[] = [
+      ({ store, a }) => store.setCollapsed(a, true),
+      ({ store }) => store.setAllCollapsed(true),
+      ({ store }) => store.setLayout('logic'),
+      ({ store, a }) => store.addTag(a, '重要', '#ff0000'),
+      ({ store, b, rootId }) => store.moveNode(b, rootId, 0),
+      ({ store }) => store.renameCanvas(store.getState().canvasId, '第一章'),
+    ]
+    for (const run of operations) {
+      const s = editing()
+      run(s)
+      expect([s.text(s.a), s.isEditing(s.a), s.store.getState().selectedId]).toEqual(['甲一', true, s.a])
+    }
+  })
+
+  it('收合上層而看不到編輯中的節點時，保存內容並結束編輯', () => {
+    const { store, a, a1, text } = editing()
+    store.startEditing(a1)
+    typist(store, { kind: 'node', id: a1 }, '甲之子')('子')
+    store.setCollapsed(a, true)
+    expect(store.getState()).toMatchObject({ editingId: null, session: null, selectedId: a })
+    expect(text(a1)).toBe('子')
+  })
+
+  it('編輯中建立關聯線：留在原本的節點，不改選新的線；沒有在編輯時選取新的線', () => {
+    const { store, a, b, text, isEditing } = editing()
+    store.startConnecting()
+    expect([store.getState().connecting, isEditing(a)]).toEqual([true, true])
+    store.connectTo(b)
+    expect(store.getState()).toMatchObject({ connecting: false, selectedId: a, selectedRelationId: null })
+    expect([text(a), isEditing(a)]).toEqual(['甲一', true])
+    const [line] = Object.values(relationsOf(currentCanvas(store.getState())))
+    expect([line.sourceId, line.targetId]).toEqual([a, b])
+    store.stopEditing()
+    store.select(b)
+    store.startConnecting()
+    store.connectTo(a)
+    expect(store.getState()).toMatchObject({ selectedId: null, session: null })
+  })
+
+  it('編輯根節點時改畫布名稱，之後輸入不會改掉名稱', () => {
+    const { store, rootId } = setup()
+    store.startEditing(rootId)
+    const type = typist(store, { kind: 'node', id: rootId }, '根')
+    type('專')
+    store.renameCanvas(store.getState().canvasId, '第一章')
+    type('專案')
+    store.updateContentWithNote(rootId, textContent('專案'))
+    expect(currentCanvas(store.getState()).title).toBe('第一章')
+  })
+})
+
 describe('畫布名稱跟隨根節點', () => {
   const titles = (store: Store) => [currentCanvas(store.getState()).title, store.getState().history.present.canvases[0].title]
 
@@ -207,7 +305,7 @@ describe('畫布名稱跟隨根節點', () => {
 
   it('套用 Markdown 時改名，和套用算同一步', () => {
     const { store } = setup()
-    store.replaceTree({ content: textContent('**專案**'), children: [] } as unknown as Parameters<Store['replaceTree']>[0])
+    replaceAll(store, { content: textContent('**專案**'), children: [] } as unknown as Parameters<typeof replaceAll>[1])
     expect(titles(store)[0]).toBe('專案')
     store.undo()
     expect(titles(store)[0]).toBe('畫布 1')

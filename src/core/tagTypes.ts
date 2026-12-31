@@ -78,6 +78,15 @@ export function findTagTypeByName(file: MindFile, name: string): TagType | undef
   return Object.values(tagTypesOf(file)).find((type) => type.name.toLocaleLowerCase() === key)
 }
 
+export type TagTypeNameError = 'blank' | 'duplicate'
+
+/** 類型名稱不能使用的原因；typeId 為改名的類型，和自己同名不算重複 */
+export function tagTypeNameError(file: MindFile, name: string, typeId?: string): TagTypeNameError | null {
+  if (!normalizeTagTypeName(name)) return 'blank'
+  const other = findTagTypeByName(file, name)
+  return other && other.id !== typeId ? 'duplicate' : null
+}
+
 /** 不合法的樣式欄位改用「一般」的值 */
 export function sanitizeTagTypeStyle(raw: unknown): TagTypeStyle {
   const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>

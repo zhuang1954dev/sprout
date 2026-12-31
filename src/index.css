@@ -45,20 +45,16 @@
   --color-tile: #f5f4f0;
   --color-accent-tint: rgba(59, 91, 219, 0.12);
   --color-sidebar: #f3f2ee;
-  --color-sidebar-hover: #e9e7e1;
-  --color-sidebar-active: #e6e4dd;
   --color-danger: #c53030;
+  --color-danger-bg: #fff5f5;
   --color-danger-line: #e53e3e;
-  --color-warn-bg: #fffaf0;
-  --color-warn-line: #fbd38d;
-  --color-warn-text: #9c4221;
+  --color-warn: #dc9a00;
   --color-highlight: #fefcbf;
   --color-note-line: #fffbe6;
   --color-note-line-border: #f6d365;
   --color-code: rgba(127, 127, 127, 0.18);
   --color-table-line: rgba(127, 127, 127, 0.5);
   --color-backdrop: rgba(0, 0, 0, 0.15);
-  --color-scrim: rgba(20, 20, 19, 0.35);
   --color-overlay: rgba(0, 0, 0, 0.8);
 
   --radius-*: initial;
@@ -116,6 +112,15 @@
 
   ::highlight(mind-inline-marker) {
     color: var(--color-faint);
+  }
+
+  /* 整張 Markdown 的標題、清單與備註記號，以及畫布上選取的節點那一行 */
+  ::highlight(mind-document-marker) {
+    color: var(--color-faint);
+  }
+
+  ::highlight(mind-document-node) {
+    background-color: var(--color-accent-soft);
   }
 
   ::highlight(mind-note-marker) {
