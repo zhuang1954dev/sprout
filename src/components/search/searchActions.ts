@@ -92,6 +92,7 @@ export function canvasSearchActions(
   })
   return [
     ...nodeActions(state, actions),
+    { ...commandAction('editToolbar', 'sliders'), reason: actions.toolbar.edit.enabled ? undefined : '先選取節點' },
     action('expandAll', 'expandAll', '全部展開', available.expandAll, '已經全部展開', () => store.setAllCollapsed(false)),
     action('collapseAll', 'collapseAll', '全部收合', available.collapseAll, '已經全部收合', () => store.setAllCollapsed(true)),
     action('showAllNotes', 'noteShowAll', '全部展開備註', notes.showAll, '沒有收起的備註', () => store.setAllNoteShown(true)),

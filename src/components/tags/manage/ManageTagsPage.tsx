@@ -39,7 +39,7 @@ export function ManageTagsPage({ store, onBack }: { store: EditorStore; onBack: 
   const tags = tagsOf(file)
   const editing = editingId ? tags[editingId] : undefined
   const deleting = deletingId ? tags[deletingId] : undefined
-  const dragging = drag ? tags[drag.tagId] : undefined
+  const dragging = drag ? tags[drag.item] : undefined
   // 退回「新增類型」後，回到整理標籤
   const appearance = appearanceId ? tagTypesOf(file)[appearanceId] : undefined
   const history = <HistoryButtons store={store} scope={scope} />
@@ -66,8 +66,8 @@ export function ManageTagsPage({ store, onBack }: { store: EditorStore; onBack: 
                 file={file}
                 type={type}
                 tags={preview && editing ? members.map((tag) => (tag.id === editing.id ? { ...tag, color: preview } : tag)) : members}
-                draggingId={drag?.tagId}
-                isTarget={drag?.typeId === type.id}
+                draggingId={drag?.item}
+                isTarget={drag?.target === type.id}
                 onAppearance={() => setAppearanceId(type.id)}
                 onTagDown={start}
                 onTagClick={(tagId, e) => {

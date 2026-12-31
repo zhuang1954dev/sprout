@@ -17,6 +17,7 @@ import { centerAt, easeViewport, ensureVisible, focusViewport, MAX_SCALE, MIN_SC
 import { ActionButton } from './page/ActionButton'
 import { NodeActionBar, RelationActionBar } from './actions/ActionBar'
 import { PickPrompt } from './actions/PickPrompt'
+import { ToolbarEditor } from './actions/ToolbarEditor'
 import type { ItemActions } from './actions/useItemActions'
 import { moveToTarget } from './canvasActions'
 import { Icon } from './Icon'
@@ -1169,13 +1170,16 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       : []
 
   const [measureBar, barSize] = useElementSize()
+  /** 編輯工具列中：動作列留在原位，蓋住其他功能 */
+  const toolbarEditing = actions.toolbar.editing && selectedBox !== undefined
   /** 搜尋中選取節點時不顯示，結束搜尋後才出現 */
-  const barShown = (selectedBox !== undefined || selectedShape !== undefined) && !picking && !dragging && !search.open && size.width > 0
+  const barShown =
+    (selectedBox !== undefined || selectedShape !== undefined) && !picking && !dragging && (!search.open || toolbarEditing) && size.width > 0
   /** 電腦動作列的位置：節點上方（避開子節點）、關聯線旁邊；項目完全移出畫面時不顯示 */
   const barRect = (): Rect | null => {
     if (!barShown || !barSize || isMobile()) return null
     const target = selectedBox ?? curveBounds(selectedShape!.curve)
-    if (offScreen(target)) return null
+    if (offScreen(target) && !toolbarEditing) return null
     const anchor = toScreen(target)
     const at = placeBeside({
       anchor,
@@ -1189,7 +1193,11 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     })
     return { ...at, ...barSize }
   }
-  const barAt = barRect()
+  /** 編輯工具列時，拖曳動作期間固定的位置 */
+  const [heldBar, setHeldBar] = useState<{ rect: Rect | null } | null>(null)
+  const [toolbarDragging, setToolbarDragging] = useState(false)
+  if (toolbarDragging !== (heldBar !== null)) setHeldBar(toolbarDragging ? { rect: barRect() } : null)
+  const barAt = heldBar ? heldBar.rect : barRect()
   /** 節點旁邊的面板的位置：樣式面板避開動作列與子節點（關聯線開在動作列下方），也盡量不蓋住其他節點 */
   const besideStyle = (): CSSProperties | null => {
     if (!beside || size.width === 0 || dragging || picking) return null
@@ -1235,6 +1243,13 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return { left: at.x, top: at.y, width: panel.width, maxHeight: bottom - at.y }
   }
   const besideAt = besideStyle()
+  const bar = toolbarEditing ? (
+    <ToolbarEditor actions={actions} position={`${barAt?.x}:${barAt?.y}:${barAt?.width}:${barAt?.height}:${size.width}x${size.height}`} onDragChange={setToolbarDragging} />
+  ) : selectedBox ? (
+    <NodeActionBar actions={actions} />
+  ) : (
+    <RelationActionBar actions={actions} />
+  )
   const [measureZoom, zoomSize] = useElementSize()
   /** 電腦下方的位置：在畫布中間，不蓋住左下角的縮放按鈕；放不下時縮成按鈕，使用中則蓋住縮放按鈕 */
   const slotPlace = (): { compact: boolean; style?: CSSProperties } => {
@@ -1251,7 +1266,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   }
   const slot = slotPlace()
   /** 手機底部依序為點選提示、面板、動作列、輸入框，一次只顯示一種 */
-  const boxShown = !picking && (!isMobile() || search.open || (!panelOpen && !barShown && !session))
+  const boxShown = !picking && (!isMobile() || (search.open && !toolbarEditing) || (!panelOpen && !barShown && !session))
   /** 手機：中心主題或選取的項目完全移出畫面時，底部右上方的置中按鈕 */
   const rootBox = boxes[canvas.rootId]
   const mobileCenter = isMobile() && size.width > 0 && !pinching && !panelOpen && !(searching && search.expanded) && !dragging
@@ -1523,14 +1538,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       {barShown && !isMobile() && (
         <div
           ref={measureBar}
-          className="mind-controls absolute z-4 cursor-default"
+          className={`mind-controls absolute w-max cursor-default ${toolbarEditing ? 'z-40' : 'z-7'}`}
           style={{ left: barAt?.x ?? 0, top: barAt?.y ?? 0, maxWidth: besideArea.width, visibility: barAt ? undefined : 'hidden' }}
         >
-          {selectedBox ? <NodeActionBar actions={actions} /> : <RelationActionBar actions={actions} />}
+          {bar}
         </div>
       )}
       {barShown && isMobile() && !panelOpen && !session && (
-        <div className={BOTTOM_SLOT}>{selectedBox ? <NodeActionBar actions={actions} /> : <RelationActionBar actions={actions} />}</div>
+        <div className={`${BOTTOM_SLOT} ${toolbarEditing ? 'z-40!' : ''}`}>{bar}</div>
       )}
       {picking && (
         <div className={BOTTOM_SLOT} style={slot.style}>

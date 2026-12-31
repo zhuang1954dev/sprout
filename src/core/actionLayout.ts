@@ -1,3 +1,5 @@
+import type { Point, Rect } from './viewport'
+
 /** 節點動作列、「⋯」（手機「更多」）可以放的動作 */
 export type NodeActionId =
   | 'edit'
@@ -89,6 +91,20 @@ export function setBar(layouts: ToolbarLayouts, device: ActionDevice, actions: r
   const current = layouts[device].actions
   if (current.length === actions.length && current.every((id, i) => id === actions[i])) return layouts
   return { ...layouts, [device]: { actions, updatedAt: now } }
+}
+
+/** 把動作放到第 index 個（不計入它自己）；index 為 null 時移除 */
+export function placeAction(bar: readonly NodeActionId[], id: NodeActionId, index: number | null): NodeActionId[] {
+  const rest = bar.filter((item) => item !== id)
+  return index === null ? rest : [...rest.slice(0, index), id, ...rest.slice(index)]
+}
+
+/** 指標在依序排列（可能換列）的按鈕之間的位置：在它前面的按鈕數；指標在第一列上方或最後一列下方時，以那一列計算 */
+export function insertIndexAt(point: Point, rects: readonly Rect[]): number {
+  const top = Math.min(...rects.map(({ y }) => y))
+  const bottom = Math.max(...rects.map(({ y, height }) => y + height))
+  const at = { x: point.x, y: Math.max(top, Math.min(point.y, bottom)) }
+  return rects.filter(({ x, y, width, height }) => y + height < at.y || (y <= at.y && x + width / 2 < at.x)).length
 }
 
 /** 「⋯」的內容：沒有放在動作列上的動作，沒有動作的分組不列出 */

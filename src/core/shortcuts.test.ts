@@ -55,6 +55,7 @@ describe('快捷鍵', () => {
         '樣式面板顯示在節點旁邊',
         '樣式面板固定在右側',
         '貼標籤',
+        '編輯工具列',
         '插入公式',
         '插入圖片',
         '新增子節點',
@@ -91,9 +92,9 @@ describe('快捷鍵', () => {
     })
   })
 
-  it('共 100 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(100)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(50)
+  it('共 101 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(101)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(51)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(42)
     expect(SHORTCUTS.filter((s) => s.context === 'editMenu')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'completion')).toHaveLength(3)

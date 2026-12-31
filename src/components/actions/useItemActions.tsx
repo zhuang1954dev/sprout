@@ -12,6 +12,7 @@ import type { ClipData } from '../clipboardContent'
 import { readClipboard, writeClipboard } from '../clipboardContent'
 import { commitEditing, focusEditing, insertFormulaWhenEditing, insertWhenEditing, saveEditing, startEditingAtEnd } from '../editorBridge'
 import type { IconName } from '../Icon'
+import { isMobile } from '../mobile'
 import { storeImage } from '../imageFile'
 import { cutSelected, pasteAsChildren, selectedClipData } from '../nodeClipboard'
 import { useShortcutCommand } from '../shortcutCommands'
@@ -40,6 +41,8 @@ export type RelationActionId = 'edit' | 'style' | 'delete'
 export interface ItemActions {
   node: Record<NodeActionId, ItemAction>
   relation: Record<RelationActionId, ItemAction>
+  /** 「編輯工具列」：editing 為編輯中，finish 為「完成」 */
+  toolbar: { edit: ItemAction; editing: boolean; finish: () => void }
   /** 選擇圖片檔用，需放在畫面上 */
   imageInput: ReactNode
 }
@@ -62,6 +65,9 @@ export function useItemActions({ store, session, shortcuts, panel, onPanelChange
   const editing = state.session !== null
   const hasNode = state.selectedId !== null
   const hasTarget = hasNode || state.selectedRelationId !== null
+  const [toolbarEditing, setToolbarEditing] = useState(false)
+  // 節點在其他裝置刪除等情況沒有動作列，結束編輯工具列
+  if (toolbarEditing && !hasNode) setToolbarEditing(false)
 
   const keysOf = (action: ShortcutAction) => {
     const [first] = bindingsOf(settings, action)
@@ -115,6 +121,21 @@ export function useItemActions({ store, session, shortcuts, panel, onPanelChange
       .catch(() => showToast('無法讀取剪貼簿，請允許網站讀取剪貼簿'))
   }
 
+  /** 手機編輯節點時沒有動作列 */
+  const canEditToolbar = hasNode && !(editing && isMobile())
+  const editToolbar = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    onPanelChange(null)
+    setToolbarEditing(true)
+  }
+  const finishToolbar = () => {
+    setToolbarEditing(false)
+    if (store.getState().session) focusEditing()
+  }
+  useShortcutCommand('editToolbar', () => {
+    if (!canEditToolbar) return false
+    editToolbar()
+  })
   useShortcutCommand('toggleStylePanel', () => {
     if (!hasTarget && panel !== 'style') return false
     togglePanel('style')
@@ -219,6 +240,11 @@ export function useItemActions({ store, session, shortcuts, panel, onPanelChange
   return {
     node,
     relation: { edit: { ...editAction, label: '編輯文字' }, style: styleAction, delete: deleteAction },
+    toolbar: {
+      edit: { icon: 'sliders', label: '編輯工具列', keys: keysOf('editToolbar'), enabled: canEditToolbar, run: saved(editToolbar) },
+      editing: toolbarEditing,
+      finish: finishToolbar,
+    },
     imageInput: <input ref={setImageInput} type="file" accept="image/*" hidden onChange={pickImage} />,
   }
 }

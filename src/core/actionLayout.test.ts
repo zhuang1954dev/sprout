@@ -5,9 +5,11 @@ import {
   DEFAULT_ACTION_BAR,
   DEFAULT_TOOLBAR,
   groupColumns,
+  insertIndexAt,
   mergeToolbar,
   moreGroups,
   parseToolbar,
+  placeAction,
   setBar,
 } from './actionLayout'
 
@@ -84,5 +86,38 @@ describe('排列的儲存', () => {
     })
     expect(parseToolbar({ desktop: {}, mobile: null })).toBeUndefined()
     expect(parseToolbar(undefined)).toBeUndefined()
+  })
+})
+
+describe('編輯工具列', () => {
+  it('加入、換位置、移除', () => {
+    const bar = DEFAULT_ACTION_BAR.desktop
+    expect(placeAction(bar, 'delete', 1)).toEqual(['edit', 'delete', 'style', 'tag', 'relation', 'collapse'])
+    expect(placeAction(bar, 'edit', 2)).toEqual(['style', 'tag', 'edit', 'relation', 'collapse'])
+    expect(placeAction(bar, 'tag', null)).toEqual(['edit', 'style', 'relation', 'collapse'])
+  })
+
+  /** 兩列：第一列三個按鈕，第二列一個 */
+  const rects = [
+    { x: 0, y: 0, width: 50, height: 36 },
+    { x: 50, y: 0, width: 50, height: 36 },
+    { x: 100, y: 0, width: 50, height: 36 },
+    { x: 0, y: 38, width: 50, height: 36 },
+  ]
+
+  it('以按鈕的中間決定插在前面或後面', () => {
+    expect(insertIndexAt({ x: 70, y: 18 }, rects)).toBe(1)
+    expect(insertIndexAt({ x: 80, y: 18 }, rects)).toBe(2)
+  })
+
+  it('換列時先算完上一列', () => {
+    expect(insertIndexAt({ x: 10, y: 50 }, rects)).toBe(3)
+    expect(insertIndexAt({ x: 60, y: 50 }, rects)).toBe(4)
+  })
+
+  it('指標在工具列邊緣外時以最近的那一列計算；沒有按鈕時為 0', () => {
+    expect(insertIndexAt({ x: 80, y: -10 }, rects)).toBe(2)
+    expect(insertIndexAt({ x: 60, y: 90 }, rects)).toBe(4)
+    expect(insertIndexAt({ x: 60, y: 10 }, [])).toBe(0)
   })
 })

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { moreGroups } from '../../core/actionLayout'
 import { isMobile } from '../mobile'
 import { ActionButton } from '../page/ActionButton'
@@ -10,9 +10,9 @@ import type { ItemAction, ItemActions } from './useItemActions'
 /** 滑鼠停留時的說明：附上目前設定的按鍵 */
 const titleOf = ({ label, keys }: ItemAction) => (keys ? `${label}（${keys}）` : label)
 
-const BAR = 'box-border flex rounded-xl border border-line bg-white p-1 text-ink shadow-panel'
+export const BAR = 'box-border flex rounded-xl border border-line bg-white p-1 text-ink shadow-panel'
 /** 電腦：放不下時換到下一列 */
-const DESKTOP = 'w-max max-w-full flex-wrap gap-0.5'
+export const DESKTOP = 'w-max max-w-full flex-wrap gap-0.5'
 
 interface BarButtonProps {
   action: ItemAction
@@ -26,6 +26,7 @@ function BarButton({ action, primary, onRun }: BarButtonProps) {
     <ActionButton
       icon={action.icon}
       label={action.label}
+      shortLabel={action.shortLabel}
       title={titleOf(action)}
       layout="stack"
       primary={primary && !action.pressed && !isMobile()}
@@ -40,10 +41,15 @@ function BarButton({ action, primary, onRun }: BarButtonProps) {
 }
 
 /** 手機的動作：放不下時左右滑動，fixed 固定在最右邊 */
-function MobileRow({ children, fixed }: { children: ReactNode; fixed?: ReactNode }) {
+export function MobileRow({ children, fixed, ref }: { children: ReactNode; fixed?: ReactNode; ref?: Ref<HTMLDivElement> }) {
   return (
     <>
-      <div className="flex min-w-0 flex-5 touch-pan-x overflow-x-auto [scrollbar-width:none] [&>button]:min-w-13">{children}</div>
+      <div
+        ref={ref}
+        className="grid min-w-0 flex-5 touch-pan-x auto-cols-[minmax(max-content,1fr)] grid-flow-col overflow-x-auto [scrollbar-width:none] [&>button]:min-w-13 [&>button]:px-0.5"
+      >
+        {children}
+      </div>
       {fixed && <div className="flex min-w-13 flex-1">{fixed}</div>}
     </>
   )
@@ -62,7 +68,7 @@ export function NodeActionBar({ actions }: { actions: ItemActions }) {
   const more = (
     <ActionButton icon="more" label={mobile ? '更多' : '更多動作'} layout={mobile ? 'stack' : 'icon'} active={open} expanded={open} onClick={() => setOpen(!open)} />
   )
-  const moreProps = { groups: moreGroups(ids), actions: actions.node, onClose: close }
+  const moreProps = { groups: moreGroups(ids), actions: actions.node, editToolbar: actions.toolbar.edit, onClose: close }
   return (
     <>
       {open && mobile && <MobileMore {...moreProps} />}
