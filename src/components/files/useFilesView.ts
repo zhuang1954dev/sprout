@@ -23,6 +23,11 @@ export function useFilesView() {
     expandedStorage.set(next)
     setExpandedState(next)
   }
+  /** 剛匯入的資料夾：清單出現它之後捲到看得見的位置 */
+  const [scrollTo, setScrollTo] = useState<string | null>(null)
+  const expand = (id: string) => {
+    if (!expanded.has(id)) setExpanded(new Set(expanded).add(id))
+  }
   const reveal = (folderId: string) => setRevealed((prev) => new Set(prev).add(folderId))
 
   return {
@@ -51,16 +56,21 @@ export function useFilesView() {
       if (!next.delete(id)) next.add(id)
       setExpanded(next)
     },
+    expand,
     reveal,
+    scrollTo,
+    scrolled: () => setScrollTo(null),
     /** 展開並顯示剛匯入的資料夾 */
     showFolder: (id: string) => {
-      setExpanded(new Set(expanded).add(id))
+      expand(id)
       reveal(id)
+      setScrollTo(id)
     },
     /** 離開這一頁 */
     leave: () => {
       setFilterOpen(false)
       setRevealed(new Set())
+      setScrollTo(null)
     },
   }
 }

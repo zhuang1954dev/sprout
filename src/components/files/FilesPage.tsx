@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { arrangeFiles, isFiltering, onlyCurrentFolder, revealFolders } from '../../core/fileList'
 import type { FileSelection } from '../../core/fileSelection'
@@ -55,6 +55,7 @@ export function FilesPage({ session, folders: folderSession, view, listKey, onBa
   const [preview, setPreview] = useState<{ id: string; color: string | undefined } | null>(null)
   const [deleting, setDeleting] = useState<Deleting | null>(null)
   const filterButton = useRef<HTMLButtonElement>(null)
+  const rows = useRef<HTMLDivElement>(null)
   const keys = useShortcutKeys()
 
   const { files, folders } = list ?? { files: [], folders: [] }
@@ -88,8 +89,22 @@ export function FilesPage({ session, folders: folderSession, view, listKey, onBa
     run(() => (folders.some((folder) => folder.id === id) ? folderSession.rename(id, name) : session.rename(id, name)))
   }
 
+  const { scrollTo, scrolled } = view
+  // 清單重新讀取、出現該資料夾後才捲動
+  useEffect(() => {
+    const row = scrollTo && rows.current?.querySelector(`[data-folder-id="${scrollTo}"]`)
+    if (!row) return
+    row.scrollIntoView({ block: 'nearest' })
+    scrolled()
+  })
+
   const actions: SelectionActions = {
-    rename: setRenaming,
+    rename: (id) => {
+      // 檔案在收合的資料夾裡時先展開，才看得到輸入框
+      const folderId = files.find((file) => file.id === id)?.folderId
+      if (folderId && !forceOpen) view.expand(folderId)
+      setRenaming(id)
+    },
     setFilePinned: (file, pinned) => run(() => folderSession.setFilePinned(file.id, pinned)),
     setFolderPinned: (folder, pinned) => run(() => folderSession.setPinned(folder.id, pinned)),
     move: (ids, folderId) => {
@@ -159,7 +174,7 @@ export function FilesPage({ session, folders: folderSession, view, listKey, onBa
         <EmptyState onCreate={onCreateFile} onImport={onImport} />
       ) : (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={rows} className="min-h-0 flex-1 overflow-y-auto">
             <div className={`mx-auto mt-4.5 box-border w-215 max-w-[calc(100%_-_--spacing(6))] rounded-xl border border-line bg-white p-2 mobile:mt-3 ${selection ? 'mb-24 mobile:mb-34' : 'mb-4.5 mobile:mb-24'}`}>
               {filtering && arranged.folders.length === 0 && arranged.files.length === 0 && (
                 <p className="m-0 px-3 py-2.5 text-subtle">沒有符合的檔案</p>

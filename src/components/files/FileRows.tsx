@@ -120,7 +120,7 @@ export function FileRows(props: Props) {
       {arranged.folders.map(({ folder, files, updatedAt }) => {
         const open = isOpen(folder.id)
         return (
-          <div key={folder.id} role="group" aria-label={folder.name}>
+          <div key={folder.id} data-folder-id={folder.id} className="mobile:scroll-mb-24" role="group" aria-label={folder.name}>
             {folderRow(folder, updatedAt, open)}
             {open && files.map((file) => fileRow(file, true))}
           </div>
