@@ -184,7 +184,8 @@ Show the outline together with the step 6 list.
 - If there is no root `README.md`, add a task 「依 readme.md 建立 README.md」 (需確認).
 - Show the complete confirmation list: rules, ADR, spec changes, tasks with 驗收, and what is not included. Write every entry in full; the user confirms from this list alone. 🛑
 - Once confirmed, create the requirement issue (or update the existing one) with the full body from `issue-workflow.md` §1.
-- One batch: report the issue link and go straight to step 7.
+- Report the issue link, then ask on its own 「要開始執行第一批嗎？」. 🛑 Confirming the list only covers writing the issue; execute only once the user agrees to this question.
+- One batch: go to step 7.
 - Several batches: read `subsession.md`, create the first batch's sub-session, report the following and stop. 🛑 Without `create_session`, the second line is 「請開新對話輸入 `/req`，從第一批開始。」
 
   ```

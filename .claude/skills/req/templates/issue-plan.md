@@ -49,4 +49,4 @@ ADR
 輸入「確認」建立 issue，或告知需要調整的地方。
 ```
 
-- One batch: the last line is 「輸入「確認」建立 issue 並直接開始執行，完成後會開 PR；或告知需要調整的地方。」
+- 「確認」 here only writes the issue; whether to execute is asked separately afterwards (`SKILL.md` step 6).
