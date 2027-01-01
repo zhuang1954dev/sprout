@@ -30,9 +30,20 @@ export const PANEL_MODE_TEXT: Record<PanelMode, { title: string; short: string; 
   render: { title: '只有結果', short: '只有結果', caption: '不能打字，用來檢查完成後的樣子' },
 }
 
-/** 沒有選過的部分使用預設：電腦在右側、打字區在左結果在右，手機只有打字區 */
-export function resolveEditWay(saved: Partial<EditWay>, mobile: boolean): EditWay {
-  return { position: saved.position ?? 'right', mode: saved.mode ?? (mobile ? 'source' : 'sideBySide') }
+/**
+ * 沒有選過的部分使用預設：電腦在右側、打字區在左結果在右，手機只有打字區。
+ * 手機的「只有結果」不記住（見 rememberedWay），resultOnly 為這次編輯中選了它
+ */
+export function resolveEditWay(saved: Partial<EditWay>, mobile: boolean, resultOnly = false): EditWay {
+  const position = saved.position ?? 'right'
+  if (!mobile) return { position, mode: saved.mode ?? 'sideBySide' }
+  if (resultOnly) return { position, mode: 'render' }
+  return { position, mode: saved.mode && saved.mode !== 'render' ? saved.mode : 'source' }
+}
+
+/** 選擇後要記住的部分：手機選「只有結果」時維持上一張可以打字的卡片，下次編輯可以直接打字 */
+export function rememberedWay(saved: Partial<EditWay>, patch: Partial<EditWay>, mobile: boolean): Partial<EditWay> {
+  return mobile && patch.mode === 'render' ? saved : { ...saved, ...patch }
 }
 
 /** 目前的選擇寫成一行，例如「面板在畫面右側，打字區在左」；手機沒有位置 */

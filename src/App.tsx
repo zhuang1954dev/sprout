@@ -306,8 +306,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   /** 整張 Markdown；換成編輯單一節點或線後就算關閉 */
   const showDocument = documentView.open && !editing
   /** 編輯節點與整張 Markdown 分開記住編輯方式；大小共用 */
-  const [itemWay, setItemWay] = useEditWay('item')
-  const [documentWay, setDocumentWay] = useEditWay('document')
+  const [itemWay, setItemWay] = useEditWay('item', editSession)
+  const [documentWay, setDocumentWay] = useEditWay('document', showDocument ? `${fileId}:${canvasId}` : null)
   const [way, setWay] = showDocument ? [documentWay, setDocumentWay] : [itemWay, setItemWay]
   const view = useViewSize()
   const {

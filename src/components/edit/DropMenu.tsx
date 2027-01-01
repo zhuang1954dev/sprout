@@ -62,6 +62,11 @@ export function DropMenu({ label, anchor, within, onClose, className = '', child
     }
   }, [])
 
+  // 放不下而要捲動時，目前的選項一打開就看得到
+  useLayoutEffect(() => {
+    menu.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [position])
+
   return createPortal(
     <div
       ref={menu}
