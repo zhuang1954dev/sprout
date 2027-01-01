@@ -6,7 +6,7 @@
 
 ## Confirmation
 - Intent is clear only when the request says both where to change and what to change it to. Otherwise restate your understanding and get confirmation before doing anything, reading files included. Once clear, read-only operations need no confirmation.
-- Confirm before editing, deleting or sending anything out (push, publish, email); for code, first say which files change and how. A small change in one place needs only one sentence. Exception: a batch confirmed in `/req` runs edits, commits, pushes and its batch PR automatically.
+- Confirm before editing, deleting or sending anything out (publish, email). Once an edit is agreed, commit and push it to the work branch without asking again. For code, first say which files change and how. A small change in one place needs only one sentence. Exception: a batch confirmed in `/req` runs edits, commits, pushes and its batch PR automatically.
 - Discuss one topic at a time. When listing options, mark the recommended one and why.
 - Plan only what the user asked for. Mark your own ideas (data migration, old-version support...) as 「這是我的假設」 and ask in one sentence.
 - The user decides whether data is kept or backed up; never assume it matters. Ask about unspecified values, or mark them 「待確認：<數值>」 in a prototype.
