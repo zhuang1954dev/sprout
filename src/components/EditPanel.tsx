@@ -39,10 +39,14 @@ import { EditActionBar } from './edit/EditActionBar'
 import type { PanelPlacement } from './edit/EditHeader'
 import { EditHeader } from './edit/EditHeader'
 import { usePanelMenu } from './edit/panelMenu'
+import { LineBand } from './edit/LineBand'
 import { splitClass } from './edit/panelSplit'
 import { useEditPlace } from './edit/useEditPlace'
 import { useFunctionBar } from './edit/useFunctionBar'
 import { useKeepCaretVisible } from './edit/useKeepCaretVisible'
+import { useLineSync } from './edit/useLineSync'
+import { renderedAnchors } from './lineMeasure'
+import { contentLines, groupLines } from '../core/lineSync'
 import { formulaView } from './contentDom'
 import { renderDraftFormula } from './formula'
 import { FormulaRendererProvider } from './formulaRenderer'
@@ -145,6 +149,22 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
     return kind === 'way' || (place === 'formula' && !disabled)
   })
   const image = useImageTools(content, mode !== 'source' || isBeside(position))
+  const sync = useLineSync({
+    text: () => contentLines(content).join('\n'),
+    resultAnchors: (scroller, lines) => {
+      const split = splitNoteLines(content)
+      return renderedAnchors(scroller, scroller, split.content, split.note, groupLines(lines))
+    },
+    content,
+  })
+  /** 結果同時給圖片工具與位置同步使用 */
+  const resultRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      image.pane.current = el
+      sync.resultRef(el)
+    },
+    [image.pane, sync.resultRef],
+  )
   const name = (relation ? labelOf(content) : plainText(splitNoteLines(content).content)).replaceAll('\n', ' ').trim() || '（空白）'
 
   return (
@@ -174,15 +194,16 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
         </div>
         <div className={`flex min-h-0 flex-1 ${split.area}`}>
           {mode !== 'render' && (
-            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            <div ref={sync.sourceRef} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
               <SourceEditor store={store} session={session} initial={content} />
+              <LineBand band={sync.bands?.source} />
             </div>
           )}
           {mode !== 'source' && (
             <div
-              ref={image.pane}
+              ref={resultRef}
               aria-label="渲染結果"
-              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] ${PICKED_IMAGE_CLASS} ${split.result}`}
+              className={`relative box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] ${PICKED_IMAGE_CLASS} ${split.result}`}
               onClick={image.onClick}
             >
               {content.length > 0 ? (
@@ -198,6 +219,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
               ) : (
                 <span className="text-faint">（空白）</span>
               )}
+              <LineBand band={sync.bands?.result} />
             </div>
           )}
         </div>
