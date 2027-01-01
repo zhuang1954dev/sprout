@@ -34,7 +34,7 @@ export interface InputEditor {
   setFormulaDisplay?(display: boolean): void
   /** 在公式裡插入指令的範本 */
   insertLatex?(command: LatexCommand): void
-  /** 內容的文字與選取範圍（編輯器單位），底部那一列依此換內容 */
+  /** 內容的文字與選取範圍（編輯器單位），功能列依此換內容 */
   text?(): string
   selection?(): [number, number]
   focus?(): void

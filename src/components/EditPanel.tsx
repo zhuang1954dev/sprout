@@ -39,6 +39,7 @@ import type { PanelPlacement } from './edit/EditHeader'
 import { EditHeader } from './edit/EditHeader'
 import { usePanelMenu } from './edit/panelMenu'
 import { useEditPlace } from './edit/useEditPlace'
+import { useFunctionBar } from './edit/useFunctionBar'
 import { useKeepCaretVisible } from './edit/useKeepCaretVisible'
 import { formulaView } from './contentDom'
 import { renderDraftFormula } from './formula'
@@ -127,6 +128,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   })
   /** 關聯線上的輸入框只有純文字，沒有原始碼區時不能插入 */
   const disabled = relation !== undefined && mode === 'render'
+  const functionBar = useFunctionBar()
   const menu = usePanelMenu((kind) => {
     if (kind === 'convert') return place === 'selection' && !disabled
     if (kind === 'noteType') return place === 'note' && note !== undefined
@@ -143,9 +145,23 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
       panel="edit"
       keepFocus
       fullScreenOnMobile
-      header={<EditHeader name={name} tabs={tabs} mode={mode} onModeChange={setMode} placement={placement} history={getAvailableActions(state)} onMove={moveEditing} menu={menu} onClose={commitEditing} />}
+      header={<EditHeader name={name} tabs={tabs} mode={mode} onModeChange={setMode} placement={placement} history={getAvailableActions(state)} onMove={moveEditing} menu={menu} functionBar={functionBar} onClose={commitEditing} />}
     >
       <div className="flex h-full flex-col">
+        <div data-panel-foot className="flex flex-none flex-col mobile:order-last">
+          <EditActionBar
+            place={place}
+            note={note}
+            menu={menu}
+            saveImage={relation ? undefined : session.saveImage}
+            formula={formula}
+            sourceOnly={mode === 'source'}
+            disabled={disabled}
+            inUrl={inUrl}
+            linking={linking}
+            shown={functionBar.shown}
+          />
+        </div>
         <div className="flex min-h-0 flex-1 mobile:flex-col">
           {mode !== 'render' && (
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
@@ -190,19 +206,6 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
             onClose={image.close}
           />
         )}
-        <div data-panel-foot className="flex flex-none flex-col">
-          <EditActionBar
-            place={place}
-            note={note}
-            menu={menu}
-            saveImage={relation ? undefined : session.saveImage}
-            formula={formula}
-            sourceOnly={mode === 'source'}
-            disabled={disabled}
-            inUrl={inUrl}
-            linking={linking}
-          />
-        </div>
       </div>
       {image.preview && <ImagePreview assetId={image.preview} loadImage={session.loadImage} onClose={() => image.setPreview(null)} />}
     </SidePanel>
@@ -267,7 +270,7 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     ),
   )
 
-  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  /** 編輯面板功能列的公式符號、「網址」與「下一格」使用 */
   const [assist] = useState(createAssistLink)
   const [editor] = useState(() => ({ ...actions, ...assist.actions }))
 

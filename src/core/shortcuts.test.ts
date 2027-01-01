@@ -85,6 +85,7 @@ describe('快捷鍵', () => {
         '開啟備註類型選單',
         '開啟顯示模式選單',
         '開啟面板位置選單',
+        '顯示／隱藏功能列',
         '切換行內／區塊',
         '上一項',
         '下一項',
@@ -93,10 +94,10 @@ describe('快捷鍵', () => {
     })
   })
 
-  it('共 102 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(102)
+  it('共 103 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(103)
     expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(51)
-    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(43)
+    expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(44)
     expect(SHORTCUTS.filter((s) => s.context === 'editMenu')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'completion')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'template')).toHaveLength(1)

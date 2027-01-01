@@ -33,9 +33,11 @@ interface Props {
   history: { undo: boolean; redo: boolean }
   /** 手機標題列的上一步、下一步 */
   onMove: (direction: 'undo' | 'redo') => void
-  /** 整張 Markdown 才有「複製」（手機在底部那一列） */
+  /** 整張 Markdown 才有「複製」（手機在功能列） */
   onCopy?: () => void
   menu: PanelMenu
+  /** 功能列目前是否顯示，與切換的動作 */
+  functionBar: { shown: boolean; toggle: () => void }
   onClose: () => void
 }
 
@@ -52,8 +54,8 @@ const POSITIONS: { position: EditPanelPosition; label: string; icon: IconName; a
   { position: 'floating', label: '浮動', icon: 'dockFloat', action: 'floatEdit' },
 ]
 
-/** 編輯面板的標題列；電腦為名稱、顯示模式、位置、放大、關閉，手機為名稱、上一步、下一步、顯示模式、完成 */
-export function EditHeader({ name, tabs, mode, onModeChange, placement, history, onMove, onCopy, menu, onClose }: Props) {
+/** 編輯面板的標題列；電腦為名稱、功能列、顯示模式、位置、放大、關閉，手機為名稱、上一步、下一步、顯示模式、功能列、完成 */
+export function EditHeader({ name, tabs, mode, onModeChange, placement, history, onMove, onCopy, menu, functionBar, onClose }: Props) {
   const keys = useShortcutKeys()
   const { position, onPositionChange, maximized, onToggleMaximized, titleDrag } = placement
   const onDesktop = (run: () => void) => () => {
@@ -72,13 +74,29 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
   useShortcutCommand('openModeMenu', () => menu.toggle('mode'))
   useShortcutCommand('openPositionMenu', onDesktop(() => menu.toggle('position')))
 
+  const toggleFunctionBar = () => {
+    menu.close()
+    functionBar.toggle()
+  }
+  useShortcutCommand('toggleFunctionBar', toggleFunctionBar)
+
+  const functionBarButton = (
+    <PanelButton
+      icon="functionBar"
+      label="功能列"
+      title={withKey(functionBar.shown ? '隱藏功能列' : '顯示功能列', keys, 'toggleFunctionBar')}
+      pressed={functionBar.shown}
+      narrow="tight"
+      onClick={toggleFunctionBar}
+    />
+  )
   const currentMode = MODES.find((item) => item.mode === mode)!
   const sizeLabel = maximized ? '縮回' : '放大'
   return (
     <>
       <div
         {...titleDrag}
-        className={`flex h-12.5 flex-none items-center border-b border-b-line pr-2 pl-4 mobile:h-14 mobile:pr-1.5 mobile:pl-3 ${
+        className={`@container flex h-12.5 flex-none items-center border-b border-b-line pr-2 pl-4 mobile:h-14 mobile:pr-1.5 mobile:pl-3 ${
           titleDrag ? 'cursor-move touch-none select-none mobile:cursor-auto mobile:touch-auto' : ''
         }`}
       >
@@ -90,23 +108,27 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
           <PanelButton icon="undo" label="上一步" title={withKey('上一步', keys, 'editUndo')} disabled={!history.undo} onClick={() => onMove('undo')} />
           <PanelButton icon="redo" label="下一步" title={withKey('下一步', keys, 'editRedo')} disabled={!history.redo} onClick={() => onMove('redo')} />
         </span>
+        <span className="flex flex-none mobile:hidden">{functionBarButton}</span>
         <PanelButton
           icon={currentMode.icon}
           label={currentMode.label}
           title={withKey('顯示模式', keys, 'openModeMenu')}
           expanded={menu.kind === 'mode'}
+          narrow="tight"
           onClick={() => menu.toggle('mode')}
         />
+        <span className="hidden flex-none mobile:flex">{functionBarButton}</span>
         <span className="flex flex-none items-center mobile:hidden">
           <PanelButton
             icon={POSITIONS.find((item) => item.position === position)!.icon}
             label="位置"
             title={withKey('面板位置', keys, 'openPositionMenu')}
             expanded={menu.kind === 'position'}
+            narrow="tight"
             onClick={() => menu.toggle('position')}
           />
-          <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} onClick={onToggleMaximized} />
-          {onCopy && <PanelButton icon="copy" label="複製" title="複製整張 Markdown" onClick={onCopy} />}
+          <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} narrow={onCopy ? 'icon' : 'tight'} onClick={onToggleMaximized} />
+          {onCopy && <PanelButton icon="copy" label="複製" title="複製整張 Markdown" narrow="icon" onClick={onCopy} />}
           <button
             type="button"
             aria-label="關閉面板"

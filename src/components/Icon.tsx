@@ -62,6 +62,7 @@ const PATHS = {
   source: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16',
   preview: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
   split: 'M4 5h16v14H4z M12 5v14',
+  functionBar: 'M3 4h18v16H3z M3 10h18 M6.5 7h2 M11 7h2 M15.5 7h2',
   dockRight: 'M4 5h16v14H4z M14 5v14',
   dockLeft: 'M4 5h16v14H4z M10 5v14',
   dockBottom: 'M4 5h16v14H4z M4 13h16',
