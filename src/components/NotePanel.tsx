@@ -9,7 +9,7 @@ import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
 import type { FileSession } from '../store/fileSession'
 import { useEditorState } from '../store/useEditor'
-import type { EditPanelMode } from '../storage/editPanelMode'
+import type { PanelMode } from '../core/editWay'
 import type { ContentEditorActions } from './contentEditor'
 import { EditToolbar } from './EditToolbar'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
@@ -18,15 +18,18 @@ import { ImageTools } from './ImageTools'
 import { clickedImage } from './clickedImage'
 import { NodeContent } from './NodeContent'
 import { ModeSwitch } from './ModeSwitch'
+import { splitClass } from './edit/panelSplit'
 import { NoteEditor } from './NoteEditor'
 import { useNoteTypes } from './noteTypeContext'
 import { noteTargetOf } from './panelContent'
 import { SidePanel } from './SidePanel'
-import { usePanelMode } from './usePanelMode'
 
 interface Props {
   store: EditorStore
   session: FileSession
+  /** 顯示模式，和編輯面板相同 */
+  mode: PanelMode
+  onModeChange: (mode: PanelMode) => void
   onClose: () => void
   /** 顯示標題列的關閉按鈕（右側欄有切換列時由切換列關閉） */
   closable?: boolean
@@ -37,8 +40,7 @@ interface Props {
 const EMPTY: Segment[] = []
 
 /** 備註面板：跟著選取切換到該節點或關聯線的備註；桌面在右側欄上半部，手機全螢幕 */
-export function NotePanel({ store, session, onClose, closable = true, tabs }: Props) {
-  const [mode, setMode] = usePanelMode()
+export function NotePanel({ store, session, mode, onModeChange, onClose, closable = true, tabs }: Props) {
   const ref = useRef<HTMLElement>(null)
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
@@ -77,7 +79,7 @@ export function NotePanel({ store, session, onClose, closable = true, tabs }: Pr
       fullScreenOnMobile
       closable={closable}
       mobileTitle={tabs}
-      headerExtra={<ModeSwitch mode={mode} onChange={setMode} />}
+      headerExtra={<ModeSwitch mode={mode} onChange={onModeChange} />}
     >
       {!target ? (
         <p className="m-0 px-4 py-3 text-12 text-subtle">請先選取節點或關聯線</p>
@@ -122,7 +124,7 @@ interface BodyProps {
   note: Segment[]
   store: EditorStore
   session: FileSession
-  mode: EditPanelMode
+  mode: PanelMode
   onSave: (content: Segment[]) => void
   onClose: () => void
 }
@@ -164,10 +166,12 @@ function NoteBody({ note, store, session, mode, onSave, onClose }: BodyProps) {
     }, PREVIEW_DELAY_MS)
   }
 
+  const split = splitClass(mode)
+
   return (
     <div className="flex h-full flex-col">
       {mode !== 'render' && <EditToolbar target={() => editorRef.current} saveImage={session.saveImage} />}
-      <div className="flex min-h-0 flex-1 mobile:flex-col">
+      <div className={`flex min-h-0 flex-1 ${split.area}`}>
         {mode !== 'render' && (
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
             <NoteEditor
@@ -186,7 +190,7 @@ function NoteBody({ note, store, session, mode, onSave, onClose }: BodyProps) {
           <div
             aria-label="備註（渲染結果）"
             className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink select-text mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer ${
-              mode === 'both' ? 'border-l border-l-divider bg-surface mobile:border-t mobile:border-l-0 mobile:border-t-divider' : ''
+              mode === 'render' ? '' : `bg-surface ${split.result}`
             }`}
             onClick={onClick}
           >

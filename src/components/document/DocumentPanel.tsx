@@ -3,13 +3,13 @@ import type { Edit } from '../editTracker'
 import type { EditState } from '../../core/editStep'
 import { plainText } from '../../core/content'
 import type { ClipNode } from '../../core/clipboardTree'
+import type { EditWay } from '../../core/editWay'
 import type { ImageSegment } from '../../core/model'
 import { NODE_LIMIT_TEXT } from '../../core/nodeLimit'
 import { EMPTY_TEXT_HISTORY, moveText, recordText } from '../../core/textHistory'
 import { nodeLineOf, restoreCanvasLinks } from '../../export/markdownCanvases'
 import type { DocImage } from '../../export/markdownDoc'
 import { parseMarkdownDoc } from '../../export/markdownDoc'
-import type { EditPanelMode } from '../../storage/editPanelMode'
 import { getAvailableActions } from '../../store/availableActions'
 import type { EditorStore } from '../../store/editorStore'
 import { currentCanvas, currentFile, savedFile } from '../../store/editorStore'
@@ -20,12 +20,12 @@ import type { PanelPlacement } from '../edit/EditHeader'
 import { EditHeader } from '../edit/EditHeader'
 import { PanelButton } from '../edit/PanelButton'
 import { usePanelMenu } from '../edit/panelMenu'
+import { splitClass } from '../edit/panelSplit'
 import { useEditPlace } from '../edit/useEditPlace'
 import { useFunctionBar } from '../edit/useFunctionBar'
 import { closeEscapeLayer } from '../editorBridge'
 import { SidePanel } from '../SidePanel'
 import { showToast } from '../toast'
-import { usePanelMode } from '../usePanelMode'
 import type { DocumentEditorHandle } from './DocumentEditor'
 import { DocumentEditor } from './DocumentEditor'
 import { DocumentPreview } from './DocumentPreview'
@@ -50,7 +50,8 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const editing = state.document !== null
-  const [mode, setMode] = usePanelMode()
+  const { mode } = placement.way
+  const split = splitClass(mode)
   const doc = useCanvasMarkdown(store, session.loadImage)
   const { place, formula, inUrl } = useEditPlace()
   const editor = useRef<DocumentEditorHandle>(null)
@@ -160,7 +161,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
   const disabled = mode === 'render'
   const functionBar = useFunctionBar()
   const menu = usePanelMenu((kind) => {
-    if (kind === 'mode' || kind === 'position') return true
+    if (kind === 'way') return true
     if (kind === 'convert') return place === 'selection' && !disabled
     return kind !== 'noteType' && place === 'formula' && !disabled
   })
@@ -177,10 +178,10 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [menuOpen])
 
-  const changeMode = (next: EditPanelMode) => {
+  const changeWay = (patch: Partial<EditWay>) => {
     // 編輯區要隱藏時先存檔
-    if (next === 'render') store.commitDocument()
-    setMode(next)
+    if (patch.mode === 'render') store.commitDocument()
+    placement.onWayChange(patch)
   }
 
   /** 畫布上選取的節點；修改 Markdown 時不標示 */
@@ -201,9 +202,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
       header={
         <EditHeader
           name={`${canvas.title}（整張）`}
-          mode={mode}
-          onModeChange={changeMode}
-          placement={placement}
+          placement={{ ...placement, onWayChange: changeWay }}
           history={getAvailableActions(state)}
           onMove={(direction) => store[direction]()}
           onCopy={copy}
@@ -233,7 +232,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
             {problem}
           </p>
         )}
-        <div className="flex min-h-0 flex-1 mobile:flex-col">
+        <div className={`flex min-h-0 flex-1 ${split.area}`}>
           {mode !== 'render' && (
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
               {doc && (
@@ -254,9 +253,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
           {mode !== 'source' && (
             <div
               aria-label="渲染結果"
-              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${
-                mode === 'both' ? 'border-l border-l-line mobile:border-t mobile:border-l-0 mobile:border-t-line' : ''
-              }`}
+              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${split.result}`}
             >
               <DocumentPreview canvas={canvas} tags={currentFile(state).tags} markedId={markedId} loadImage={session.loadImage} />
             </div>

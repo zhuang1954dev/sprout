@@ -1,21 +1,20 @@
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
-import type { ShortcutAction } from '../../core/shortcuts'
-import type { EditPanelPosition } from '../../storage/editPanelDock'
-import type { EditPanelMode } from '../../storage/editPanelMode'
-import type { IconName } from '../Icon'
+import type { EditWay } from '../../core/editWay'
+import { EditWayCards } from '../editWay/EditWayCards'
 import { Icon } from '../Icon'
 import { isMobile } from '../mobile'
 import { useShortcutCommand } from '../shortcutCommands'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
 import type { TitleDragHandlers } from '../useTitleDrag'
-import { OptionStrip } from './OptionStrip'
+import { DropMenu } from './DropMenu'
 import { PanelButton } from './PanelButton'
 import type { PanelMenu } from './panelMenu'
 
-/** 桌面的位置與放大；手機固定全螢幕 */
+/** 編輯方式與放大；手機固定全螢幕，只使用編輯方式的 mode */
 export interface PanelPlacement {
-  position: EditPanelPosition
-  onPositionChange: (position: EditPanelPosition) => void
+  way: EditWay
+  onWayChange: (patch: Partial<EditWay>) => void
   maximized: boolean
   onToggleMaximized: () => void
   /** 拖曳標題列；放大時不能拖曳 */
@@ -27,8 +26,6 @@ interface Props {
   name: string
   /** 手機以此取代名稱（「編輯／備註」切換） */
   tabs?: ReactNode
-  mode: EditPanelMode
-  onModeChange: (mode: EditPanelMode) => void
   placement: PanelPlacement
   history: { undo: boolean; redo: boolean }
   /** 手機標題列的上一步、下一步 */
@@ -41,38 +38,26 @@ interface Props {
   onClose: () => void
 }
 
-const MODES: { mode: EditPanelMode; label: string; icon: IconName; action: ShortcutAction }[] = [
-  { mode: 'source', label: '原始碼', icon: 'code', action: 'showSource' },
-  { mode: 'render', label: '渲染結果', icon: 'preview', action: 'showRender' },
-  { mode: 'both', label: '兩者', icon: 'split', action: 'showBoth' },
-]
-
-const POSITIONS: { position: EditPanelPosition; label: string; icon: IconName; action: ShortcutAction }[] = [
-  { position: 'right', label: '右', icon: 'dockRight', action: 'dockEditRight' },
-  { position: 'left', label: '左', icon: 'dockLeft', action: 'dockEditLeft' },
-  { position: 'bottom', label: '下', icon: 'dockBottom', action: 'dockEditBottom' },
-  { position: 'floating', label: '浮動', icon: 'dockFloat', action: 'floatEdit' },
-]
-
-/** 編輯面板的標題列；電腦為名稱、功能列、顯示模式、位置、放大、關閉，手機為名稱、上一步、下一步、顯示模式、功能列、完成 */
-export function EditHeader({ name, tabs, mode, onModeChange, placement, history, onMove, onCopy, menu, functionBar, onClose }: Props) {
+/** 編輯面板的標題列；電腦為名稱、功能列、編輯方式、放大、關閉，手機為名稱、上一步、下一步、編輯方式、功能列、完成 */
+export function EditHeader({ name, tabs, placement, history, onMove, onCopy, menu, functionBar, onClose }: Props) {
   const keys = useShortcutKeys()
-  const { position, onPositionChange, maximized, onToggleMaximized, titleDrag } = placement
+  const bar = useRef<HTMLDivElement>(null)
+  const { way, onWayChange, maximized, onToggleMaximized, titleDrag } = placement
   const onDesktop = (run: () => void) => () => {
     if (isMobile()) return false
     run()
   }
-  useShortcutCommand('showSource', () => onModeChange('source'))
-  useShortcutCommand('showRender', () => onModeChange('render'))
-  useShortcutCommand('showBoth', () => onModeChange('both'))
-  useShortcutCommand('dockEditRight', onDesktop(() => onPositionChange('right')))
-  useShortcutCommand('dockEditLeft', onDesktop(() => onPositionChange('left')))
-  useShortcutCommand('dockEditBottom', onDesktop(() => onPositionChange('bottom')))
-  useShortcutCommand('floatEdit', onDesktop(() => onPositionChange('floating')))
+  useShortcutCommand('showSource', () => onWayChange({ mode: 'source' }))
+  useShortcutCommand('showRender', () => onWayChange({ mode: 'render' }))
+  useShortcutCommand('showSideBySide', () => onWayChange({ mode: 'sideBySide' }))
+  useShortcutCommand('showStacked', () => onWayChange({ mode: 'stacked' }))
+  useShortcutCommand('dockEditRight', onDesktop(() => onWayChange({ position: 'right' })))
+  useShortcutCommand('dockEditLeft', onDesktop(() => onWayChange({ position: 'left' })))
+  useShortcutCommand('dockEditBottom', onDesktop(() => onWayChange({ position: 'bottom' })))
+  useShortcutCommand('floatEdit', onDesktop(() => onWayChange({ position: 'floating' })))
   useShortcutCommand('toggleMaximized', onDesktop(onToggleMaximized))
   useShortcutCommand('maximizePanel', onDesktop(onToggleMaximized))
-  useShortcutCommand('openModeMenu', () => menu.toggle('mode'))
-  useShortcutCommand('openPositionMenu', onDesktop(() => menu.toggle('position')))
+  useShortcutCommand('openEditWayMenu', () => menu.toggle('way'))
 
   const toggleFunctionBar = () => {
     menu.close()
@@ -86,15 +71,14 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
       label="功能列"
       title={withKey(functionBar.shown ? '隱藏功能列' : '顯示功能列', keys, 'toggleFunctionBar')}
       pressed={functionBar.shown}
-      narrow="tight"
       onClick={toggleFunctionBar}
     />
   )
-  const currentMode = MODES.find((item) => item.mode === mode)!
   const sizeLabel = maximized ? '縮回' : '放大'
   return (
     <>
       <div
+        ref={bar}
         {...titleDrag}
         className={`@container flex h-12.5 flex-none items-center border-b border-b-line pr-2 pl-4 mobile:h-14 mobile:pr-1.5 mobile:pl-3 ${
           titleDrag ? 'cursor-move touch-none select-none mobile:cursor-auto mobile:touch-auto' : ''
@@ -110,25 +94,16 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
         </span>
         <span className="flex flex-none mobile:hidden">{functionBarButton}</span>
         <PanelButton
-          icon={currentMode.icon}
-          label={currentMode.label}
-          title={withKey('顯示模式', keys, 'openModeMenu')}
-          expanded={menu.kind === 'mode'}
-          narrow="tight"
-          onClick={() => menu.toggle('mode')}
+          icon="editWay"
+          label="編輯方式"
+          title={withKey('編輯方式', keys, 'openEditWayMenu')}
+          expanded={menu.kind === 'way'}
+          onClick={() => menu.toggle('way')}
         />
         <span className="hidden flex-none mobile:flex">{functionBarButton}</span>
         <span className="flex flex-none items-center mobile:hidden">
-          <PanelButton
-            icon={POSITIONS.find((item) => item.position === position)!.icon}
-            label="位置"
-            title={withKey('面板位置', keys, 'openPositionMenu')}
-            expanded={menu.kind === 'position'}
-            narrow="tight"
-            onClick={() => menu.toggle('position')}
-          />
-          <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} narrow={onCopy ? 'icon' : 'tight'} onClick={onToggleMaximized} />
-          {onCopy && <PanelButton icon="copy" label="複製" title="複製整張 Markdown" narrow="icon" onClick={onCopy} />}
+          <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} iconWhenNarrow={onCopy !== undefined} onClick={onToggleMaximized} />
+          {onCopy && <PanelButton icon="copy" label="複製" title="複製整張 Markdown" iconWhenNarrow onClick={onCopy} />}
           <button
             type="button"
             aria-label="關閉面板"
@@ -149,37 +124,23 @@ export function EditHeader({ name, tabs, mode, onModeChange, placement, history,
           完成
         </button>
       </div>
-      {menu.kind === 'mode' && (
-        <OptionStrip
-          key="mode"
-          label="顯示模式"
+      {menu.kind === 'way' && (
+        <DropMenu
+          label="編輯方式"
+          anchor={() => bar.current?.querySelector('[aria-expanded="true"]')}
+          within={() => bar.current}
           onClose={menu.close}
-          className="border-b border-b-line"
-          groups={[
-            MODES.map((item) => ({
-              label: item.label,
-              title: withKey(item.label, keys, item.action),
-              selected: item.mode === mode,
-              run: () => onModeChange(item.mode),
-            })),
-          ]}
-        />
-      )}
-      {menu.kind === 'position' && (
-        <OptionStrip
-          key="position"
-          label="面板位置"
-          onClose={menu.close}
-          className="border-b border-b-line"
-          groups={[
-            POSITIONS.map((item) => ({
-              label: item.label,
-              title: withKey(item.label, keys, item.action),
-              selected: item.position === position && !maximized,
-              run: () => onPositionChange(item.position),
-            })),
-          ]}
-        />
+          className="w-93 max-w-[calc(100vw-24px)] p-2 mobile:w-87"
+        >
+          <EditWayCards
+            way={way}
+            onChange={(next) => {
+              menu.close()
+              onWayChange(next)
+            }}
+            editing
+          />
+        </DropMenu>
       )}
     </>
   )

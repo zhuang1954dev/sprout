@@ -20,7 +20,7 @@ import { NoteTypeStoreContext } from './components/noteTypeContext'
 import { MainBars } from './components/main/MainBars'
 import { ConfirmDialog } from './components/page/ConfirmDialog'
 import { EditPanel } from './components/EditPanel'
-import { commitEditing, focusEditing, focusNodeEditor, saveEditing } from './components/editorBridge'
+import { commitEditing, focusEditing, focusNodeEditor, keepCaretInNode, saveEditing } from './components/editorBridge'
 import type { SideView } from './components/SideSwitch'
 import { MobileSideTabs, SideSwitch } from './components/SideSwitch'
 import { isMobile } from './components/mobile'
@@ -30,10 +30,11 @@ import { FloatingResizers } from './components/FloatingResizers'
 import { useTitleDrag } from './components/useTitleDrag'
 import { useViewSize } from './components/useViewSize'
 import { FLOATING_DEFAULT, defaultFloatingRect, fitRect } from './core/floatingPanel'
-import type { EditPanelPosition } from './storage/editPanelDock'
+import type { EditWay } from './core/editWay'
 import type { StylePanelPosition } from './storage/stylePanelPosition'
 import type { DockSide } from './components/dockLayout'
 import { useEditPanelDock } from './components/useEditPanelDock'
+import { useEditWay } from './components/useEditWay'
 import { useSideWidth } from './components/useSideWidth'
 import { NotePanel } from './components/NotePanel'
 import { NOTE_PANEL } from './core/features'
@@ -260,6 +261,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const editingRelation = editTarget?.kind === 'relation' ? relationsOf(currentCanvas(editorState))[editTarget.id] : undefined
   const [sideWidth, setSideWidth] = useSideWidth()
   const [dock, setDock] = useEditPanelDock()
+  const [way, setWay] = useEditWay()
   const canvasArea = useRef<HTMLElement>(null)
   const dockArea = useRef<HTMLDivElement>(null)
   const [sideView, setSideViewState] = useState<SideView>('edit')
@@ -310,8 +312,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     area: dockArea,
     view,
     size: dock.floating ?? FLOATING_DEFAULT,
-    onDock: (position) => setDock({ position }),
-    onFloat: (floating) => setDock({ position: 'floating', floating }),
+    onDock: (position) => setWay({ position }),
+    onFloat: (floating) => {
+      setWay({ position: 'floating' })
+      setDock({ floating })
+    },
   })
   const [documentView, setDocumentView] = useDocumentView()
   const [maximized, setMaximizedState] = useState(documentView.maximized)
@@ -340,10 +345,10 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const panelShown = editing || showDocument
   if (drag && !panelShown) cancelDrag()
   /** 固定的位置；浮動或拖曳中為 null */
-  const editDock = maximized || drag || dock.position === 'floating' ? null : dock.position
+  const editDock = maximized || drag || way.position === 'floating' ? null : way.position
   const floatingRect = editDock || maximized ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
   // 第一次從選單選「浮動」時，依畫布目前的範圍放在右上角
-  const placing = panelShown && !isMobile() && dock.position === 'floating' && !dock.floating
+  const placing = panelShown && !isMobile() && way.position === 'floating' && !dock.floating
   useLayoutEffect(() => {
     if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
   })
@@ -379,10 +384,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   if (maximized && (!panelShown || beside || editorState.connecting || search.open)) setMaximized(false)
   const editPanelProps = {
     placement: {
-      position: dock.position,
-      onPositionChange: (position: EditPanelPosition) => {
-        setMaximized(false)
-        setDock({ position })
+      way,
+      // 選了位置（含選卡片）就縮回；只換顯示的內容時維持放大
+      onWayChange: (patch: Partial<EditWay>) => {
+        if (patch.position) setMaximized(false)
+        setWay(patch)
       },
       maximized,
       onToggleMaximized: () => {
@@ -396,6 +402,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     },
     onToggleStyle: () => setPanel(styleOpen ? null : 'style'),
     linking,
+  }
+  /** 在設定頁選擇；編輯中選「只有結果」時，游標留在節點的相同位置，離開設定後繼續輸入 */
+  const chooseWay = (patch: Partial<EditWay>) => {
+    if (patch.mode === 'render') keepCaretInNode()
+    editPanelProps.placement.onWayChange(patch)
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
@@ -672,6 +683,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                   <NotePanel
                     store={store}
                     session={session}
+                    mode={way.mode}
+                    onModeChange={(mode) => setWay({ mode })}
                     onClose={editingNode ? closeSide : closeNote}
                     closable={!editingNode}
                     tabs={editingNode && mobileTabs}
@@ -730,7 +743,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         )}
         {manageOpen && <ManageTagsPage store={store} onBack={() => setManageOpen(false)} />}
         {fileImport.input}
-        {settingsOpen && <SettingsPage onBack={closeSettings} />}
+        {settingsOpen && <SettingsPage editWay={way} onEditWayChange={chooseWay} onBack={closeSettings} />}
         {confirmingSignOut && (
           <div className="relative z-50">
             <ConfirmDialog

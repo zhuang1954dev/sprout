@@ -10,8 +10,11 @@ import {
   MIN_ANIMATION_MS,
   MIN_EDIT_SCALE_PERCENT,
 } from '../../core/animation'
+import { describeEditWay } from '../../core/editWay'
+import type { EditWay } from '../../core/editWay'
 import { useAnimation, useAnimationStore } from '../animationContext'
-import { ChoiceRow, SettingRow, SettingsCard, SwitchRow } from './fields'
+import { isMobile } from '../mobile'
+import { ChoiceRow, LinkRow, SettingRow, SettingsCard, SwitchRow } from './fields'
 
 const FOCUS_MOVE_LABELS: Record<FocusMove, string> = {
   center: '置中',
@@ -80,8 +83,13 @@ function NumberRow({
   )
 }
 
-/** 設定頁的「畫面」段：動畫開關、延遲與時間，以及聚焦節點的畫面移動、編輯縮放與編輯焦點，修改立即生效 */
-export function ViewSettings() {
+interface Props {
+  editWay: EditWay
+  onOpenEditWay: () => void
+}
+
+/** 設定頁的「畫面」段：動畫開關、延遲與時間，以及聚焦節點的畫面移動、編輯方式、編輯縮放與編輯焦點，修改立即生效 */
+export function ViewSettings({ editWay, onOpenEditWay }: Props) {
   const store = useAnimationStore()
   const settings = useAnimation()
 
@@ -114,6 +122,7 @@ export function ViewSettings() {
         value={settings.focusMove}
         onChange={(focusMove) => store.update({ focusMove })}
       />
+      <LinkRow label="編輯方式" value={describeEditWay(editWay, isMobile())} onClick={onOpenEditWay} />
       <SwitchRow label="進入編輯時縮放" checked={settings.editScaleEnabled} onChange={(editScaleEnabled) => store.update({ editScaleEnabled })} />
       <NumberRow
         label="縮放比例"

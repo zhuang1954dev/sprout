@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
+import type { EditWay } from '../core/editWay'
 import type { Segment, TextAlign } from '../core/model'
 import { latexRegion, withEditingFormula } from '../core/latexContext'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import { comboFromEvent, matchAction } from '../core/shortcuts'
-import type { EditPanelMode } from '../storage/editPanelMode'
 import type { EditorStore } from '../store/editorStore'
 import { currentCanvas } from '../store/editorStore'
 import { useEditorState } from '../store/useEditor'
@@ -38,6 +38,7 @@ import { EditActionBar } from './edit/EditActionBar'
 import type { PanelPlacement } from './edit/EditHeader'
 import { EditHeader } from './edit/EditHeader'
 import { usePanelMenu } from './edit/panelMenu'
+import { splitClass } from './edit/panelSplit'
 import { useEditPlace } from './edit/useEditPlace'
 import { useFunctionBar } from './edit/useFunctionBar'
 import { useKeepCaretVisible } from './edit/useKeepCaretVisible'
@@ -49,7 +50,6 @@ import { ImageTools } from './ImageTools'
 import { clickedImage } from './clickedImage'
 import { contentTarget } from './latexTarget'
 import { isMobile } from './mobile'
-import { usePanelMode } from './usePanelMode'
 import { ContentWithNotes } from './ContentWithNotes'
 import { useNoteTypes } from './noteTypeContext'
 import { resolveNoteStyle } from '../core/note'
@@ -80,7 +80,8 @@ interface Props {
 /** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下、浮動或放大，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
 export function EditPanel({ store, session, content: initial, tabs, relationId, placement, onToggleStyle, linking }: Props) {
   const ref = useRef<HTMLElement>(null)
-  const [mode, saveMode] = usePanelMode()
+  const { mode } = placement.way
+  const split = splitClass(mode)
   const [content, setContent] = useState(() => currentDraft() ?? initial)
   const state = useEditorState(store)
   const node = relationId === undefined && state.editingId ? currentCanvas(state).nodes[state.editingId] : undefined
@@ -90,13 +91,13 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
 
   useEffect(() => subscribeDraft((next) => setContent(next)), [])
 
-  const setMode = (next: EditPanelMode) => {
+  const changeWay = (patch: Partial<EditWay>) => {
     // 原始碼區要隱藏時，游標先回到節點的相同位置，不結束編輯（手機的節點在面板下方，不取得焦點）
-    if (next === 'render') {
+    if (patch.mode === 'render') {
       if (isMobile()) keepCaretInNode()
       else focusNodeEditor(ref.current)
     }
-    saveMode(next)
+    placement.onWayChange(patch)
   }
 
   const setAlign = (align: TextAlign) => {
@@ -132,7 +133,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   const menu = usePanelMenu((kind) => {
     if (kind === 'convert') return place === 'selection' && !disabled
     if (kind === 'noteType') return place === 'note' && note !== undefined
-    return kind === 'mode' || kind === 'position' || (place === 'formula' && !disabled)
+    return kind === 'way' || (place === 'formula' && !disabled)
   })
   const image = useImageTools(content, mode !== 'source')
   const name = (relation ? labelOf(content) : plainText(splitNoteLines(content).content)).replaceAll('\n', ' ').trim() || '（空白）'
@@ -145,7 +146,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
       panel="edit"
       keepFocus
       fullScreenOnMobile
-      header={<EditHeader name={name} tabs={tabs} mode={mode} onModeChange={setMode} placement={placement} history={getAvailableActions(state)} onMove={moveEditing} menu={menu} functionBar={functionBar} onClose={commitEditing} />}
+      header={<EditHeader name={name} tabs={tabs} placement={{ ...placement, onWayChange: changeWay }} history={getAvailableActions(state)} onMove={moveEditing} menu={menu} functionBar={functionBar} onClose={commitEditing} />}
     >
       <div className="flex h-full flex-col">
         <div data-panel-foot className="flex flex-none flex-col mobile:order-last">
@@ -162,7 +163,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
             shown={functionBar.shown}
           />
         </div>
-        <div className="flex min-h-0 flex-1 mobile:flex-col">
+        <div className={`flex min-h-0 flex-1 ${split.area}`}>
           {mode !== 'render' && (
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
               <SourceEditor store={store} session={session} initial={content} />
@@ -172,9 +173,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
             <div
               ref={image.pane}
               aria-label="渲染結果"
-              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer [&_.mind-image[data-picked]]:rounded-sm [&_.mind-image[data-picked]]:outline-3 [&_.mind-image[data-picked]]:outline-accent ${
-                mode === 'both' ? 'border-l border-l-line mobile:border-t mobile:border-l-0 mobile:border-t-line' : ''
-              }`}
+              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer [&_.mind-image[data-picked]]:rounded-sm [&_.mind-image[data-picked]]:outline-3 [&_.mind-image[data-picked]]:outline-accent ${split.result}`}
               onClick={image.onClick}
             >
               {content.length > 0 ? (

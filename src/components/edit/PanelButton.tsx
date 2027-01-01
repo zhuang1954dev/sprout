@@ -20,19 +20,18 @@ interface Props {
   disabled?: boolean
   /** 以主色標示的動作 */
   accent?: boolean
-  /** 面板較窄時（標題列為 @container）：tight 縮小間距並省略箭頭；icon 只留圖示 */
-  narrow?: 'tight' | 'icon'
+  /** 面板較窄時（標題列為 @container）只留圖示 */
+  iconWhenNarrow?: boolean
   /** 只在電腦顯示的內容（例如開關） */
   extra?: ReactNode
 }
 
-const NARROW = {
-  tight: 'min-[641px]:@max-[400px]:gap-0.5 min-[641px]:@max-[400px]:px-1',
-  icon: 'min-[641px]:@max-[400px]:px-1',
-}
+/** 按鈕的排列與大小；編輯方式的範例也使用 */
+export const PANEL_BUTTON =
+  'flex h-8 flex-none items-center gap-1 rounded-lg px-1.25 text-14 whitespace-nowrap mobile:h-12 mobile:flex-col mobile:justify-center mobile:gap-0.5 mobile:px-1.75 mobile:text-12 mobile:[&>svg]:size-4.5'
 
 /** 編輯面板標題列與功能列的按鈕：電腦的圖示在文字左邊，手機在文字上方；按下後游標留在編輯區 */
-export function PanelButton({ icon, label, title = label, onClick, expanded, plain, pressed, checked, disabled, accent, narrow, extra }: Props) {
+export function PanelButton({ icon, label, title = label, onClick, expanded, plain, pressed, checked, disabled, accent, iconWhenNarrow, extra }: Props) {
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (expanded) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -48,9 +47,9 @@ export function PanelButton({ icon, label, title = label, onClick, expanded, pla
       aria-label={label}
       title={title}
       disabled={disabled}
-      className={`flex h-8 flex-none cursor-pointer items-center gap-1 rounded-lg border-none px-1.25 font-family-inherit text-14 whitespace-nowrap disabled:cursor-default disabled:text-faint mobile:h-12 mobile:flex-col mobile:justify-center mobile:gap-0.5 mobile:px-1.75 mobile:text-12 mobile:[&>svg]:size-4.5 ${
+      className={`${PANEL_BUTTON} cursor-pointer border-none font-family-inherit disabled:cursor-default disabled:text-faint ${
         expanded || pressed ? 'bg-accent-soft text-accent-strong' : `bg-transparent hover:enabled:bg-hover ${accent ? 'text-accent' : 'text-ink'}`
-      } ${checked ? 'mobile:bg-accent-soft mobile:text-accent-strong' : ''} ${narrow ? NARROW[narrow] : ''}`}
+      } ${checked ? 'mobile:bg-accent-soft mobile:text-accent-strong' : ''} ${iconWhenNarrow ? 'min-[641px]:@max-[400px]:px-1' : ''}`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
     >
@@ -59,13 +58,9 @@ export function PanelButton({ icon, label, title = label, onClick, expanded, pla
       ) : (
         <span className="font-serif leading-4.5 italic mobile:text-15">{icon.symbol}</span>
       )}
-      <span className={`flex items-center gap-0.5 ${narrow === 'icon' ? 'min-[641px]:@max-[400px]:hidden' : ''}`}>
+      <span className={`flex items-center gap-0.5 ${iconWhenNarrow ? 'min-[641px]:@max-[400px]:hidden' : ''}`}>
         <span className="max-w-18 truncate mobile:max-w-none">{label}</span>
-        {expanded !== undefined && !plain && (
-          <span className={narrow ? 'flex min-[641px]:@max-[400px]:hidden' : 'flex'}>
-            <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />
-          </span>
-        )}
+        {expanded !== undefined && !plain && <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />}
       </span>
       {extra}
     </button>

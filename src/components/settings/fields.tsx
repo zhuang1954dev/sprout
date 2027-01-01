@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icon } from '../Icon'
 import { Segmented } from '../page/Segmented'
 
 /** 設定頁的一組項目：小標題與有外框的清單 */
@@ -21,6 +22,23 @@ export function SettingRow({ label, disabled, className = '', children }: { labe
       <span className={`min-w-18 flex-1 text-14 ${disabled ? 'text-faint' : ''}`}>{label}</span>
       {children}
     </div>
+  )
+}
+
+/** 開啟另一頁的設定：右邊寫出目前的選擇 */
+export function LinkRow({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`${rowClass} w-full cursor-pointer border-x-0 border-b-0 bg-transparent text-left font-family-inherit text-14 text-ink hover:bg-hover`}
+      onClick={onClick}
+    >
+      <span className="min-w-18 flex-1">{label}</span>
+      <span className="flex items-center gap-1.5 text-subtle">
+        {value}
+        <Icon name="chevronRight" size={16} />
+      </span>
+    </button>
   )
 }
 
