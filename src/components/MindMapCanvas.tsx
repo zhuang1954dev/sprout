@@ -3,11 +3,15 @@ import type { CSSProperties, Dispatch, ReactNode, MouseEvent as ReactMouseEvent,
 import { flushSync } from 'react-dom'
 import type { DropTarget } from '../core/dropTarget'
 import { findDropTarget } from '../core/dropTarget'
+import { besideAreaOf, besidePanelRect, showBesidePanel } from '../core/besidePanel'
 import { placeBeside } from '../core/besidePlacement'
+import type { BesideSide } from '../core/editWay'
+import type { Size } from '../core/layout'
 import { computeLayout } from '../core/layout'
 import { isNoteShown } from '../core/noteDisplay'
 import type { BorderStyle, Canvas, MindNode, Segment } from '../core/model'
-import { formulaToText } from '../core/plainTextFormula'
+import { withEditingFormula } from '../core/latexContext'
+import { formulaToText, textToFormula } from '../core/plainTextFormula'
 import type { RelationPatch } from '../core/relations'
 import { relationsOf } from '../core/relations'
 import type { Rect, RelationCurve } from '../core/relationPath'
@@ -58,11 +62,16 @@ import {
 import { isMobile } from './mobile'
 import type { ContentPos } from './contentDom'
 import type { LinkTarget } from './contentEditor'
-import { contentPosAt, rangeFromPoint } from './contentDom'
+import { contentPosAt, formulaView, rangeFromPoint } from './contentDom'
+import { useEditPlace } from './edit/useEditPlace'
+import { renderDraftFormula } from './formula'
+import { FormulaRendererProvider } from './formulaRenderer'
+import { imageAt, markPickedImage, PICKED_IMAGE_CLASS, pickImage, usePickedImage } from './pickedImage'
 import { ImagePreview } from './ImagePreview'
 import { followLink, PREVIEW_DELAY_MS } from './followLink'
 import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
+import { RelationLabelPreview } from './RelationLabelPreview'
 import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
 import { useAnimationStore } from './animationContext'
 import { useNoteTypes } from './noteTypeContext'
@@ -70,7 +79,7 @@ import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
 import type { LoadImage } from './imageUrl'
 import { NodeContent } from './NodeContent'
-import { mergeLabelNote, mergeNoteLines } from '../core/noteLines'
+import { mergeLabelNote, mergeNoteLines, splitNoteLines } from '../core/noteLines'
 import { useElementSize } from './useElementSize'
 import { useNodeMeasure } from './useNodeMeasure'
 import { useShortcuts } from './useShortcuts'
@@ -108,13 +117,13 @@ const BESIDE_SIZE = { width: 424, height: 240 }
 /** 關聯線多一列（彎度）、有備註時多出切換與說明的高度 */
 const BESIDE_EXTRA = { relation: 46, note: 80 }
 const BESIDE_GAP = 24
+/** 節點上方的動作列（含間距）的高度；畫布移到節點和編輯面板都看得到時一起留出來 */
+const BAR_RESERVE = 70
 /** 標籤清單的寬度與至少要有的高度；放得下時跟著內容變高 */
 const TAG_LIST_SIZE = { width: 290, height: 200 }
 const TAG_LIST_GAP = 12
 /** 節點上標籤輸入框的大約寬度 */
 const TAG_INPUT_WIDTH = 100
-/** 面板與畫布邊緣的間距；下方留給縮放按鈕 */
-const BESIDE_MARGIN = 12
 /** 關聯線的樣式面板與動作列的間距 */
 const BAR_PANEL_GAP = 12
 /** 手機底部的動作列或輸入框蓋住畫布的高度 */
@@ -150,6 +159,10 @@ const ARROW_SIZE = 9
 const TOGGLE_GAP = 5
 /** 關聯線標籤的高度（px），對應標籤的 leading-5 */
 const RELATION_LABEL_HEIGHT = 20
+/** 結束編輯、恢復編輯前的位置後，這段時間內畫布大小改變（面板關閉、手機鍵盤收起）不移動畫面 */
+const RETURN_SETTLE_MS = 1000
+/** 編輯中、面板在旁邊時的標籤：上緣到線上那一點的距離（半個標籤高加上框線） */
+const LABEL_PREVIEW_OFFSET = RELATION_LABEL_HEIGHT / 2 + 1
 /** 關聯線可點選的寬度（畫布座標） */
 const RELATION_HIT_WIDTH = 14
 /** 關聯線圖層超出節點範圍的留白，讓往外彎的線也能點選 */
@@ -195,6 +208,13 @@ export interface BesidePanel {
   render: (style: CSSProperties) => ReactNode
 }
 
+/** 編輯中的節點或關聯線旁邊的編輯面板；panel 的位置由畫布以 CSS 變數 --beside-* 設定 */
+export interface BesideEdit {
+  side: BesideSide
+  size: Size
+  panel: HTMLElement | null
+}
+
 export interface SearchSources {
   actions: readonly SearchAction[]
   listFiles: () => Promise<FileSummary[]>
@@ -220,11 +240,13 @@ interface Props {
   onSearchChange: Dispatch<SetStateAction<SearchState>>
   /** 顯示在選取的節點或關聯線旁邊的面板；沒有選取，或正在拖曳、點選目標時不顯示 */
   beside?: BesidePanel
+  /** 編輯面板在編輯的項目旁邊：項目顯示結果，只在面板打字 */
+  editBeside?: BesideEdit
   /** 貼標籤時顯示在選取的節點上的輸入框 */
   tagInput?: ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, searchSources, onSearchChange, beside, tagInput }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, searchSources, onSearchChange, beside, editBeside, tagInput }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
@@ -240,12 +262,6 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   )
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
-  /** 展開的備註與備註框的樣式、大小；沒有展開時為 undefined */
-  const shownNote = (node: MindNode) => {
-    if (!node.note || !isNoteShown(node)) return undefined
-    const style = resolveNoteStyle(node, noteTypes)
-    return { content: node.note, style, size: measureNoteBox(node.note, style) }
-  }
   /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
   const editKey = editPos && editPos.id === state.editingId ? `${editPos.id}:${editPos.session}` : state.editingId
@@ -253,24 +269,49 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [editDraft, setEditDraft] = useState<{ key: string; content: Segment[] } | null>(null)
   if (editDraft && editDraft.key !== editKey) setEditDraft(null)
   const editingNode = state.editingId ? canvas.nodes[state.editingId] : undefined
+  const editBesideOn = editBeside !== undefined
   const editingContent = useMemo(() => {
     if (!editingNode) return undefined
     return editDraft?.key === editKey ? editDraft.content : formulaToText(mergeNoteLines(editingNode.content, editingNode.note))
   }, [editingNode, editDraft, editKey])
-  /** 節點框的排列；編輯中的節點依編輯框的原始碼（含 `>` 行）計算，不另外畫備註框 */
+  /** 面板在節點旁邊時，編輯中的節點顯示的結果；有備註時一律顯示，才看得到正在打的備註 */
+  const editFormula = useEditPlace(editBeside !== undefined).formula
+  const editPreview = useMemo(() => {
+    if (!editBesideOn || !editingNode || !editingContent) return undefined
+    const edited = textToFormula(editingContent)
+    const { content, note } = splitNoteLines(editFormula ? withEditingFormula(edited, editFormula, editFormula.source) : edited)
+    const style = resolveNoteStyle(editingNode, noteTypes)
+    return { content, note: note.length > 0 ? { content: note, style, size: measureNoteBox(note, style, editFormula?.latex) } : undefined }
+  }, [editBesideOn, editingNode, editingContent, editFormula, noteTypes])
+  /** 展開的備註與備註框的樣式、大小；沒有展開時為 undefined */
+  const shownNote = (node: MindNode) => {
+    if (node.id === state.editingId && editPreview) return editPreview.note
+    if (!node.note || !isNoteShown(node)) return undefined
+    const style = resolveNoteStyle(node, noteTypes)
+    return { content: node.note, style, size: measureNoteBox(node.note, style) }
+  }
+  /** 編輯中的節點框：顯示結果時和一般節點相同，否則依編輯框的原始碼（含 `>` 行）計算，不另外畫備註框 */
+  const editingFrame = useCallback(
+    (node: MindNode, source: Segment[]) =>
+      editPreview
+        ? nodeFrame(node, tagsOfNode(node), editPreview.content, true, editPreview.note?.size, editFormula?.latex)
+        : nodeFrame(node, tagsOfNode(node), source, false),
+    [editPreview, editFormula, tagsOfNode],
+  )
+  /** 節點框的排列 */
   const frameOf = (node: MindNode) =>
     node.id === state.editingId && editingContent
-      ? nodeFrame(node, tagsOfNode(node), editingContent, false)
+      ? editingFrame(node, editingContent)
       : nodeFrame(node, tagsOfNode(node), node.content, true, shownNote(node)?.size)
   const measure = useNodeMeasure(tagsOfNode, noteTypes)
   const boxes = useMemo(() => {
     if (!editingNode || !editingContent) return computeLayout(canvas, measure)
     return computeLayout(canvas, (node) => {
       if (node.id !== editingNode.id) return measure(node)
-      const frame = nodeFrame(node, tagsOfNode(node), editingContent, false)
+      const frame = editingFrame(node, editingContent)
       return { ...frame.size, margin: frame.margin }
     })
-  }, [canvas, measure, editingNode, editingContent, tagsOfNode])
+  }, [canvas, measure, editingNode, editingContent, editingFrame])
   /** 「連結節點」選節點中：點畫布上的節點與線不會換成編輯它 */
   const linking = search.link !== null
   const searching = search.open && isSearchActive(search.query)
@@ -295,11 +336,17 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     viewportRef.current = viewport
   })
   const animationRef = useRef<number | null>(null)
+  /** 動畫進行中要到達的位置 */
+  const movingToRef = useRef<Viewport | null>(null)
   const timerRef = useRef<number | null>(null)
+  /** 編輯前的縮放與位置，全部編輯完後恢復；沒有編輯，或編輯中自己縮放、拖曳過畫布時為 null */
+  const [viewBefore, setViewBefore] = useState<Viewport | null>(null)
+  const keepView = useCallback(() => setViewBefore(null), [])
   /** 最近一次點選節點的時間 */
   const clickSelectRef = useRef(-Infinity)
   /** 停止置中動畫（含等待中的置中） */
   const stopAnimation = useCallback(() => {
+    movingToRef.current = null
     if (animationRef.current !== null) cancelAnimationFrame(animationRef.current)
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     animationRef.current = null
@@ -548,12 +595,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const el = containerRef.current
     if (!el) return
     stopAnimation()
+    keepView()
     setViewport((v) => ({ ...v, x: el.clientWidth / 2, y: el.clientHeight / 2 }))
-  }, [stopAnimation])
+  }, [stopAnimation, keepView])
 
   /** 畫面中央放選取的節點或關聯線的中間，不改變縮放比例與選取 */
   const centerOnScreen = (box: Rect) => {
     stopAnimation()
+    keepView()
     setViewport((v) => centerAt(v, box, size))
   }
 
@@ -609,6 +658,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const el = containerRef.current
     if (!el) return
     stopAnimation()
+    keepView()
     setViewport((v) => zoomAt(v, factor, { x: el.clientWidth / 2, y: el.clientHeight / 2 }))
   }
 
@@ -678,7 +728,29 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 可見區域：扣掉手機底部的動作列、面板與鍵盤 */
   const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
-  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean } | null>(null)
+  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean } | { restore: Viewport } | { besideOnly: true } | null>(null)
+
+  // 進入編輯時記下縮放與位置；換成編輯其他項目時不變，全部編輯完後恢復
+  const isEditing = session !== null
+  const [wasEditing, setWasEditing] = useState(isEditing)
+  /** 剛恢復編輯前的位置時選取的項目 */
+  const [returnedTo, setReturnedTo] = useState<{ id: string | null } | null>(null)
+  if (isEditing !== wasEditing) {
+    setWasEditing(isEditing)
+    setViewBefore(isEditing ? viewport : null)
+    setReturnedTo(null)
+  }
+  // 進入編輯時畫面還在移動：以移動的終點為編輯前的位置
+  const arrivingRef = useRef<Viewport | null>(null)
+  useLayoutEffect(() => {
+    if (isEditing) arrivingRef.current = movingToRef.current
+  }, [isEditing])
+  const returning = wasEditing && !isEditing ? viewBefore : null
+  useEffect(() => {
+    if (!returnedTo) return
+    const timer = window.setTimeout(() => setReturnedTo(null), RETURN_SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [returnedTo])
 
   // 選取或編輯的節點改變、可見區域改變時依「畫面移動」設定移動（進入編輯時依設定縮放）；掛載時只記下目前狀態，保留還原的畫面位置
   const currentId = editingId ?? (moving ? moveTargetId : null) ?? selectedId
@@ -688,8 +760,54 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [centeredKey, setCenteredKey] = useState<string | null | undefined>(undefined)
   if (size.width > 0 && currentKey !== centeredKey) {
     setCenteredKey(currentKey)
-    if (currentBox && centeredKey !== undefined && !(search.open && currentId === currentHit?.id)) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
+    const settled = returning !== null || (!isEditing && returnedTo !== null && returnedTo.id === currentId)
+    if (!settled && currentBox && centeredKey !== undefined && !(search.open && currentId === currentHit?.id)) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
   }
+
+  if (returning) {
+    setReturnedTo({ id: currentId })
+    setCenterRequest({ restore: returning })
+  }
+
+  /** 編輯面板旁邊的項目（畫布座標）：節點（含節點外的標籤），或關聯線的標籤；沒有標籤時為線上的一點 */
+  const [measureLabel, labelSize] = useElementSize()
+  const editAnchor = ((): Rect | undefined => {
+    if (!editBeside || !session) return undefined
+    const box = editingId ? boxes[editingId] : undefined
+    if (box) {
+      const { margin } = frameOf(canvas.nodes[editingId!])
+      return { x: box.x - margin.left, y: box.y - margin.top, width: box.width + margin.left + margin.right, height: box.height + margin.top + margin.bottom }
+    }
+    const at = labelEditId ? positionOf(labelEditId) : undefined
+    if (!at) return undefined
+    const { width, height } = labelSize ?? { width: 0, height: 0 }
+    return { x: at.x - width / 2, y: labelSize ? at.y - LABEL_PREVIEW_OFFSET : at.y, width, height }
+  })()
+  const besideArea = besideAreaOf(size, topReserve)
+  /** 平移到編輯的項目與旁邊的編輯面板都看得到；面板不在旁邊時不動 */
+  const showEditBeside = (from: Viewport) =>
+    editAnchor && editBeside && size.width > 0 ? showBesidePanel(from, editAnchor, editBeside.side, editBeside.size, besideArea, BAR_RESERVE) : from
+  const showEditBesideRef = useRef(showEditBeside)
+  useLayoutEffect(() => {
+    showEditBesideRef.current = showEditBeside
+  })
+  // 面板移到項目旁邊、換成編輯其他項目，或畫布大小改變時
+  const besideKey = editAnchor && editBeside && size.width > 0 ? `${session!.id}:${editBeside.side}:${size.width}x${size.height}` : null
+  const [shownBeside, setShownBeside] = useState<string | null>(null)
+  if (besideKey !== shownBeside) {
+    setShownBeside(besideKey)
+    // 進入節點的編輯時，和「畫面移動」一起處理
+    if (besideKey && currentKey === centeredKey) setCenterRequest({ besideOnly: true })
+  }
+  // 打字後項目變大或移動時；自己移動過畫布後不再跟著移動
+  const grownKey = editAnchor && viewBefore ? `${editAnchor.x}:${editAnchor.y}:${editAnchor.width}:${editAnchor.height}` : null
+  const grownFor = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const same = grownFor.current === besideKey
+    grownFor.current = besideKey
+    // 動畫進行中時，動畫的終點會跟著調整
+    if (same && grownKey && animationRef.current === null && timerRef.current === null) setViewport(showEditBesideRef.current)
+  }, [grownKey, besideKey])
 
   // 跳轉連結後把目標節點移到畫面中央
   const { focusId } = state
@@ -737,27 +855,36 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const motion = animationStore.getState()
     const run = () => {
       const from = viewportRef.current
-      const move = centerRequest.move ?? motion.focusMove
-      const to = focusViewport(from, centerRequest.box, centerRequest.visible, {
-        move,
-        // 置中以整個畫面為準；上方空間較少時（手機、結果清單展開）與只移到看得到時，避開上方的按鈕
-        top: move === 'visible' || isMobile() || centerRequest.belowBars ? topReserve : 0,
-        margin: VISIBLE_MARGIN,
-        scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
-      })
+      const focused = (): Viewport => {
+        if ('restore' in centerRequest) return arrivingRef.current ?? centerRequest.restore
+        if ('besideOnly' in centerRequest) return from
+        const move = centerRequest.move ?? motion.focusMove
+        return focusViewport(from, centerRequest.box, centerRequest.visible, {
+          move,
+          // 置中以整個畫面為準；上方空間較少時（手機、結果清單展開）與只移到看得到時，避開上方的按鈕
+          top: move === 'visible' || isMobile() || centerRequest.belowBars ? topReserve : 0,
+          margin: VISIBLE_MARGIN,
+          scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
+        })
+      }
+      const base = focused()
+      const withPanel = 'besideOnly' in centerRequest || ('editing' in centerRequest && centerRequest.editing)
+      const target = () => (withPanel ? showEditBesideRef.current(base) : base)
       if (!motion.enabled || motion.durationMs === 0) {
-        setViewport(to)
+        setViewport(target())
         return
       }
+      movingToRef.current = target()
       const start = performance.now()
       const step = (now: number) => {
         const progress = (now - start) / motion.durationMs
-        setViewport(easeViewport(from, to, progress))
+        setViewport(easeViewport(from, target(), progress))
         animationRef.current = progress < 1 ? requestAnimationFrame(step) : null
+        if (progress >= 1) movingToRef.current = null
       }
       animationRef.current = requestAnimationFrame(step)
     }
-    const clickWait = centerRequest.selecting ? Math.max(0, clickSelectRef.current + DOUBLE_TAP_MS - performance.now()) : 0
+    const clickWait = 'selecting' in centerRequest && centerRequest.selecting ? Math.max(0, clickSelectRef.current + DOUBLE_TAP_MS - performance.now()) : 0
     const wait = clickWait + (motion.enabled ? motion.delayMs : 0)
     if (wait > 0) {
       timerRef.current = window.setTimeout(() => {
@@ -771,6 +898,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [shownLayout, setShownLayout] = useState(canvas.layout)
   if (shownLayout !== canvas.layout) {
     setShownLayout(canvas.layout)
+    // 節點的位置都改變了，結束編輯後不恢復原本的位置；旁邊的編輯面板重新移到看得到
+    setViewBefore(null)
+    setShownBeside(null)
     const editingAt = session && positionOf(session.target.id)
     const editingBox = editingAt && { width: 0, height: 0, ...editingAt }
     setViewport((v) => {
@@ -818,6 +948,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       if ((e.target as Element).closest('[data-panel]')) return
       e.preventDefault()
       stopAnimation()
+      keepView()
       const rect = el.getBoundingClientRect()
       const point = { x: e.clientX - rect.left, y: e.clientY - rect.top }
       setViewport((v) => zoomAt(v, Math.exp(-e.deltaY * 0.0015), point))
@@ -829,7 +960,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('gesturestart', preventGesture)
     }
-  }, [stopAnimation])
+  }, [stopAnimation, keepView])
 
   const localPoint = (e: ReactPointerEvent): Point => {
     const rect = containerRef.current!.getBoundingClientRect()
@@ -941,11 +1072,13 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       if (!source || !target) return
       setDraft({ id: gesture.relationId, patch: { labelPosition: nearestT(relationCurve(source, target, relation), toWorld(point)) } })
     } else if (gesture?.kind === 'pinch' && pointers.size >= 2) {
+      keepView()
       setViewport(pinch(gesture.origin, gesture.from, firstTwoPointers()))
     } else if (gesture?.kind === 'pan' && gesture.pointerId === e.pointerId) {
       const dx = point.x - gesture.start.x
       const dy = point.y - gesture.start.y
       if (Math.abs(dx) + Math.abs(dy) > CLICK_TOLERANCE) gesture.moved = true
+      if (gesture.moved) keepView()
       setViewport({ ...gesture.origin, x: gesture.origin.x + dx, y: gesture.origin.y + dy })
     } else if (gesture?.kind === 'drag' && gesture.pointerId === e.pointerId) {
       const dx = point.x - gesture.start.x
@@ -1015,7 +1148,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
 
   /** 記錄點擊位置對應的內容位置，編輯器出現後依此放游標 */
   const startEditingAt = (id: string, e: { clientX: number; clientY: number; currentTarget: Element }) => {
-    if (linking) return
+    if (linking || (editPreview && store.getState().editingId === id)) return
     const pos = e.currentTarget instanceof HTMLElement ? contentPosAt(e.currentTarget, e.clientX, e.clientY) : null
     cancelPreview()
     commitEditing()
@@ -1041,6 +1174,20 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     } else {
       lastTapRef.current = { id, time: e.timeStamp }
     }
+  }
+
+  /** 面板在節點旁邊時，點編輯中的節點上的圖片就在面板調整它；點其他地方結束調整 */
+  const pickedImage = usePickedImage()
+  const editingImages = () =>
+    editPreview ? [...containerRef.current!.querySelectorAll(`.mind-node[data-id="${editingId}"] .mind-image, [data-note-of="${editingId}"] .mind-image`)] : []
+  useEffect(() => {
+    if (editPreview) markPickedImage(editingImages(), pickedImage)
+  })
+  const pickEditingImage = (e: ReactMouseEvent) => {
+    if (!editPreview) return
+    const index = imageAt(editingImages(), e.target)
+    if (index === null && pickedImage !== null) focusEditing()
+    pickImage(index)
   }
 
   const onNodeClick = (e: ReactMouseEvent, id: string) => {
@@ -1069,7 +1216,10 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       if (hit) visitHit(hit)
       return
     }
-    if (current.editingId === id) return
+    if (current.editingId === id) {
+      pickEditingImage(e)
+      return
+    }
     if (current.session) {
       // 編輯中直接換成編輯點的節點；點在圖片或連結上也一樣
       holdItem(id)
@@ -1104,12 +1254,25 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   /** 點備註框：未編輯時點連結直接跳轉；其他情況進入該節點或線的編輯 */
   const openNoteBox = (e: ReactMouseEvent, target: NoteTarget) => {
     e.stopPropagation()
+    if (editPreview && target.id === editingId) {
+      pickEditingImage(e)
+      return
+    }
     const href = (e.target as Element).closest<HTMLElement>('.mind-link')?.dataset.href
     if (href && !store.getState().session) {
       followLink(store, href)
       return
     }
     editNote(target)
+  }
+
+  /** 節點或備註框的內容；編輯中的節點的結果，還沒打完的公式顯示方式同編輯面板的渲染結果 */
+  const renderContent = (content: Segment[], editing: boolean) => {
+    const view = <NodeContent content={content} loadImage={loadImage} />
+    if (!editing || !editFormula) return view
+    return (
+      <FormulaRendererProvider value={(latex, display) => formulaView(latex, display, latex === editFormula.latex ? renderDraftFormula : undefined)}>{view}</FormulaRendererProvider>
+    )
   }
 
   const nodeClass = (id: string) => {
@@ -1259,8 +1422,18 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     return x > size.width || y > size.height || x + width < 0 || y + height < 0
   }
   /** 節點旁邊的動作列與面板可以放的範圍（螢幕座標） */
-  const besideBottom = size.height - CONTROLS_RESERVE - BESIDE_MARGIN
-  const besideArea: Rect = { x: BESIDE_MARGIN, y: topReserve, width: size.width - BESIDE_MARGIN * 2, height: Math.max(0, besideBottom - topReserve) }
+  const besideBottom = besideArea.y + besideArea.height
+  /** 編輯面板在項目旁邊時的範圍；動作列與樣式面板避開它 */
+  const editPanelRect = editAnchor && editBeside && size.width > 0 ? besidePanelRect(toScreen(editAnchor), editBeside.side, editBeside.size, besideArea) : null
+  const editPanels = editPanelRect ? [editPanelRect] : []
+  useLayoutEffect(() => {
+    if (!editBeside?.panel || !editPanelRect) return
+    const { style } = editBeside.panel
+    style.setProperty('--beside-x', `${editPanelRect.x}px`)
+    style.setProperty('--beside-y', `${editPanelRect.y}px`)
+    style.setProperty('--beside-width', `${editPanelRect.width}px`)
+    style.setProperty('--beside-height', `${editPanelRect.height}px`)
+  })
   /** 選取的節點要避開的子節點；關聯線為兩端的節點 */
   const avoidBoxes = selectedBox
     ? canvas.nodes[selectedId!].children.flatMap((id) => boxes[id] ?? [])
@@ -1282,7 +1455,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const anchor = toScreen(target)
     const at = placeBeside({
       anchor,
-      avoid: avoidBoxes.map(toScreen),
+      avoid: [...avoidBoxes.map(toScreen), ...editPanels],
       others: Object.values(boxes).map(toScreen),
       size: barSize,
       area: besideArea,
@@ -1305,7 +1478,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (!target) return null
     const bottom = besideBottom
     const area = besideArea
-    const bar = barAt ? [barAt] : []
+    const bar = [...(barAt ? [barAt] : []), ...editPanels]
     if (beside.kind === 'tags') {
       if (!box) return null
       const { margin } = frameOf(canvas.nodes[selectedId!])
@@ -1329,7 +1502,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const others = Object.values(boxes).map(toScreen)
     const at =
       !box && barAt
-        ? placeBeside({ anchor: barAt, avoid: [], others, size: panel, area, gap: BAR_PANEL_GAP, prefer: 'below' })
+        ? placeBeside({ anchor: barAt, avoid: editPanels, others, size: panel, area, gap: BAR_PANEL_GAP, prefer: 'below' })
         : placeBeside({
             anchor: toScreen(target),
             avoid: [...avoidBoxes.map(toScreen), ...bar],
@@ -1447,12 +1620,25 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         (() => {
           const shape = shapes.find((item) => item.relation.id === labelEditId)
           if (!shape) return null
-          return (
+          const at = pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)
+          return editBeside ? (
+            <RelationLabelPreview
+              key={labelSession}
+              ref={measureLabel}
+              relation={shape.relation}
+              noteStyle={resolveNoteStyle(shape.relation, noteTypes)}
+              caret={labelCaret}
+              onCaret={setLabelCaret}
+              at={at}
+              offset={LABEL_PREVIEW_OFFSET}
+              loadImage={loadImage}
+            />
+          ) : (
             <RelationLabelEditor
               key={labelSession}
               label={shape.relation.label}
               caret={labelCaret}
-              at={pointAt(shape.curve, shape.relation.labelPosition ?? 0.5)}
+              at={at}
               onFinish={commitEditing}
             />
           )
@@ -1494,13 +1680,14 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           const node = canvas.nodes[id]
           const { margin } = frameOf(node)
           const collapsible = box.side !== 'root' && node.children.length > 0
-          const shown = id === editingId ? undefined : shownNote(node)
+          const preview = id === editingId ? editPreview : undefined
+          const shown = id === editingId && !preview ? undefined : shownNote(node)
           const noteRect = shown ? frameOf(node).note : undefined
           return [
             <div
               key={id}
               data-id={id}
-              className={`${nodeClass(id)}${nodeState(id)}`}
+              className={`${nodeClass(id)}${nodeState(id)}${preview ? ` ${PICKED_IMAGE_CLASS}` : ''}`}
               style={nodeStyle(id, box.x, box.y)}
               onClick={(e) => onNodeClick(e, id)}
               onDoubleClick={(e) => {
@@ -1510,18 +1697,18 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
               }}
               onPointerUp={(e) => onNodePointerUp(e, id)}
             >
-              {id !== editingId && <NodeContent content={node.content} loadImage={loadImage} />}
+              {(id !== editingId || preview) && renderContent(preview?.content ?? node.content, preview !== undefined)}
               <TagChips node={node} tags={tagsOfNode(node)} frame={frameOf(node)} input={id === tagInputId ? tagInput : undefined} />
             </div>,
             shown && noteRect && (
               <div
                 key={`${id}-note-box`}
                 data-note-of={id}
-                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(shown.style)}`}
+                className={`mind-note-box absolute cursor-pointer ${noteBoxClass(shown.style)}${preview ? ` ${PICKED_IMAGE_CLASS}` : ''}`}
                 style={{ ...noteBoxStyle(shown.style), left: box.x + noteRect.x, top: box.y + noteRect.y, width: noteRect.width, height: noteRect.height }}
                 onClick={(e) => openNoteBox(e, { kind: 'node', id })}
               >
-                <NodeContent content={shown.content} loadImage={loadImage} />
+                {renderContent(shown.content, preview !== undefined)}
               </div>
             ),
             node.note && !isNoteShown(node) && id !== editingId && (
@@ -1584,6 +1771,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
             key={editKey}
             editKey={editKey!}
             onDraft={setEditDraft}
+            hidden={editPreview !== undefined}
             node={canvas.nodes[editingId]}
             box={boxes[editingId]}
             store={store}

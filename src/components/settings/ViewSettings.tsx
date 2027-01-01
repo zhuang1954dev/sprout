@@ -10,10 +10,11 @@ import {
   MIN_ANIMATION_MS,
   MIN_EDIT_SCALE_PERCENT,
 } from '../../core/animation'
-import { describeEditWay } from '../../core/editWay'
+import { describeEditWay, focusLock } from '../../core/editWay'
 import type { EditWay } from '../../core/editWay'
 import { useAnimation, useAnimationStore } from '../animationContext'
 import { isMobile } from '../mobile'
+import { showToast } from '../toast'
 import { ChoiceRow, LinkRow, SettingRow, SettingsCard, SwitchRow } from './fields'
 
 const FOCUS_MOVE_LABELS: Record<FocusMove, string> = {
@@ -92,6 +93,7 @@ interface Props {
 export function ViewSettings({ editWay, onOpenEditWay }: Props) {
   const store = useAnimationStore()
   const settings = useAnimation()
+  const lock = focusLock(editWay)
 
   return (
     <SettingsCard heading="畫面">
@@ -138,7 +140,8 @@ export function ViewSettings({ editWay, onOpenEditWay }: Props) {
         label="進入編輯時的焦點"
         className="mobile:hidden"
         options={EDIT_FOCUSES.map((value) => [value, EDIT_FOCUS_LABELS[value]] as const)}
-        value={settings.editFocus}
+        value={lock?.side ?? settings.editFocus}
+        onLocked={lock ? () => showToast(lock.message) : undefined}
         onChange={(editFocus) => store.update({ editFocus })}
       />
       {AUTO_NUMBER_EDITORS.filter((editor) => NOTE_PANEL || editor !== 'note').map((editor) => (
