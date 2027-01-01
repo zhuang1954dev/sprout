@@ -66,12 +66,12 @@ function shift(start: number, length: number, available: number, margin: number)
   return 0
 }
 
-/** 平移到節點完全在 size 內、距邊緣 margin；top 為上方被按鈕蓋住的高度 */
-export function ensureVisible(viewport: Viewport, box: Rect, size: ViewSize, margin: number, top = 0): Viewport {
+/** 平移到節點完全在 size 內、距邊緣 margin；top、bottom 為上方、下方被按鈕蓋住的高度 */
+export function ensureVisible(viewport: Viewport, box: Rect, size: ViewSize, margin: number, top = 0, bottom = 0): Viewport {
   const left = viewport.x + box.x * viewport.scale
   const boxTop = viewport.y + box.y * viewport.scale
   const dx = shift(left, box.width * viewport.scale, size.width, margin)
-  const dy = shift(boxTop - top, box.height * viewport.scale, size.height - top, margin)
+  const dy = shift(boxTop - top, box.height * viewport.scale, size.height - top - bottom, margin)
   if (dx === 0 && dy === 0) return viewport
   return { ...viewport, x: viewport.x + dx, y: viewport.y + dy }
 }
@@ -125,13 +125,13 @@ export type FocusViewMove = 'center' | 'visible' | 'none'
 
 /**
  * 聚焦節點後的畫面位置。指定 scale 時先以節點中心為準縮放（節點在畫面上的位置不變），再依 move 移動：
- * top 為上方被按鈕蓋住的高度。center 置中；visible 完全在 size 內不動，否則平移到距邊緣 margin 處；none 不平移
+ * top 為上方被按鈕蓋住的高度，bottom 為下方的，只用在 visible。center 置中；visible 完全在 size 內不動，否則平移到距邊緣 margin 處；none 不平移
  */
 export function focusViewport(
   from: Viewport,
   box: Rect,
   size: ViewSize,
-  options: { move: FocusViewMove; margin: number; scale?: number; top?: number },
+  options: { move: FocusViewMove; margin: number; scale?: number; top?: number; bottom?: number },
 ): Viewport {
   let next = from
   if (options.scale !== undefined) {
@@ -145,7 +145,7 @@ export function focusViewport(
     }
   }
   if (options.move === 'center') return centerAt(next, box, size, options.top)
-  if (options.move === 'visible') return ensureVisible(next, box, size, options.margin, options.top)
+  if (options.move === 'visible') return ensureVisible(next, box, size, options.margin, options.top, options.bottom)
   return next
 }
 
