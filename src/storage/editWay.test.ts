@@ -22,6 +22,12 @@ describe('editWay', () => {
     expect(createEditWayStorage('item', backing).get()).toEqual({ position: 'bottom', mode: 'stacked' })
   })
 
+  it('記住面板在節點旁邊', () => {
+    const backing = memoryStorage()
+    createEditWayStorage('item', backing).set({ position: 'nodeBelow', mode: 'source' })
+    expect(createEditWayStorage('item', backing).get()).toEqual({ position: 'nodeBelow', mode: 'source' })
+  })
+
   it('編輯節點與整張 Markdown 分開記住，改其中一個時另一個不變', () => {
     const backing = memoryStorage()
     const item = createEditWayStorage('item', backing)

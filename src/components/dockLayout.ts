@@ -1,7 +1,7 @@
-import type { PanelPosition } from '../core/editWay'
+import type { BesideSide, PanelPosition } from '../core/editWay'
 
 /** 可以固定面板的邊緣 */
-export type DockSide = Exclude<PanelPosition, 'floating'>
+export type DockSide = Exclude<PanelPosition, 'floating' | BesideSide>
 
 const MIN_SIZE: Record<DockSide, number> = { right: 320, left: 320, bottom: 240 }
 const DEFAULT_SIZE: Record<DockSide, number> = { right: 440, left: 440, bottom: 320 }

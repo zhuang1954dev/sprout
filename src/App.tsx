@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { MindMapCanvas } from './components/MindMapCanvas'
-import type { BesidePanel, SearchSources } from './components/MindMapCanvas'
+import type { BesideEdit, BesidePanel, SearchSources } from './components/MindMapCanvas'
 import { commandAction } from './components/search/searchActions'
 import type { SearchState } from './components/search/searchState'
 import { CLOSED_SEARCH, searchInOtherCanvas, withClosed } from './components/search/searchState'
@@ -24,6 +24,7 @@ import { commitEditing, focusEditing, focusNodeEditor, keepCaretInNode, saveEdit
 import type { SideView } from './components/SideSwitch'
 import { MobileSideTabs, SideSwitch } from './components/SideSwitch'
 import { isMobile } from './components/mobile'
+import { BESIDE_PANEL_DEFAULT, besideAreaOf } from './core/besidePanel'
 import { DockResizer } from './components/DockResizer'
 import { dockLayout } from './components/dockLayout'
 import { FloatingResizers } from './components/FloatingResizers'
@@ -31,6 +32,7 @@ import { useTitleDrag } from './components/useTitleDrag'
 import { useViewSize } from './components/useViewSize'
 import { FLOATING_DEFAULT, defaultFloatingRect, fitRect } from './core/floatingPanel'
 import type { EditWay } from './core/editWay'
+import { isBeside } from './core/editWay'
 import type { StylePanelPosition } from './storage/stylePanelPosition'
 import type { DockSide } from './components/dockLayout'
 import { useEditPanelDock } from './components/useEditPanelDock'
@@ -99,6 +101,10 @@ const PANEL_CARD = 'box-border overflow-hidden rounded-xl border border-line bg-
 const EDIT_DOCKED: Record<DockSide, string> = { right: 'mt-18.5', left: 'mt-18.5 mb-4', bottom: 'ml-4' }
 /** 桌面浮動的編輯面板；調整大小的範圍在框線外，由裡面的面板裁切圓角 */
 const EDIT_FLOATING = 'fixed z-15 box-border rounded-xl border border-line bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-xl mobile:border-0'
+
+/** 在編輯的節點旁邊的編輯面板，位置由畫布設定 */
+const EDIT_BESIDE =
+  'absolute top-(--beside-y) left-(--beside-x) z-15 box-border h-(--beside-height) w-(--beside-width) rounded-xl border-2 border-accent bg-white shadow-panel [&>aside]:overflow-hidden [&>aside]:rounded-lg'
 
 /** 桌面放大的編輯面板：蓋住畫布，上方固定的按鈕與右側的樣式面板保留 */
 const EDIT_MAXIMIZED = `relative z-15 mt-18.5 mb-4 ml-4 [grid-area:canvas] ${PANEL_CARD}`
@@ -347,14 +353,26 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   /** 編輯面板開著：編輯節點、關聯線標籤或整張 Markdown */
   const panelShown = editing || showDocument
   if (drag && !panelShown) cancelDrag()
-  /** 固定的位置；浮動或拖曳中為 null */
-  const editDock = maximized || drag || way.position === 'floating' ? null : way.position
-  const floatingRect = editDock || maximized ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
+  /** 面板在編輯的節點或關聯線旁邊；整張 Markdown 沒有這種方式 */
+  const besideSide = editing && isBeside(way.position) ? way.position : null
+  const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
+  const editBeside: BesideEdit | undefined = besideSide ? { side: besideSide, size: dock[besideSide] ?? BESIDE_PANEL_DEFAULT[besideSide], panel: panelElement } : undefined
+  const besideShown = besideSide !== null && !drag
+  /** 固定的位置；在節點旁邊、浮動或拖曳中為 null */
+  const editDock = maximized || drag || way.position === 'floating' || isBeside(way.position) ? null : way.position
+  const floatingRect = editDock || maximized || besideShown ? null : (drag?.rect ?? fitRect(dock.floating ?? { x: 0, y: 0, ...FLOATING_DEFAULT }, view))
   // 第一次從選單選「浮動」時，依畫布目前的範圍放在右上角
   const placing = panelShown && !isMobile() && way.position === 'floating' && !dock.floating
   useLayoutEffect(() => {
     if (placing && canvasArea.current) setDock({ floating: defaultFloatingRect(canvasArea.current.getBoundingClientRect(), view) })
   })
+  /** 節點旁邊的面板在畫布中的範圍，以及可以放大到的右緣與下緣 */
+  const measureBeside = () => {
+    const canvas = canvasArea.current!.getBoundingClientRect()
+    const { x, y, width, height } = panelElement!.getBoundingClientRect()
+    const area = besideAreaOf(canvas, 0)
+    return { rect: { x: x - canvas.x, y: y - canvas.y, width, height }, view: { width: area.x + area.width, height: area.y + area.height } }
+  }
   const dockSizes = { right: sideWidth, left: dock.leftWidth, bottom: dock.bottomHeight }
   /** 固定在右側、沒有和編輯面板分空間時四組全部列出 */
   const styleShowAll = styleVariant === 'docked' && !(panelShown && (editDock === 'right' || editDock === 'bottom'))
@@ -384,10 +402,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   if (search.link && (!panelShown || search.link.owner !== editSession)) setSearch(withClosed)
   const linking = search.link !== null
   // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
-  if (maximized && (!panelShown || beside || editorState.connecting || search.open)) setMaximized(false)
+  if (maximized && (!panelShown || besideSide || beside || editorState.connecting || search.open)) setMaximized(false)
   const editPanelProps = {
     placement: {
       way,
+      canBeside: !showDocument,
       // 選了位置（含選卡片）就縮回；只換顯示的內容時維持放大
       onWayChange: (patch: Partial<EditWay>) => {
         if (patch.position) setMaximized(false)
@@ -636,17 +655,21 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 searchSources={searchSources}
                 onSearchChange={setSearch}
                 beside={beside}
+                editBeside={editBeside}
                 tagInput={tagOnNode ? <NodeTagInput picker={tagPicker} /> : undefined}
               />
             </main>
             {panelShown && (
               <div
+                ref={setPanelElement}
                 className={`flex min-h-0 min-w-0 flex-col ${linking ? 'mobile:hidden' : 'mobile:contents'} ${
                   maximized
                     ? `${EDIT_MAXIMIZED} ${sideOpen ? 'mr-3' : 'mr-4'}`
                     : editDock
                       ? `relative [grid-area:edit] ${PANEL_CARD} ${EDIT_DOCKED[editDock]} ${editDock === 'bottom' && !sideOpen ? 'mr-4' : ''} ${editDock === 'right' && !sideOpen ? 'mb-4' : ''}`
-                      : EDIT_FLOATING
+                      : besideShown
+                        ? EDIT_BESIDE
+                        : EDIT_FLOATING
                 }`}
                 style={floatingRect ? { left: floatingRect.x, top: floatingRect.y, width: floatingRect.width, height: floatingRect.height } : undefined}
               >
@@ -674,7 +697,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                     {...editPanelProps}
                   />
                 )}
-                {floatingRect && <FloatingResizers rect={floatingRect} view={view} onChange={(floating) => setDock({ floating })} />}
+                {floatingRect && <FloatingResizers measure={() => ({ rect: floatingRect, view })} onChange={(floating) => setDock({ floating })} />}
+                {besideShown && <FloatingResizers beside measure={measureBeside} onChange={({ width, height }) => setDock({ [besideSide]: { width, height } })} />}
               </div>
             )}
             {sideOpen && (

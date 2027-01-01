@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { contentEquals, normalizeContent, plainText, removeSegment, resizeImage } from '../core/content'
 import type { EditWay } from '../core/editWay'
+import { focusLock, isBeside } from '../core/editWay'
 import type { Segment, TextAlign } from '../core/model'
 import { latexRegion, withEditingFormula } from '../core/latexContext'
 import { formulaToText, textToFormula } from '../core/plainTextFormula'
@@ -47,7 +48,7 @@ import { renderDraftFormula } from './formula'
 import { FormulaRendererProvider } from './formulaRenderer'
 import { ImagePreview } from './ImagePreview'
 import { ImageTools } from './ImageTools'
-import { clickedImage } from './clickedImage'
+import { imageAt, markPickedImage, PICKED_IMAGE_CLASS, pickImage, usePickedImage } from './pickedImage'
 import { contentTarget } from './latexTarget'
 import { isMobile } from './mobile'
 import { ContentWithNotes } from './ContentWithNotes'
@@ -60,6 +61,7 @@ import { runShortcutCommand, useShortcutCommand } from './shortcutCommands'
 import { useAnimationStore } from './animationContext'
 import { createAssistLink, useLatexAssist } from './useLatexAssist'
 import { SidePanel } from './SidePanel'
+import { showToast } from './toast'
 
 interface Props {
   store: EditorStore
@@ -77,10 +79,10 @@ interface Props {
   linking: boolean
 }
 
-/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面固定在右、左、下、浮動或放大，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
+/** 編輯面板：編輯節點或關聯線標籤時開啟（桌面在節點旁邊，固定在右、左、下，浮動或放大，手機全螢幕），和節點（線上的輸入框）即時同步；結束編輯時關閉 */
 export function EditPanel({ store, session, content: initial, tabs, relationId, placement, onToggleStyle, linking }: Props) {
   const ref = useRef<HTMLElement>(null)
-  const { mode } = placement.way
+  const { mode, position } = placement.way
   const split = splitClass(mode)
   const [content, setContent] = useState(() => currentDraft() ?? initial)
   const state = useEditorState(store)
@@ -113,6 +115,13 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
     onToggleStyle()
   })
 
+  // 只有一邊可以打字時不能切換焦點
+  useShortcutCommand('toggleEditFocus', () => {
+    const lock = focusLock(placement.way)
+    if (isMobile() || !lock) return false
+    showToast(lock.message)
+  })
+
   const noteTypes = useNoteTypes()
   /** 編輯區有 > 行時才能選備註類型、切換備註展開 */
   const noteTarget = item && hasNoteLines(content) ? ({ kind: relation ? 'relation' : 'node', id: item.id } as const) : undefined
@@ -135,7 +144,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
     if (kind === 'noteType') return place === 'note' && note !== undefined
     return kind === 'way' || (place === 'formula' && !disabled)
   })
-  const image = useImageTools(content, mode !== 'source')
+  const image = useImageTools(content, mode !== 'source' || isBeside(position))
   const name = (relation ? labelOf(content) : plainText(splitNoteLines(content).content)).replaceAll('\n', ' ').trim() || '（空白）'
 
   return (
@@ -173,7 +182,7 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
             <div
               ref={image.pane}
               aria-label="渲染結果"
-              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] [&_.mind-image]:cursor-pointer [&_.mind-image[data-picked]]:rounded-sm [&_.mind-image[data-picked]]:outline-3 [&_.mind-image[data-picked]]:outline-accent ${split.result}`}
+              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left text-14 leading-6 whitespace-pre-wrap text-ink mobile:text-16 [overflow-wrap:anywhere] ${PICKED_IMAGE_CLASS} ${split.result}`}
               onClick={image.onClick}
             >
               {content.length > 0 ? (
@@ -211,23 +220,24 @@ export function EditPanel({ store, session, content: initial, tabs, relationId, 
   )
 }
 
-/** 渲染結果中點到的圖片：以外框標示，按 Esc 先取消點選 */
+/** 結果（面板中，或面板旁邊的節點）中點到的圖片：以外框標示，按 Esc 先取消點選 */
 function useImageTools(content: Segment[], visible: boolean) {
   const pane = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState<number | null>(null)
+  const nth = usePickedImage()
+  const at = nth === null ? null : (imageOrder(content)[nth] ?? null)
   const [preview, setPreview] = useState<string | null>(null)
   const segment = at === null || !visible ? undefined : content[at]
   const picked = segment?.type === 'image' ? segment : undefined
   const open = picked !== undefined
   const close = useCallback(() => {
-    setAt(null)
+    pickImage(null)
     // 電腦拖過寬度滑桿後，游標回到編輯區
     if (!isMobile()) focusEditing()
   }, [])
   useEffect(() => {
-    const order = imageOrder(content)
-    pane.current?.querySelectorAll('.mind-image').forEach((element, n) => element.toggleAttribute('data-picked', open && order[n] === at))
+    if (pane.current) markPickedImage([...pane.current.querySelectorAll('.mind-image')], open ? nth : null)
   })
+  useEffect(() => () => pickImage(null), [])
   useEffect(() => (open ? registerEscapeLayer(close) : undefined), [open, close])
   return {
     pane,
@@ -236,9 +246,9 @@ function useImageTools(content: Segment[], visible: boolean) {
     preview,
     setPreview,
     onClick: (e: MouseEvent<HTMLElement>) => {
-      const clicked = clickedImage(e.currentTarget, e.target, content, imageOrder(content))
+      const clicked = imageAt([...e.currentTarget.querySelectorAll('.mind-image')], e.target)
       if (clicked === null && open) close()
-      else setAt(clicked)
+      else pickImage(clicked)
     },
     close,
   }
@@ -342,7 +352,9 @@ function SourceEditor({ store, session, initial }: SourceProps) {
     const action = matchAction(shortcuts.getState(), 'editing', comboFromEvent(e.nativeEvent))
     if (action || e.key === 'Enter' || e.key === 'Tab') e.preventDefault()
     if (action === 'finishEditing') actions.commit()
-    else if (action === 'toggleEditFocus') toggleEditFocus('panel')
+    else if (action === 'toggleEditFocus') {
+      if (!runShortcutCommand(action)) toggleEditFocus('panel')
+    }
     else if (action && !runSourceAction(editor, action, animation.getState().autoNumber.editPanel) && !runShortcutCommand(action)) runEditingAction(action)
   }
 

@@ -1,11 +1,13 @@
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
-import type { EditWay } from '../../core/editWay'
+import type { BesideSide, EditWay, PanelMode } from '../../core/editWay'
+import { BESIDE_MAXIMIZE_MESSAGE, isBeside } from '../../core/editWay'
 import { EditWayCards } from '../editWay/EditWayCards'
 import { Icon } from '../Icon'
 import { isMobile } from '../mobile'
 import { useShortcutCommand } from '../shortcutCommands'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
+import { showToast } from '../toast'
 import type { TitleDragHandlers } from '../useTitleDrag'
 import { DropMenu } from './DropMenu'
 import { PanelButton } from './PanelButton'
@@ -14,6 +16,8 @@ import type { PanelMenu } from './panelMenu'
 /** 編輯方式與放大；手機固定全螢幕，只使用編輯方式的 mode */
 export interface PanelPlacement {
   way: EditWay
+  /** 是否可以放在節點旁邊；整張 Markdown 沒有單一節點，不提供 */
+  canBeside: boolean
   onWayChange: (patch: Partial<EditWay>) => void
   maximized: boolean
   onToggleMaximized: () => void
@@ -42,15 +46,27 @@ interface Props {
 export function EditHeader({ name, tabs, placement, history, onMove, onCopy, menu, functionBar, onClose }: Props) {
   const keys = useShortcutKeys()
   const bar = useRef<HTMLDivElement>(null)
-  const { way, onWayChange, maximized, onToggleMaximized, titleDrag } = placement
+  const { way, canBeside, onWayChange, maximized, titleDrag } = placement
+  const beside = isBeside(way.position)
+  const onToggleMaximized = beside ? () => showToast(BESIDE_MAXIMIZE_MESSAGE) : placement.onToggleMaximized
   const onDesktop = (run: () => void) => () => {
     if (isMobile()) return false
     run()
   }
-  useShortcutCommand('showSource', () => onWayChange({ mode: 'source' }))
-  useShortcutCommand('showRender', () => onWayChange({ mode: 'render' }))
-  useShortcutCommand('showSideBySide', () => onWayChange({ mode: 'sideBySide' }))
-  useShortcutCommand('showStacked', () => onWayChange({ mode: 'stacked' }))
+  const showMode = (mode: PanelMode) => () => {
+    if (beside) return false
+    onWayChange({ mode })
+  }
+  useShortcutCommand('showSource', showMode('source'))
+  useShortcutCommand('showRender', showMode('render'))
+  useShortcutCommand('showSideBySide', showMode('sideBySide'))
+  useShortcutCommand('showStacked', showMode('stacked'))
+  const placeBeside = (position: BesideSide) => () => {
+    if (isMobile() || !canBeside) return false
+    onWayChange({ position })
+  }
+  useShortcutCommand('editBesideRight', placeBeside('nodeRight'))
+  useShortcutCommand('editBesideBelow', placeBeside('nodeBelow'))
   useShortcutCommand('dockEditRight', onDesktop(() => onWayChange({ position: 'right' })))
   useShortcutCommand('dockEditLeft', onDesktop(() => onWayChange({ position: 'left' })))
   useShortcutCommand('dockEditBottom', onDesktop(() => onWayChange({ position: 'bottom' })))
@@ -102,7 +118,7 @@ export function EditHeader({ name, tabs, placement, history, onMove, onCopy, men
         />
         <span className="hidden flex-none mobile:flex">{functionBarButton}</span>
         <span className="flex flex-none items-center mobile:hidden">
-          <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} iconWhenNarrow={onCopy !== undefined} onClick={onToggleMaximized} />
+          <PanelButton icon={maximized ? 'restore' : 'maximize'} label={sizeLabel} title={withKey(sizeLabel, keys, 'toggleMaximized')} iconWhenNarrow={onCopy !== undefined} unavailable={beside} onClick={onToggleMaximized} />
           {onCopy && <PanelButton icon="copy" label="複製" title="複製整張 Markdown" iconWhenNarrow onClick={onCopy} />}
           <button
             type="button"
@@ -134,6 +150,7 @@ export function EditHeader({ name, tabs, placement, history, onMove, onCopy, men
         >
           <EditWayCards
             way={way}
+            beside={canBeside}
             onChange={(next) => {
               menu.close()
               onWayChange(next)

@@ -7,6 +7,7 @@ import { isBlankLine } from '../core/noteLines'
 import { arrangeTags, contentWrapWidth, TAG_GAP } from '../core/tagLayout'
 import { parseNodeWidth } from '../core/nodeStyle'
 import { contentToHtml } from './contentDom'
+import { renderDraftFormula } from './formula'
 import { layoutNoteLines } from './formulaHighlight'
 
 export const FONT_FAMILY =
@@ -64,10 +65,11 @@ let probe: HTMLDivElement | null = null
 
 /**
  * 以隱藏元素實際排版量測內容大小（不含留白），結果快取；formatted 時依行內 Markdown 顯示量測；
+ * draftFormula 為正在輸入的公式，依還沒打完的樣子量測（見 renderDraftFormula）；
  * 有 wrapWidth 時寬度固定為它，文字超過時換行；表格縮不到這個寬度時（例如公式不能換行）加寬到包住表格
  */
-export function measureContent(content: Segment[], fontSize: number, formatted = true, wrapWidth?: number): Size {
-  const key = `${fontSize}|${formatted}|${wrapWidth ?? ''}|${JSON.stringify(content)}`
+export function measureContent(content: Segment[], fontSize: number, formatted = true, wrapWidth?: number, draftFormula?: string): Size {
+  const key = `${fontSize}|${formatted}|${wrapWidth ?? ''}|${draftFormula === undefined ? '' : JSON.stringify(draftFormula)}|${JSON.stringify(content)}`
   const cached = cache.get(key)
   if (cached) return cached
   if (!probe) {
@@ -82,6 +84,11 @@ export function measureContent(content: Segment[], fontSize: number, formatted =
   probe.style.fontSize = `${fontSize}px`
   probe.style.lineHeight = `${lineHeightOf(fontSize)}px`
   probe.innerHTML = contentToHtml(content, { filler: true, formatted })
+  if (draftFormula !== undefined) {
+    for (const formula of probe.querySelectorAll<HTMLElement>('[data-latex]')) {
+      if (formula.dataset.latex === draftFormula) formula.innerHTML = renderDraftFormula(draftFormula, formula.dataset.display !== undefined)
+    }
+  }
   if (!formatted && wrapWidth !== undefined) layoutNoteLines(probe)
   let fixedWidth = wrapWidth
   if (wrapWidth !== undefined) {
@@ -225,8 +232,8 @@ export function noteBoxStyle(style: NodeStyle): CSSProperties {
 }
 
 /** 畫布上備註框的大小（含框線） */
-export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
-  const size = measureContent(note, style.fontSize ?? NOTE_FONT_SIZE)
+export function measureNoteBox(note: Segment[], style: NodeStyle = {}, draftFormula?: string): Size {
+  const size = measureContent(note, style.fontSize ?? NOTE_FONT_SIZE, true, undefined, draftFormula)
   const padding = notePaddingOf(style)
   const border = style.borderWidth ?? BORDER
   return { width: size.width + (padding.x + border) * 2, height: size.height + (padding.y + border) * 2 }
@@ -237,7 +244,7 @@ export function measureNoteBox(note: Segment[], style: NodeStyle = {}): Size {
  * tags 為節點的標籤與類型樣式，依類型位置放在內容的上下左右、節點外或框線上；
  * note 為展開的備註框大小，放在節點內、內容與節點內下方膠囊的下方
  */
-export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], content: Segment[] = node.content, formatted = true, note?: Size): TagFrame {
+export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], content: Segment[] = node.content, formatted = true, note?: Size, draftFormula?: string): TagFrame {
   const padding = paddingOf(node)
   const border = borderWidthOf(node)
   const chrome = { x: padding.x + border, y: padding.y + border }
@@ -250,7 +257,7 @@ export function nodeFrame(node: MindNode, tags: readonly StyledTag[] = [], conte
   const width = parseNodeWidth(node.width)
   const wrap = width === undefined ? undefined : Math.max(contentWrapWidth(width, chrome.x, groups), MIN_TEXT_WIDTH)
   // 節點沒有文字、只有展開的備註時，不留文字的位置
-  const size = note && isBlankLine(content) ? { width: 0, height: 0 } : measureContent(content, fontSizeOf(node), formatted, wrap)
+  const size = note && isBlankLine(content) ? { width: 0, height: 0 } : measureContent(content, fontSizeOf(node), formatted, wrap, draftFormula)
   return arrangeTags(size, chrome, groups, width, note, node.style.align)
 }
 

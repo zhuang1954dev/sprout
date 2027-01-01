@@ -16,9 +16,9 @@ export function SettingsCard({ heading, note, children }: { heading?: string; no
 const rowClass = 'box-border flex min-h-11.5 items-center gap-3 border-t border-t-line px-4 py-1.5 first:border-t-0'
 
 /** 一列設定：左邊名稱、右邊控制項 */
-export function SettingRow({ label, disabled, className = '', children }: { label: ReactNode; disabled?: boolean; className?: string; children: ReactNode }) {
+export function SettingRow({ label, disabled, className = '', onClick, children }: { label: ReactNode; disabled?: boolean; className?: string; onClick?: () => void; children: ReactNode }) {
   return (
-    <div className={`${rowClass} ${className}`}>
+    <div className={`${rowClass} ${className}`} onClick={onClick}>
       <span className={`min-w-18 flex-1 text-14 ${disabled ? 'text-faint' : ''}`}>{label}</span>
       {children}
     </div>
@@ -63,23 +63,27 @@ export function ChoiceRow<T extends string>({
   label,
   options,
   value,
-  className,
+  className = '',
+  onLocked,
   onChange,
 }: {
   label: string
   options: readonly (readonly [T, string])[]
   value: T
   className?: string
+  /** 目前不可使用：整列變淡，點下去時執行（說明原因） */
+  onLocked?: () => void
   onChange: (value: T) => void
 }) {
+  const change = onLocked ? () => undefined : onChange
   return (
-    <SettingRow label={label} className={className}>
-      <Segmented label={label} options={options} value={value} onChange={onChange} className="mobile:hidden" />
+    <SettingRow label={label} className={`${className} ${onLocked ? 'opacity-45' : ''}`} onClick={onLocked}>
+      <Segmented label={label} options={options} value={value} disabled={onLocked !== undefined} onChange={change} className="mobile:hidden" />
       <select
         aria-label={label}
         className="hidden min-h-10 max-w-45 rounded-lg border border-line bg-white px-2 font-family-inherit text-16 text-ink mobile:block"
         value={value}
-        onChange={(e) => onChange(e.target.value as T)}
+        onChange={(e) => change(e.target.value as T)}
       >
         {options.map(([option, text]) => (
           <option key={option} value={option}>

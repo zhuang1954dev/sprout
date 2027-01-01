@@ -33,6 +33,7 @@ import {
   subscribeDraft,
   subscribeRestore,
   toggleEditFocus,
+  typingInPanel,
 } from './editorBridge'
 import { clearFormulaHighlight, highlightFormulas } from './formulaHighlight'
 import type { LoadImage } from './imageUrl'
@@ -55,18 +56,21 @@ interface Props {
   editKey: string
   /** 編輯框的原始碼改變時通知畫布重新計算節點大小 */
   onDraft: (draft: { key: string; content: Segment[] }) => void
+  /** 節點顯示結果、只在編輯面板打字：編輯器留著處理內容與動作，但看不到也不取得焦點 */
+  hidden: boolean
   /** 重新進入編輯並把游標放在內容最後 */
   startEditingAtEnd: (id: string) => void
 }
 
 const ENTER_GUARD_MS = 600
 
-export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect, editKey, onDraft }: Props) {
+export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, startEditingAtEnd, contentRect, editKey, onDraft, hidden }: Props) {
   const shortcuts = useShortcutStore()
   const animation = useAnimationStore()
   const ref = useRef<HTMLDivElement>(null)
   const [merged] = useState(() => mergeNoteLines(node.content, node.note))
-  const initial = useRef({ content: merged, caretPos, loadImage, focus: !isMobile() })
+  const initial = useRef({ content: merged, caretPos, loadImage, focus: !isMobile() && !hidden })
+  const hiddenRef = useRef(hidden)
   /** 同步內容時用來辨認來源 */
   const [self] = useState(() => ({}))
   const [actions] = useState(() =>
@@ -105,10 +109,8 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     highlightFormulas(el)
     // 手機在全螢幕編輯面板輸入，節點上不取得焦點（不跳出鍵盤）
     if (focus) el.focus({ preventScroll: true })
-    if (focus || isMobile()) {
-      placeCaret(el, content, pos)
-      actions.saveSelection()
-    }
+    placeCaret(el, content, pos)
+    actions.saveSelection()
     document.addEventListener('selectionchange', actions.saveSelection)
     const stopNoteMarker = listenNoteMarker(el, actions)
     const target: NoteTarget = { kind: 'node', id: nodeId }
@@ -119,10 +121,10 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       record: (content, edit) => store.recordEdit(target, content, edit),
       move: store.moveEditing,
     })
-    const unregisterFocus = registerFocusTarget('node', actions)
+    const unregisterFocus = registerFocusTarget('node', { ...actions, passive: () => hiddenRef.current })
     publishDraft(content, self)
-    // 桌面依設定把輸入焦點交給編輯面板，游標位置不變
-    if (focus && animation.getState().editFocus === 'panel') focusPanelOnStart()
+    // 桌面依設定把輸入焦點交給編輯面板，游標位置不變；節點只顯示結果時一律交給面板
+    if (!isMobile() && (!focus || animation.getState().editFocus === 'panel')) focusPanelOnStart()
     return () => {
       detach()
       document.removeEventListener('selectionchange', actions.saveSelection)
@@ -132,6 +134,12 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       clearFormulaHighlight(el)
     }
   }, [actions, editor, self, animation, store, nodeId])
+
+  /** 編輯中換成只在面板打字：原本在節點打字時，焦點移到面板的相同位置 */
+  useEffect(() => {
+    hiddenRef.current = hidden
+    if (hidden && !typingInPanel()) focusPanelOnStart()
+  }, [hidden])
 
   /** 退回或重做編輯中的一步 */
   useEffect(
@@ -225,7 +233,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
         moveEditing('redo')
         break
       case 'toggleEditFocus':
-        if (!isMobile()) toggleEditFocus('node')
+        if (!runShortcutCommand(action) && !isMobile()) toggleEditFocus('node')
         break
       default:
         if (action) runShortcutCommand(action)
@@ -276,7 +284,9 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
     <>
     <div
       ref={ref}
-      className={`mind-editor absolute m-0 box-border cursor-text overflow-hidden rounded-md border border-accent bg-white font-family-inherit text-ink outline-none select-text ${node.width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'}`}
+      className={`mind-editor absolute m-0 box-border cursor-text overflow-hidden rounded-md border border-accent bg-white font-family-inherit text-ink outline-none select-text ${node.width === undefined ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'} ${hidden ? 'pointer-events-none opacity-0' : ''}`}
+      aria-hidden={hidden || undefined}
+      tabIndex={hidden ? -1 : undefined}
       contentEditable
       suppressContentEditableWarning
       spellCheck={false}

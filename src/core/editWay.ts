@@ -1,5 +1,8 @@
-/** 編輯面板的位置：固定在左側、右側、下方，或浮動（可以拖到任何位置） */
-export type PanelPosition = 'left' | 'right' | 'bottom' | 'floating'
+/** 面板在編輯的節點（或關聯線的標籤）旁邊：結果顯示在節點上，面板只有打字區 */
+export type BesideSide = 'nodeRight' | 'nodeBelow'
+
+/** 編輯面板的位置：節點旁邊，固定在左側、右側、下方，或浮動（可以拖到任何位置） */
+export type PanelPosition = BesideSide | 'left' | 'right' | 'bottom' | 'floating'
 
 /** 打字區與結果的排列：左右、上下、只有打字區、只有結果 */
 export type PanelMode = 'sideBySide' | 'stacked' | 'source' | 'render'
@@ -10,8 +13,17 @@ export interface EditWay {
   mode: PanelMode
 }
 
-/** 卡片的分組與順序 */
-export const PANEL_POSITIONS: readonly { position: PanelPosition; title: string }[] = [
+/** 節點旁邊的兩張卡片；整張 Markdown 沒有單一節點，不提供 */
+export const BESIDE_TITLE = '面板在節點旁邊，結果顯示在節點上'
+export const BESIDE_SIDES: readonly { position: BesideSide; title: string }[] = [
+  { position: 'nodeRight', title: '在節點右邊' },
+  { position: 'nodeBelow', title: '在節點下方' },
+]
+
+export const isBeside = (position: PanelPosition): position is BesideSide => BESIDE_SIDES.some((item) => item.position === position)
+
+/** 其他卡片的分組與順序 */
+export const PANEL_POSITIONS: readonly { position: Exclude<PanelPosition, BesideSide>; title: string }[] = [
   { position: 'left', title: '面板在畫面左側' },
   { position: 'right', title: '面板在畫面右側' },
   { position: 'bottom', title: '面板在畫面下方' },
@@ -36,19 +48,35 @@ export const PANEL_MODE_TEXT: Record<PanelMode, { title: string; short: string; 
  */
 export function resolveEditWay(saved: Partial<EditWay>, mobile: boolean, resultOnly = false): EditWay {
   const position = saved.position ?? 'right'
-  if (!mobile) return { position, mode: saved.mode ?? 'sideBySide' }
-  if (resultOnly) return { position, mode: 'render' }
-  return { position, mode: saved.mode && saved.mode !== 'render' ? saved.mode : 'source' }
+  if (!mobile) return { position, mode: isBeside(position) ? 'source' : (saved.mode ?? 'sideBySide') }
+  return { ...resolveMobile(saved, resultOnly), position: 'right' }
 }
 
-/** 選擇後要記住的部分：手機選「只有結果」時維持上一張可以打字的卡片，下次編輯可以直接打字 */
+function resolveMobile(saved: Partial<EditWay>, resultOnly: boolean): Pick<EditWay, 'mode'> {
+  if (resultOnly) return { mode: 'render' }
+  return { mode: saved.mode && saved.mode !== 'render' ? saved.mode : 'source' }
+}
+
+/** 選擇後要記住的部分：手機選「只有結果」時維持上一張可以打字的卡片，下次編輯可以直接打字；面板移到節點旁邊後只有打字區，再移到其他位置時內容不變 */
 export function rememberedWay(saved: Partial<EditWay>, patch: Partial<EditWay>, mobile: boolean): Partial<EditWay> {
-  return mobile && patch.mode === 'render' ? saved : { ...saved, ...patch }
+  if (mobile && patch.mode === 'render') return saved
+  return { ...saved, ...patch, ...(patch.position && isBeside(patch.position) && { mode: 'source' }) }
 }
 
-/** 目前的選擇寫成一行，例如「面板在畫面右側，打字區在左」；手機沒有位置 */
+/** 目前的選擇寫成一行，例如「面板在畫面右側，打字區在左」「面板在節點右邊」；手機沒有位置 */
 export function describeEditWay({ position, mode }: EditWay, mobile: boolean): string {
   const text = PANEL_MODE_TEXT[mode]
   if (mobile) return text.title
+  const beside = BESIDE_SIDES.find((item) => item.position === position)
+  if (beside) return `面板${beside.title}`
   return `${PANEL_POSITIONS.find((item) => item.position === position)!.title}，${text.short}`
 }
+
+/** 只有一邊可以打字時，游標固定的一邊與說明；兩邊都可以打字時為 null */
+export function focusLock({ position, mode }: EditWay): { side: 'panel' | 'node'; message: string } | null {
+  if (isBeside(position)) return { side: 'panel', message: '面板在節點旁邊時只能在面板打字，焦點固定在編輯面板' }
+  if (mode === 'render') return { side: 'node', message: '只有結果時不能在面板打字，焦點固定在節點' }
+  return null
+}
+
+export const BESIDE_MAXIMIZE_MESSAGE = '面板在節點旁邊時不能放大，請先按「編輯方式」換到其他位置'

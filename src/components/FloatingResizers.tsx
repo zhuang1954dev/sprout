@@ -15,10 +15,18 @@ const HANDLES: { handle: ResizeHandle; className: string }[] = [
   { handle: { x: 'right', y: 'bottom' }, className: '-right-1 -bottom-1 size-4 cursor-nwse-resize' },
 ]
 
-/** 浮動面板四邊與四角的調整大小範圍（桌面） */
-export function FloatingResizers({ rect, view, onChange }: { rect: Rect; view: Size; onChange: (rect: Rect) => void }) {
-  const [drag, setDrag] = useState<{ x: number; y: number; rect: Rect } | null>(null)
-  return HANDLES.map(({ handle, className }) => (
+interface Props {
+  /** 開始拖曳時面板的範圍，以及可以放大到的範圍 */
+  measure: () => { rect: Rect; view: Size }
+  /** 面板在節點旁邊時，貼著節點的左邊與上邊不能拖曳 */
+  beside?: boolean
+  onChange: (rect: Rect) => void
+}
+
+/** 浮動與節點旁邊的面板調整大小的範圍（桌面） */
+export function FloatingResizers({ measure, beside = false, onChange }: Props) {
+  const [drag, setDrag] = useState<{ x: number; y: number; rect: Rect; view: Size } | null>(null)
+  return HANDLES.filter(({ handle }) => !beside || (handle.x !== 'left' && handle.y !== 'top')).map(({ handle, className }) => (
     <div
       key={`${handle.y ?? ''}-${handle.x ?? ''}`}
       data-resize={`${handle.y ?? ''}${handle.x ?? ''}`}
@@ -26,10 +34,10 @@ export function FloatingResizers({ rect, view, onChange }: { rect: Rect; view: S
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
-        setDrag({ x: e.clientX, y: e.clientY, rect })
+        setDrag({ x: e.clientX, y: e.clientY, ...measure() })
       }}
       onPointerMove={(e) => {
-        if (drag) onChange(resizeRect(drag.rect, handle, { x: e.clientX - drag.x, y: e.clientY - drag.y }, view))
+        if (drag) onChange(resizeRect(drag.rect, handle, { x: e.clientX - drag.x, y: e.clientY - drag.y }, drag.view))
       }}
       onPointerUp={() => setDrag(null)}
       onPointerCancel={() => setDrag(null)}

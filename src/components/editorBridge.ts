@@ -71,6 +71,8 @@ export interface FocusTarget {
   focusAt(start: number, end: number): void
   /** 只記下選取範圍，不取得焦點 */
   keepSelection?(start: number, end: number): void
+  /** 目前只顯示結果，不能在這裡打字（面板在節點旁邊時） */
+  passive?(): boolean
 }
 
 export type FocusSide = 'node' | 'panel'
@@ -124,6 +126,9 @@ export function focusPanelOnStart() {
   pendingPanelFocus = true
   queueMicrotask(flushPanelFocus)
 }
+
+/** 最後輸入的是面板 */
+export const typingInPanel = () => focused !== null && focused === focusTargets.panel
 
 /** 編輯中的「切換焦點」：從 from 移到另一邊，游標位置不變；另一邊沒有輸入區時不動 */
 export function toggleEditFocus(from: FocusSide) {
@@ -216,6 +221,8 @@ export function saveEditing() {
 
 /** 焦點回到最後輸入的編輯器，游標在原處（例如關閉整頁之後） */
 export function focusEditing() {
+  // 節點只顯示結果時改到面板的相同位置
+  if (focusTargets.node?.passive?.() && !typingInPanel() && moveFocus('node', 'panel')) return
   inputEditor()?.focus?.()
 }
 

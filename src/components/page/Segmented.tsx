@@ -4,12 +4,13 @@ interface Props<T> {
   value: T
   onChange: (value: T) => void
   className?: string
+  disabled?: boolean
 }
 
 /** 多選一：並排的選項，目前的選項為白底 */
-export function Segmented<T extends string | number | boolean>({ label, options, value, onChange, className = '' }: Props<T>) {
+export function Segmented<T extends string | number | boolean>({ label, options, value, onChange, className = '', disabled }: Props<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className={`flex flex-none rounded-lg bg-segment p-0.75 ${className}`}>
+    <div role="radiogroup" aria-label={label} aria-disabled={disabled} className={`flex flex-none rounded-lg bg-segment p-0.75 ${className}`}>
       {options.map(([option, text]) => (
         <button
           key={String(option)}
