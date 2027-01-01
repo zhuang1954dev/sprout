@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { BesideSide, EditWay, PanelMode } from '../../core/editWay'
-import { BESIDE_MAXIMIZE_MESSAGE, isBeside } from '../../core/editWay'
+import { BESIDE_MAXIMIZE_MESSAGE, isBeside, modeLock } from '../../core/editWay'
 import { EditWayCards } from '../editWay/EditWayCards'
 import { Icon } from '../Icon'
 import { isMobile } from '../mobile'
@@ -54,8 +54,9 @@ export function EditHeader({ name, tabs, placement, history, onMove, onCopy, men
     run()
   }
   const showMode = (mode: PanelMode) => () => {
-    if (beside) return false
-    onWayChange({ mode })
+    const lock = modeLock(way)
+    if (lock) showToast(lock)
+    else onWayChange({ mode })
   }
   useShortcutCommand('showSource', showMode('source'))
   useShortcutCommand('showRender', showMode('render'))

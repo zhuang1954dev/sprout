@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeEditWay, focusLock, rememberedWay, resolveEditWay } from './editWay'
+import { describeEditWay, focusLock, modeLock, rememberedWay, resolveEditWay } from './editWay'
 
 describe('editWay', () => {
   it('沒有選過時，電腦在右側、打字區在左結果在右，手機只有打字區', () => {
@@ -40,6 +40,12 @@ describe('editWay', () => {
     expect(focusLock({ position: 'nodeBelow', mode: 'source' })?.side).toBe('panel')
     expect(focusLock({ position: 'right', mode: 'render' })?.side).toBe('node')
     expect(focusLock({ position: 'right', mode: 'source' })).toBeNull()
+  })
+
+  it('面板在節點旁邊時不能換顯示方式，其他位置可以', () => {
+    expect(modeLock({ position: 'nodeRight', mode: 'source' })).toContain('請先按「編輯方式」')
+    expect(modeLock({ position: 'nodeBelow', mode: 'source' })).toContain('請先按「編輯方式」')
+    expect(modeLock({ position: 'right', mode: 'source' })).toBeNull()
   })
 
   it('一行摘要：電腦寫位置與排列，手機只寫排列', () => {
