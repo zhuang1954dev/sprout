@@ -92,7 +92,7 @@ Requirement issue body:
 - Use REST only (`gh api`), no other `gh` subcommands and no GraphQL, so it works in every environment.
 - Never push to `main` or force push. If a push is rejected, fetch and merge the remote commits; don't rebase.
 - `.claude/hooks/guard-github.mjs` enforces the two rules above.
-- Open the PR automatically when the work is finished, without asking.
+- Open the PR automatically when the work is finished, without asking. While the issue's 「待決定」 has items, don't open it: finish and push the unaffected tasks, and open the PR once everything is decided and done.
 - After opening a PR, if `subscribe_pr_activity` exists, subscribe at once without asking; otherwise skip. Events are still handled by these rules (confirm before pushing, never merge). Unsubscribe once the PR is merged or closed.
 - If commits pushed after opening the PR make its body outdated, include the PR body update in the push to-do; 「確認」 does both.
 - The user manages the Project board on GitHub; Claude doesn't touch it. Auto-add puts issues on it.
