@@ -17,7 +17,7 @@
 
 ## Flow with several batches
 
-1. The main session creates the issue after the user confirms the list, then the first batch's sub-session.
+1. The main session creates the issue after the user confirms the list, and the first batch's sub-session only after the user separately agrees to execute.
 2. The sub-session does the batch, opens the PR, reports to the user in its own conversation and sends the main session one notice.
 3. The user checks and asks for changes in the sub-session, without going through the main session. If the user does so in the main session, it passes the user's words on.
 4. Once the user has merged and confirmed, the sub-session updates the issue and notifies the main session.
