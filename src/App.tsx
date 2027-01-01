@@ -261,7 +261,6 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const editingRelation = editTarget?.kind === 'relation' ? relationsOf(currentCanvas(editorState))[editTarget.id] : undefined
   const [sideWidth, setSideWidth] = useSideWidth()
   const [dock, setDock] = useEditPanelDock()
-  const [way, setWay] = useEditWay()
   const canvasArea = useRef<HTMLElement>(null)
   const dockArea = useRef<HTMLDivElement>(null)
   const [sideView, setSideViewState] = useState<SideView>('edit')
@@ -303,6 +302,13 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const tagOnNode = taggedNode !== undefined && !isMobile()
   const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || (taggedNode !== undefined && !tagOnNode)
   const editing = editingNode !== undefined || editingRelation !== undefined
+  const [documentView, setDocumentView] = useDocumentView()
+  /** 整張 Markdown；換成編輯單一節點或線後就算關閉 */
+  const showDocument = documentView.open && !editing
+  /** 編輯節點與整張 Markdown 分開記住編輯方式；大小共用 */
+  const [itemWay, setItemWay] = useEditWay('item')
+  const [documentWay, setDocumentWay] = useEditWay('document')
+  const [way, setWay] = showDocument ? [documentWay, setDocumentWay] : [itemWay, setItemWay]
   const view = useViewSize()
   const {
     drag,
@@ -318,14 +324,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
       setDock({ floating })
     },
   })
-  const [documentView, setDocumentView] = useDocumentView()
   const [maximized, setMaximizedState] = useState(documentView.maximized)
   const setMaximized = (next: boolean) => {
     setMaximizedState(next)
     if (documentView.open) setDocumentView({ open: true, maximized: next })
   }
-  /** 整張 Markdown；換成編輯單一節點或線後就算關閉 */
-  const showDocument = documentView.open && !editing
   useEffect(() => {
     if (editing && documentView.open) setDocumentView({ open: false, maximized: false })
   })
@@ -403,10 +406,11 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     onToggleStyle: () => setPanel(styleOpen ? null : 'style'),
     linking,
   }
-  /** 在設定頁選擇；編輯中選「只有結果」時，游標留在節點的相同位置，離開設定後繼續輸入 */
+  /** 在設定頁選擇編輯節點的方式；編輯中選「只有結果」時，游標留在節點的相同位置，離開設定後繼續輸入 */
   const chooseWay = (patch: Partial<EditWay>) => {
     if (patch.mode === 'render') keepCaretInNode()
-    editPanelProps.placement.onWayChange(patch)
+    if (editing) setMaximized(false)
+    setItemWay(patch)
   }
   if (restored && restored.key !== viewKey) setRestored(null)
   const imageIo = useMemo(() => ({ load: session.loadImage, save: session.saveImage }), [session])
@@ -683,8 +687,8 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                   <NotePanel
                     store={store}
                     session={session}
-                    mode={way.mode}
-                    onModeChange={(mode) => setWay({ mode })}
+                    mode={itemWay.mode}
+                    onModeChange={(mode) => setItemWay({ mode })}
                     onClose={editingNode ? closeSide : closeNote}
                     closable={!editingNode}
                     tabs={editingNode && mobileTabs}
@@ -743,7 +747,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
         )}
         {manageOpen && <ManageTagsPage store={store} onBack={() => setManageOpen(false)} />}
         {fileImport.input}
-        {settingsOpen && <SettingsPage editWay={way} onEditWayChange={chooseWay} onBack={closeSettings} />}
+        {settingsOpen && <SettingsPage editWay={itemWay} onEditWayChange={chooseWay} onBack={closeSettings} />}
         {confirmingSignOut && (
           <div className="relative z-50">
             <ConfirmDialog

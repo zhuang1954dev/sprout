@@ -1,7 +1,10 @@
 import type { EditWay } from '../core/editWay'
 import { DESKTOP_MODES, PANEL_POSITIONS } from '../core/editWay'
 
-const KEY = 'sprout-edit-way'
+/** 編輯節點（含關聯線）與整張心智圖的 Markdown 分開記住 */
+export type EditWayTarget = 'item' | 'document'
+
+const KEYS: Record<EditWayTarget, string> = { item: 'sprout-edit-way', document: 'sprout-document-way' }
 
 /** 記住這台裝置選擇的編輯方式（不跨裝置同步）；沒有選過的部分省略 */
 export interface EditWayStorage {
@@ -18,18 +21,18 @@ function parse(text: string | null): Partial<EditWay> {
 }
 
 /** 沒有紀錄、紀錄不正確或瀏覽器不允許存取時視為沒有選過；寫入失敗則忽略 */
-export function createEditWayStorage(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): EditWayStorage {
+export function createEditWayStorage(target: EditWayTarget, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): EditWayStorage {
   return {
     get() {
       try {
-        return parse(storage.getItem(KEY))
+        return parse(storage.getItem(KEYS[target]))
       } catch {
         return {}
       }
     },
     set(way) {
       try {
-        storage.setItem(KEY, JSON.stringify(way))
+        storage.setItem(KEYS[target], JSON.stringify(way))
       } catch {
         // 無法記住時，下次開啟使用預設
       }

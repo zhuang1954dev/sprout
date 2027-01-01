@@ -13,13 +13,23 @@ function memoryStorage() {
 
 describe('editWay', () => {
   it('沒有紀錄時視為沒有選過', () => {
-    expect(createEditWayStorage(memoryStorage()).get()).toEqual({})
+    expect(createEditWayStorage('item', memoryStorage()).get()).toEqual({})
   })
 
   it('記住選擇的編輯方式', () => {
     const backing = memoryStorage()
-    createEditWayStorage(backing).set({ position: 'bottom', mode: 'stacked' })
-    expect(createEditWayStorage(backing).get()).toEqual({ position: 'bottom', mode: 'stacked' })
+    createEditWayStorage('item', backing).set({ position: 'bottom', mode: 'stacked' })
+    expect(createEditWayStorage('item', backing).get()).toEqual({ position: 'bottom', mode: 'stacked' })
+  })
+
+  it('編輯節點與整張 Markdown 分開記住，改其中一個時另一個不變', () => {
+    const backing = memoryStorage()
+    const item = createEditWayStorage('item', backing)
+    const doc = createEditWayStorage('document', backing)
+    item.set({ position: 'left', mode: 'source' })
+    expect(doc.get()).toEqual({})
+    doc.set({ position: 'bottom', mode: 'stacked' })
+    expect(item.get()).toEqual({ position: 'left', mode: 'source' })
   })
 
   it('紀錄無法解析時視為沒有選過，只略過不正確的欄位', () => {
@@ -32,7 +42,7 @@ describe('editWay', () => {
     ] as const) {
       const backing = memoryStorage()
       backing.setItem(KEY, text)
-      expect(createEditWayStorage(backing).get()).toEqual(expected)
+      expect(createEditWayStorage('item', backing).get()).toEqual(expected)
     }
   })
 
@@ -40,7 +50,7 @@ describe('editWay', () => {
     const fail = () => {
       throw new Error('denied')
     }
-    const ways = createEditWayStorage({ getItem: fail, setItem: fail })
+    const ways = createEditWayStorage('item', { getItem: fail, setItem: fail })
     expect(ways.get()).toEqual({})
     expect(() => ways.set({ mode: 'source' })).not.toThrow()
   })
