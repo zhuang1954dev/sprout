@@ -13,7 +13,7 @@ Tasks are tracked in GitHub Issues; rules: [issue-workflow.md](.claude/skills/re
 - When a feature can't be used in the current state, ask: can the user do something that makes it usable?
   - Yes: keep the button, grey it out, and on press (shortcuts included) show a toast saying why and what to do. E.g. 「放大」 while the edit panel is beside the node: 「面板在節點旁邊時不能放大，請先按「編輯方式」換到其他位置」. A shortcut without a button only shows the toast.
   - No: don't show it. E.g. 「放大」 on mobile, where the panel always fills the screen; 「圖片」 while editing a relation line, whose label can't store images.
-- Keep global and per-canvas settings separate: what is set in 「設定」 is global (every file and canvas); what is set on the canvas applies to that canvas only. In general, every setting offered on the canvas also has a global one in 「設定」. E.g. locking 「節點置中」 at the bottom left affects only the current canvas; the one in 「設定」 affects all canvases.
+- Keep global and per-canvas settings separate: what is set in 「設定」 is global (every file and canvas); what is set on the canvas applies to that canvas only. In general, every setting offered on the canvas also has a global one in 「設定」. When they differ, the canvas setting wins; a canvas that was never changed follows the global one. E.g. with 「節點置中」 locked in 「設定」, unlocking it at the bottom left of canvas 2 affects only canvas 2; unlocking it in 「設定」 later changes canvas 1, while canvas 2 keeps its own setting.
 
 ## 技術選型
 
