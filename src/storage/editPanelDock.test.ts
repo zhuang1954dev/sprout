@@ -3,7 +3,7 @@ import type { EditPanelDock } from './editPanelDock'
 import { createEditPanelDockStorage } from './editPanelDock'
 
 const KEY = 'sprout-edit-panel-dock'
-const DEFAULT: EditPanelDock = { position: 'right', leftWidth: null, bottomHeight: null, floating: null }
+const DEFAULT: EditPanelDock = { leftWidth: null, bottomHeight: null, floating: null }
 
 function memoryStorage() {
   const map = new Map<string, string>()
@@ -14,20 +14,18 @@ function memoryStorage() {
 }
 
 describe('editPanelDock', () => {
-  it('沒有紀錄時固定在右側、使用預設大小', () => {
+  it('沒有紀錄時使用預設大小', () => {
     expect(createEditPanelDockStorage(memoryStorage()).get()).toEqual(DEFAULT)
   })
 
-  it('記住位置與各位置的大小，取整數', () => {
+  it('記住各位置的大小，取整數', () => {
     const backing = memoryStorage()
     createEditPanelDockStorage(backing).set({
-      position: 'floating',
       leftWidth: 400.4,
       bottomHeight: 300.6,
       floating: { x: 10.2, y: 20, width: 500, height: 480 },
     })
     expect(createEditPanelDockStorage(backing).get()).toEqual({
-      position: 'floating',
       leftWidth: 400,
       bottomHeight: 301,
       floating: { x: 10, y: 20, width: 500, height: 480 },
@@ -37,9 +35,9 @@ describe('editPanelDock', () => {
   it('修改下方高度後，左側與浮動的大小不變', () => {
     const dock = createEditPanelDockStorage(memoryStorage())
     const floating = { x: 0, y: 0, width: 440, height: 480 }
-    dock.set({ position: 'bottom', leftWidth: 400, bottomHeight: 320, floating })
+    dock.set({ leftWidth: 400, bottomHeight: 320, floating })
     dock.set({ ...dock.get(), bottomHeight: 500 })
-    expect(dock.get()).toEqual({ position: 'bottom', leftWidth: 400, bottomHeight: 500, floating })
+    expect(dock.get()).toEqual({ leftWidth: 400, bottomHeight: 500, floating })
   })
 
   it('紀錄無法解析時使用預設', () => {
@@ -52,7 +50,7 @@ describe('editPanelDock', () => {
 
   it('只有不正確的欄位使用預設', () => {
     const backing = memoryStorage()
-    backing.setItem(KEY, JSON.stringify({ position: 'top', leftWidth: -5, bottomHeight: 300, floating: { x: 0, y: 0, width: 440 } }))
+    backing.setItem(KEY, JSON.stringify({ leftWidth: -5, bottomHeight: 300, floating: { x: 0, y: 0, width: 440 } }))
     expect(createEditPanelDockStorage(backing).get()).toEqual({ ...DEFAULT, bottomHeight: 300 })
   })
 

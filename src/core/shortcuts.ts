@@ -85,7 +85,8 @@ export type ShortcutAction =
   | 'toggleNodeStyle'
   | 'showSource'
   | 'showRender'
-  | 'showBoth'
+  | 'showSideBySide'
+  | 'showStacked'
   | 'dockEditRight'
   | 'dockEditLeft'
   | 'dockEditBottom'
@@ -94,8 +95,7 @@ export type ShortcutAction =
   | 'insertNote'
   | 'openConvertMenu'
   | 'openNoteTypeMenu'
-  | 'openModeMenu'
-  | 'openPositionMenu'
+  | 'openEditWayMenu'
   | 'toggleFunctionBar'
   | 'toggleMaximized'
   | 'maximizePanel'
@@ -211,7 +211,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleNodeStyle', context: 'editing', category: 'text', label: '開啟／關閉樣式面板', defaults: [] },
   { action: 'showSource', context: 'editing', category: 'text', label: '顯示原始碼', defaults: [] },
   { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
-  { action: 'showBoth', context: 'editing', category: 'text', label: '顯示原始碼與渲染結果', defaults: [] },
+  { action: 'showSideBySide', context: 'editing', category: 'text', label: '左右顯示原始碼與渲染結果', defaults: [] },
+  { action: 'showStacked', context: 'editing', category: 'text', label: '上下顯示原始碼與渲染結果', defaults: [] },
   { action: 'dockEditRight', context: 'editing', category: 'text', label: '編輯面板固定在右側', defaults: [] },
   { action: 'dockEditLeft', context: 'editing', category: 'text', label: '編輯面板固定在左側', defaults: [] },
   { action: 'dockEditBottom', context: 'editing', category: 'text', label: '編輯面板固定在下方', defaults: [] },
@@ -221,8 +222,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'insertNote', context: 'editing', category: 'text', label: '插入備註', defaults: [] },
   { action: 'openConvertMenu', context: 'editing', category: 'text', label: '開啟轉為選單', defaults: [] },
   { action: 'openNoteTypeMenu', context: 'editing', category: 'text', label: '開啟備註類型選單', defaults: [] },
-  { action: 'openModeMenu', context: 'editing', category: 'text', label: '開啟顯示模式選單', defaults: [] },
-  { action: 'openPositionMenu', context: 'editing', category: 'text', label: '開啟面板位置選單', defaults: [] },
+  { action: 'openEditWayMenu', context: 'editing', category: 'text', label: '開啟編輯方式選單', defaults: [] },
   { action: 'toggleFunctionBar', context: 'editing', category: 'text', label: '顯示／隱藏功能列', defaults: [] },
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },

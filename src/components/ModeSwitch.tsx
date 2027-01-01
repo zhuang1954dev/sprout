@@ -1,14 +1,14 @@
-import type { EditPanelMode } from '../storage/editPanelMode'
+import type { PanelMode } from '../core/editWay'
 import type { ShortcutAction } from '../core/shortcuts'
 import { Icon } from './Icon'
 import { useShortcutKeys, withKey } from './shortcutKeys'
 
-const MODE_NAMES: Record<EditPanelMode, string> = { source: '原始碼', render: '渲染結果', both: '原始碼與渲染結果' }
-const MODE_ICONS = { source: 'source', render: 'preview', both: 'split' } as const
-const MODES = Object.keys(MODE_NAMES) as EditPanelMode[]
-const MODE_ACTIONS: Record<EditPanelMode, ShortcutAction> = { source: 'showSource', render: 'showRender', both: 'showBoth' }
+const MODE_NAMES: Record<PanelMode, string> = { source: '原始碼', render: '渲染結果', sideBySide: '左右顯示原始碼與渲染結果', stacked: '上下顯示原始碼與渲染結果' }
+const MODE_ICONS = { source: 'source', render: 'preview', sideBySide: 'split', stacked: 'splitRows' } as const
+const MODES = Object.keys(MODE_NAMES) as PanelMode[]
+const MODE_ACTIONS: Record<PanelMode, ShortcutAction> = { source: 'showSource', render: 'showRender', sideBySide: 'showSideBySide', stacked: 'showStacked' }
 /** 編輯面板與備註面板標題列的顯示模式圖示 */
-export function ModeSwitch({ mode, onChange }: { mode: EditPanelMode; onChange: (mode: EditPanelMode) => void }) {
+export function ModeSwitch({ mode, onChange }: { mode: PanelMode; onChange: (mode: PanelMode) => void }) {
   const keys = useShortcutKeys()
   return (
     <div role="group" aria-label="顯示模式" className="mr-1 flex rounded-lg bg-segment p-0.75">
