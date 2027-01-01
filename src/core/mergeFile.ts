@@ -107,6 +107,9 @@ export function mergeCanvas(base: Canvas | undefined, local: Canvas, remote: Can
     nodes: repairTree(nodes, local.rootId, local.nodes, remote.nodes),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt),
   }
+  const editLock = pickField(local, remote, base, (canvas) => canvas.editLock)
+  if (editLock) merged.editLock = editLock
+  else delete merged.editLock
   delete merged.relations
   const relations = mergeRelations(base, local, remote)
   if (Object.keys(relations).length > 0) merged.relations = relations

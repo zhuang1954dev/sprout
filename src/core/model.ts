@@ -1,5 +1,10 @@
 export type Layout = 'mindmap' | 'logic'
 
+/** 編輯時節點置中：不鎖定、鎖定並在結束後回到編輯前的畫面、鎖定並在結束後停在編輯時的畫面 */
+export type EditLock = 'none' | 'return' | 'stay'
+
+export const EDIT_LOCKS: readonly EditLock[] = ['none', 'return', 'stay']
+
 export type NodeShape = 'rounded' | 'rect' | 'ellipse' | 'underline'
 
 export type BorderStyle = 'solid' | 'dashed' | 'dotted'
@@ -113,6 +118,8 @@ export interface Canvas {
   /** 關聯線，以 ID 為鍵；沒有關聯線時可省略 */
   relations?: Record<string, Relation>
   layout: Layout
+  /** 這個畫布的「編輯時節點置中」；跟著全域設定時省略 */
+  editLock?: EditLock
   updatedAt: number
 }
 

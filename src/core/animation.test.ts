@@ -25,7 +25,7 @@ describe('animation', () => {
   })
 
   it('parseAnimation：合法資料通過，欄位錯誤或超出範圍回傳 undefined', () => {
-    const ok = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'none', editScaleEnabled: false, editScalePercent: 150, editFocus: 'node', autoNumber: { node: false, editPanel: true, note: true, relationLabel: false }, updatedAt: 5 }
+    const ok = { enabled: false, delayMs: 100, durationMs: 300, focusMove: 'none', editScaleEnabled: false, editScalePercent: 150, editFocus: 'node', editLock: 'stay', autoNumber: { node: false, editPanel: true, note: true, relationLabel: false }, updatedAt: 5 }
     expect(parseAnimation(ok)).toEqual(ok)
     expect(parseAnimation({ ...ok, enabled: 'yes' })).toBeUndefined()
     expect(parseAnimation({ ...ok, durationMs: 2001 })).toBeUndefined()

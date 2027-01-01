@@ -1,5 +1,6 @@
 import { isNoteField, isSegment } from '../core/content'
 import { remapCanvasLinks } from '../core/linkSyntax'
+import { EDIT_LOCKS } from '../core/model'
 import type { Canvas, MindFile, MindNode, NodeStyle, Relation, Segment } from '../core/model'
 import { parseNodeWidth, parseNoteStyle, sanitizeStyle } from '../core/nodeStyle'
 import type { NoteDisplay } from '../core/noteDisplay'
@@ -150,6 +151,7 @@ function isCanvas(value: unknown): value is Canvas {
     typeof value.title === 'string' &&
     typeof value.rootId === 'string' &&
     (value.layout === 'mindmap' || value.layout === 'logic') &&
+    (value.editLock === undefined || EDIT_LOCKS.some((lock) => lock === value.editLock)) &&
     typeof value.updatedAt === 'number' &&
     Object.entries(nodes).every(([id, node]) => isNode(id, node)) &&
     isTree(nodes as Record<string, MindNode>, value.rootId) &&

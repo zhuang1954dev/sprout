@@ -1,3 +1,6 @@
+import { EDIT_LOCKS } from './model'
+import type { EditLock } from './model'
+
 /** 聚焦節點時的畫面移動：置中、超出畫面才移動（移到剛好看得到）、不移動 */
 export type FocusMove = 'center' | 'visible' | 'none'
 
@@ -30,6 +33,8 @@ export interface AnimationSettings {
   editFocus: EditFocus
   /** 換行自動編號 */
   autoNumber: AutoNumberSettings
+  /** 全域的「編輯時節點置中」；畫布自己的設定優先 */
+  editLock: EditLock
   updatedAt: number
 }
 
@@ -48,6 +53,7 @@ export const DEFAULT_ANIMATION: AnimationSettings = {
   editScalePercent: 100,
   editFocus: 'panel',
   autoNumber: { node: true, editPanel: true, note: true, relationLabel: true },
+  editLock: 'none',
   updatedAt: 0,
 }
 
@@ -64,7 +70,7 @@ export function clampEditScalePercent(value: number): number | undefined {
 }
 
 export type AnimationPatch = Partial<
-  Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs' | 'focusMove' | 'editScaleEnabled' | 'editScalePercent' | 'editFocus'
+  Pick<AnimationSettings, 'enabled' | 'delayMs' | 'durationMs' | 'focusMove' | 'editScaleEnabled' | 'editScalePercent' | 'editFocus' | 'editLock'
   >
 > & { autoNumber?: Partial<AutoNumberSettings> }
 
@@ -75,6 +81,7 @@ export function updateAnimation(settings: AnimationSettings, patch: AnimationPat
   if (patch.editScaleEnabled !== undefined) next.editScaleEnabled = patch.editScaleEnabled
   if (patch.focusMove !== undefined && FOCUS_MOVES.includes(patch.focusMove)) next.focusMove = patch.focusMove
   if (patch.editFocus !== undefined && EDIT_FOCUSES.includes(patch.editFocus)) next.editFocus = patch.editFocus
+  if (patch.editLock !== undefined && EDIT_LOCKS.includes(patch.editLock)) next.editLock = patch.editLock
   if (patch.autoNumber !== undefined) {
     const autoNumber = { ...settings.autoNumber }
     for (const editor of AUTO_NUMBER_EDITORS) {
@@ -102,7 +109,7 @@ export function updateAnimation(settings: AnimationSettings, patch: AnimationPat
 /** 驗證外部資料（雲端、本機）；欄位型別不對或超出範圍就回傳 undefined */
 export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, editFocus, autoNumber, updatedAt } = value as Record<
+  const { enabled, delayMs, durationMs, focusMove, editScaleEnabled, editScalePercent, editFocus, autoNumber, editLock, updatedAt } = value as Record<
     string,
     unknown
   >
@@ -114,6 +121,7 @@ export function parseAnimation(value: unknown): AnimationSettings | undefined {
   if (!inRange(editScalePercent, MIN_EDIT_SCALE_PERCENT, MAX_EDIT_SCALE_PERCENT)) return undefined
   if (!FOCUS_MOVES.some((m) => m === focusMove)) return undefined
   if (!EDIT_FOCUSES.some((f) => f === editFocus)) return undefined
+  if (!EDIT_LOCKS.some((lock) => lock === editLock)) return undefined
   if (typeof autoNumber !== 'object' || autoNumber === null) return undefined
   const flags = autoNumber as Record<string, unknown>
   if (!AUTO_NUMBER_EDITORS.every((editor) => typeof flags[editor] === 'boolean')) return undefined
@@ -125,6 +133,7 @@ export function parseAnimation(value: unknown): AnimationSettings | undefined {
     editScaleEnabled,
     editScalePercent,
     editFocus: editFocus as EditFocus,
+    editLock: editLock as EditLock,
     autoNumber: {
       node: flags.node as boolean,
       editPanel: flags.editPanel as boolean,
