@@ -96,6 +96,7 @@ export type ShortcutAction =
   | 'openNoteTypeMenu'
   | 'openModeMenu'
   | 'openPositionMenu'
+  | 'toggleFunctionBar'
   | 'toggleMaximized'
   | 'maximizePanel'
   | 'toggleMarkdown'
@@ -222,6 +223,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'openNoteTypeMenu', context: 'editing', category: 'text', label: '開啟備註類型選單', defaults: [] },
   { action: 'openModeMenu', context: 'editing', category: 'text', label: '開啟顯示模式選單', defaults: [] },
   { action: 'openPositionMenu', context: 'editing', category: 'text', label: '開啟面板位置選單', defaults: [] },
+  { action: 'toggleFunctionBar', context: 'editing', category: 'text', label: '顯示／隱藏功能列', defaults: [] },
   { action: 'toggleEditingNoteShown', context: 'editing', category: 'notes', label: '顯示／隱藏備註', defaults: [] },
   { action: 'editUndo', context: 'editing', category: 'general', label: '上一步', defaults: ['Mod+Z'] },
   { action: 'editRedo', context: 'editing', category: 'general', label: '下一步', defaults: ['Mod+Shift+Z'] },

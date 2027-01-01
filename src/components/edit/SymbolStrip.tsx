@@ -4,7 +4,7 @@ import { LATEX_CATEGORY_LABELS, LATEX_COMMANDS } from '../../core/latexCommands'
 import { inputEditor, registerEscapeLayer } from '../editorBridge'
 import { previewTextSize, renderFormula } from '../formula'
 
-/** 展開在底部那一列上方的公式符號：點一下插入到游標處，可以連續插入；電腦排成多列，手機排成一列左右滑動 */
+/** 展開的公式符號（電腦在功能列下方，手機在上方）：點一下插入到游標處，可以連續插入；電腦排成多列，手機排成一列左右滑動 */
 export function SymbolStrip({ category, onClose }: { category: LatexCategory; onClose: () => void }) {
   const close = useRef(onClose)
   useLayoutEffect(() => {
@@ -15,7 +15,7 @@ export function SymbolStrip({ category, onClose }: { category: LatexCategory; on
     <div
       role="group"
       aria-label={LATEX_CATEGORY_LABELS[category]}
-      className="flex max-h-40 flex-none flex-wrap gap-1.5 overflow-auto border-t border-t-line bg-tile px-2.5 py-2 mobile:flex-nowrap mobile:[scrollbar-width:none]"
+      className="flex max-h-40 flex-none flex-wrap gap-1.5 overflow-auto border-b border-b-line bg-tile px-2.5 py-2 mobile:flex-nowrap mobile:border-t mobile:border-b-0 mobile:border-t-line mobile:[scrollbar-width:none]"
     >
       {LATEX_COMMANDS.filter((command) => command.category === category).map((command) => (
         <button

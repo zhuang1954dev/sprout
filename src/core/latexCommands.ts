@@ -1,4 +1,4 @@
-/** 指令的類別，也是編輯面板底部那一列的按鈕 */
+/** 指令的類別，也是編輯面板功能列的按鈕 */
 export type LatexCategory = 'structure' | 'greek' | 'operator' | 'relation' | 'arrow' | 'font'
 
 /** 按鈕的順序 */

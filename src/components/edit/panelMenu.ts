@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { LatexCategory } from '../../core/latexCommands'
 
-/** 編輯面板可以展開的選項：標題列的顯示模式、位置，底部那一列的「轉為…」、備註類型、公式的符號；一次只展開一個 */
+/** 編輯面板可以展開的選項：標題列的顯示模式、位置，功能列的「轉為…」、備註類型、公式的符號；一次只展開一個 */
 export type PanelMenuKind = 'mode' | 'position' | 'convert' | 'noteType' | LatexCategory
 
 export interface PanelMenu {

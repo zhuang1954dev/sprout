@@ -25,7 +25,7 @@ interface Props {
 const inOtherInput = (target: EventTarget | null) =>
   isTextInput(target) && !(target as Element).closest('[data-panel="edit"], .mind-editor')
 
-/** 展開在編輯面板標題列下方或底部那一列上方的選項：佔用面板的高度，不蓋住內容；按鍵依「選單」情境，Esc 只收起選項 */
+/** 展開在編輯面板標題列下方或功能列上方的選項：佔用面板的高度，不蓋住內容；按鍵依「選單」情境，Esc 只收起選項 */
 export function OptionStrip({ label, groups, onClose, className = '' }: Props) {
   const strip = useRef<HTMLDivElement>(null)
   usePanelMenuKeys({

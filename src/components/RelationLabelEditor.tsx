@@ -86,7 +86,7 @@ export function RelationLabelEditor({ label, caret, at, onFinish }: Props) {
     if (ref.current) return attach(ref.current)
   }, [attach])
 
-  /** 編輯面板底部那一列依這裡的游標換內容，動作移到面板執行 */
+  /** 編輯面板功能列依這裡的游標換內容，動作移到面板執行 */
   useEffect(() => {
     const el = ref.current
     if (!el) return

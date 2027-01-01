@@ -68,7 +68,7 @@ export function DocumentEditor({ ref, store, session, doc, markedLine, onEdit, i
       onMove,
     })
   })
-  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  /** 編輯面板功能列的公式符號、「網址」與「下一格」使用 */
   const [assist] = useState(createAssistLink)
   const [actions] = useState(() => {
     const base = createActions(

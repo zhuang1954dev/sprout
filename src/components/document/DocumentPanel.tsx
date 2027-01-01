@@ -21,6 +21,7 @@ import { EditHeader } from '../edit/EditHeader'
 import { PanelButton } from '../edit/PanelButton'
 import { usePanelMenu } from '../edit/panelMenu'
 import { useEditPlace } from '../edit/useEditPlace'
+import { useFunctionBar } from '../edit/useFunctionBar'
 import { closeEscapeLayer } from '../editorBridge'
 import { SidePanel } from '../SidePanel'
 import { showToast } from '../toast'
@@ -157,6 +158,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
   }
 
   const disabled = mode === 'render'
+  const functionBar = useFunctionBar()
   const menu = usePanelMenu((kind) => {
     if (kind === 'mode' || kind === 'position') return true
     if (kind === 'convert') return place === 'selection' && !disabled
@@ -206,11 +208,26 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
           onMove={(direction) => store[direction]()}
           onCopy={copy}
           menu={menu}
+          functionBar={functionBar}
           onClose={close}
         />
       }
     >
       <div className="flex h-full flex-col">
+        <div data-panel-foot className="flex flex-none flex-col mobile:order-last">
+          <EditActionBar
+            place={place}
+            menu={menu}
+            saveImage={session.saveImage}
+            formula={formula}
+            sourceOnly={mode === 'source'}
+            disabled={disabled}
+            inUrl={inUrl}
+            linking={linking}
+            shown={functionBar.shown}
+            pinned={<PanelButton icon="copy" label="複製" title="複製整張 Markdown" onClick={copy} />}
+          />
+        </div>
         {problem && (
           <p role="alert" className="m-0 flex-none border-b border-b-line bg-danger-bg px-4 py-2.25 text-13 text-danger">
             {problem}
@@ -244,19 +261,6 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
               <DocumentPreview canvas={canvas} tags={currentFile(state).tags} markedId={markedId} loadImage={session.loadImage} />
             </div>
           )}
-        </div>
-        <div data-panel-foot className="flex flex-none flex-col">
-          <EditActionBar
-            place={place}
-            menu={menu}
-            saveImage={session.saveImage}
-            formula={formula}
-            sourceOnly={mode === 'source'}
-            disabled={disabled}
-            inUrl={inUrl}
-            linking={linking}
-            pinned={<PanelButton icon="copy" label="複製" title="複製整張 Markdown" onClick={copy} />}
-          />
         </div>
       </div>
     </SidePanel>

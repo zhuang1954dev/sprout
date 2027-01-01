@@ -86,7 +86,7 @@ export function NodeEditor({ node, box, store, loadImage, saveImage, caretPos, s
       moveEditing,
     ),
   )
-  /** 編輯面板底部那一列的公式符號、「網址」與「下一格」使用 */
+  /** 編輯面板功能列的公式符號、「網址」與「下一格」使用 */
   const [assist] = useState(createAssistLink)
   const [editor] = useState(() => ({ ...actions, ...assist.actions }))
   const nodeId = node.id

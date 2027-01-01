@@ -1,6 +1,7 @@
 import type { TextEdit } from '../core/latexInput'
 import type { EditKind } from '../core/editStep'
 import type { ContentEditorActions } from './contentEditor'
+import { isMobile } from './mobile'
 
 /** 可以輸入 LaTeX 的地方；位置都是在 text 中的位移 */
 export interface LatexTarget {
@@ -11,7 +12,7 @@ export interface LatexTarget {
   apply: (edit: TextEdit, kind: EditKind) => void
   /** 自動完成清單對齊的位置；start 為指令開頭 */
   anchor: (start: number, end: number) => DOMRect
-  /** 清單不可以蓋住的下緣（編輯面板底部那一列的上緣）；沒有時為畫面下緣 */
+  /** 清單不可以蓋住的下緣（手機編輯面板功能列的上緣）；沒有時為畫面下緣 */
   bottom?: () => number | undefined
 }
 
@@ -23,6 +24,6 @@ export function contentTarget(el: HTMLElement, actions: ContentEditorActions): L
     selection: actions.selection,
     apply: actions.applyEdit,
     anchor: actions.rectOf,
-    bottom: () => el.closest('[data-panel="edit"]')?.querySelector('[data-panel-foot]')?.getBoundingClientRect().top,
+    bottom: () => (isMobile() ? el.closest('[data-panel="edit"]')?.querySelector('[data-panel-foot]')?.getBoundingClientRect().top : undefined),
   }
 }
