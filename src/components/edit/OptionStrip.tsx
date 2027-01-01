@@ -1,17 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { registerEscapeLayer } from '../editorBridge'
-import { MARKED, MENU_ITEM, runMenuKey, usePanelMenuKeys } from '../page/menuKeys'
-import { isTextInput } from '../useShortcuts'
-
-export interface PanelOption {
-  label: string
-  /** 選項下方的小字 */
-  caption?: string
-  title?: string
-  /** 目前的選項；動作類的選項沒有 */
-  selected?: boolean
-  run: () => void
-}
+import { useRef } from 'react'
+import { MARKED, MENU_ITEM } from '../page/menuKeys'
+import type { PanelOption } from './useOptionKeys'
+import { useOptionKeys } from './useOptionKeys'
 
 interface Props {
   label: string
@@ -21,22 +11,10 @@ interface Props {
   className?: string
 }
 
-/** 編輯區與它所在的面板以外的輸入框（例如搜尋）不受展開的選項影響 */
-const inOtherInput = (target: EventTarget | null) =>
-  isTextInput(target) && !(target as Element).closest('[data-panel="edit"], .mind-editor')
-
-/** 展開在編輯面板標題列下方或功能列上方的選項：佔用面板的高度，不蓋住內容；按鍵依「選單」情境，Esc 只收起選項 */
+/** 展開在編輯面板標題列下方，或手機功能列上方的選項：佔用面板的高度，不蓋住內容；按鍵依「選單」情境，Esc 只收起選項 */
 export function OptionStrip({ label, groups, onClose, className = '' }: Props) {
   const strip = useRef<HTMLDivElement>(null)
-  usePanelMenuKeys({
-    accepts: (target) => !inOtherInput(target),
-    onKey: (action, e) => runMenuKey(strip.current, action, e.target),
-  })
-  const latest = useRef(onClose)
-  useLayoutEffect(() => {
-    latest.current = onClose
-  })
-  useEffect(() => registerEscapeLayer(() => latest.current()), [])
+  useOptionKeys(strip, onClose)
 
   const choose = (option: PanelOption) => {
     onClose()
