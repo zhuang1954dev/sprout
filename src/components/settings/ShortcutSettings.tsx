@@ -1,3 +1,4 @@
+import { isMobile } from '../mobile'
 import { Fragment, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { BindingCheck, ShortcutAction, ShortcutCategory, ShortcutContext } from '../../core/shortcuts'
@@ -99,7 +100,7 @@ export function ShortcutSettings({ categories, wrap }: Props) {
   return (
     <>
       {categories.map((category) => {
-        const actions = SHORTCUTS.filter((s) => s.category === category)
+        const actions = SHORTCUTS.filter((s) => s.category === category && !(s.desktopOnly && isMobile()))
         return (
           <Fragment key={category}>
             {wrap(

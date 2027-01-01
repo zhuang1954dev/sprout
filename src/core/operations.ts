@@ -2,7 +2,7 @@ import { removeDanglingRelations } from './relations'
 import { contentEquals, normalizeContent, textContent } from './content'
 import { createId } from './id'
 import { mergeStyle, parseNodeWidth } from './nodeStyle'
-import type { Canvas, Layout, MindFile, MindNode, NodeStyle, Segment } from './model'
+import type { Canvas, EditLock, Layout, MindFile, MindNode, NodeStyle, Segment } from './model'
 
 export interface AddResult {
   canvas: Canvas
@@ -260,6 +260,13 @@ export function renameFile(file: MindFile, title: string, now: number = Date.now
 export function setLayout(canvas: Canvas, layout: Layout, now: number = Date.now()): Canvas {
   if (canvas.layout === layout) return canvas
   return { ...canvas, layout, updatedAt: now }
+}
+
+/** 設定畫布的「編輯時節點置中」；undefined 為跟著全域設定 */
+export function setEditLock(canvas: Canvas, editLock: EditLock | undefined, now: number = Date.now()): Canvas {
+  if (canvas.editLock === editLock) return canvas
+  const { editLock: _before, ...rest } = canvas
+  return { ...rest, ...(editLock && { editLock }), updatedAt: now }
 }
 
 /** 套用樣式；值為 undefined 的欄位還原為預設 */

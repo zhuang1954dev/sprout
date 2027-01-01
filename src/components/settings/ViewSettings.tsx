@@ -1,3 +1,6 @@
+import { EDIT_LOCKS } from '../../core/model'
+import { EDIT_LOCK_OPTIONS } from '../editLockOptions'
+import { OptionCard } from '../page/OptionCard'
 import { useState } from 'react'
 import { NOTE_PANEL } from '../../core/features'
 import type { AutoNumberEditor, EditFocus, FocusMove } from '../../core/animation'
@@ -136,6 +139,21 @@ export function ViewSettings({ editWay, onOpenEditWay }: Props) {
         disabled={!settings.editScaleEnabled}
         onChange={(editScalePercent) => store.update({ editScalePercent })}
       />
+      <div className="border-t border-t-line px-4 py-3 mobile:hidden">
+        <div className="text-14">
+          編輯時節點置中 <span className="text-13 text-subtle">所有畫布；在畫布左下角改過的畫布除外</span>
+        </div>
+        <div role="radiogroup" aria-label="編輯時節點置中" className="mt-2 grid grid-cols-3 gap-2">
+          {EDIT_LOCKS.map((value) => (
+            <OptionCard
+              key={value}
+              {...EDIT_LOCK_OPTIONS[value]}
+              selected={settings.editLock === value}
+              onClick={() => store.update({ editLock: value })}
+            />
+          ))}
+        </div>
+      </div>
       <ChoiceRow
         label="進入編輯時的焦點"
         className="mobile:hidden"

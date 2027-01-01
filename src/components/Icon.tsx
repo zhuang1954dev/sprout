@@ -73,6 +73,8 @@ const PATHS = {
   codeBlock: 'M4 4h16v16H4z M10 9l-3 3 3 3 M14 9l3 3-3 3',
   map: 'M3 9h6v6H3z M15 3h6v6h-6z M15 15h6v6h-6z M9 12h3 M15 6h-3v12h3',
   search: 'M17 11a6 6 0 1 1-12 0a6 6 0 1 1 12 0 M15.5 15.5L20 20',
+  lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  unlock: 'M6 11h12v9H6z M8.5 11V7.5a3.5 3.5 0 0 1 6.8-1',
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
   chevronLeft: 'M15 6l-6 6 6 6',

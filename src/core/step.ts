@@ -11,7 +11,7 @@ export interface Change<T> {
 
 type Changes<T> = Record<string, Change<T>>
 
-type CanvasFields = Pick<Canvas, 'title' | 'layout' | 'rootId'>
+type CanvasFields = Pick<Canvas, 'title' | 'layout' | 'editLock' | 'rootId'>
 
 /** 畫布的改動：新增或刪除整張畫布（index 為在檔案中的位置），或畫布中有變動的項目 */
 export type CanvasChange =
@@ -57,12 +57,12 @@ function diffItems<T>(before: Record<string, T>, after: Record<string, T>): Chan
 
 const isEmpty = (record: object) => Object.keys(record).length === 0
 
-const fieldsOf = ({ title, layout, rootId }: Canvas): CanvasFields => ({ title, layout, rootId })
+const fieldsOf = ({ title, layout, editLock, rootId }: Canvas): CanvasFields => ({ title, layout, editLock, rootId })
 
 function diffCanvas(before: Canvas, after: Canvas): CanvasChange | null {
   const nodes = diffItems(before.nodes, after.nodes)
   const relations = diffItems(relationsOf(before), relationsOf(after))
-  const sameFields = before.title === after.title && before.layout === after.layout && before.rootId === after.rootId
+  const sameFields = before.title === after.title && before.layout === after.layout && before.editLock === after.editLock && before.rootId === after.rootId
   if (sameFields && isEmpty(nodes) && isEmpty(relations)) return null
   return {
     kind: 'items',
@@ -128,6 +128,8 @@ function applyCanvas(canvas: Canvas, change: CanvasChange & { kind: 'items' }, s
     nodes: applyItems(canvas.nodes, change.nodes, side, now),
     updatedAt: now,
   }
+  // 雲端不接受值為 undefined 的欄位
+  if (next.editLock === undefined) delete next.editLock
   if (!isEmpty(change.relations)) {
     next.relations = applyItems(relationsOf(canvas), change.relations, side, now)
     if (isEmpty(next.relations)) delete next.relations

@@ -4,7 +4,7 @@ import { collectTags, insertTrees } from '../core/clipboardTree'
 import { replaceTree } from '../core/replaceTree'
 import type { EditInfo } from '../core/editStep'
 import { createId } from '../core/id'
-import type { Canvas, Layout, MindFile, MindNode, NodeStyle, Relation, Segment, TagTypeStyle } from '../core/model'
+import type { Canvas, EditLock, Layout, MindFile, MindNode, NodeStyle, Relation, Segment, TagTypeStyle } from '../core/model'
 import type { CanvasTarget } from '../core/linkSyntax'
 import { canvasWithinLimit } from '../core/nodeLimit'
 import * as ops from '../core/operations'
@@ -188,6 +188,8 @@ export interface EditorStore {
   /** 編輯中切換備註展開：不要求已有備註；有改變才算一步，和內容的修改分開復原，仍在編輯中 */
   setEditingNoteShown(target: NoteTarget, shown: boolean): void
   setLayout(layout: Layout): void
+  /** 目前畫布的「編輯時節點置中」；undefined 為跟著全域設定 */
+  setEditLock(editLock: EditLock | undefined): void
   /** 套用樣式到選取節點；有預覽時以預覽前的狀態為基準，算一步；編輯中時仍在編輯中 */
   setStyle(patch: Partial<NodeStyle>): void
   /** 預覽選取節點的樣式：畫面立即更新，不新增復原紀錄（例如拖曳透明度滑桿時） */
@@ -962,6 +964,9 @@ export function createEditorStore(
     },
     setLayout(layout) {
       applyCanvasOutside(ops.setLayout(canvas(), layout))
+    },
+    setEditLock(editLock) {
+      applyCanvasOutside(ops.setEditLock(canvas(), editLock))
     },
     setStyle(patch) {
       if (previewBase) {
