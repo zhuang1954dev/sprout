@@ -10,6 +10,9 @@ Tasks are tracked in GitHub Issues; rules: [issue-workflow.md](.claude/skills/re
 - UX first: when planning, offering options or implementing, compare what the user actually experiences (number of taps, covered content, re-typing, whether mobile can do the same) before choosing.
 - "Same as now" or "simpler to implement" alone is never a reason to recommend something. E.g. whether switching canvas clears the search: compare the extra steps each way; don't recommend clearing because it clears today.
 - When keys conflict, the most recently opened layer wins: a key that could act in several places acts only in the last one opened; after it closes, the key goes back to the previous one. E.g. with a node selected and 「⋯」 open, arrow keys move inside 「⋯」 and only move between nodes after it closes. Esc likewise closes the most recently opened layer first, one layer per press. E.g. with the tag menu open during search, the first Esc closes the menu and keeps the keyword, the second ends the search.
+- When a feature can't be used in the current state, ask: can the user do something that makes it usable?
+  - Yes: keep the button, grey it out, and on press (shortcuts included) show a toast saying why and what to do. E.g. 「放大」 while the edit panel is beside the node: 「面板在節點旁邊時不能放大，請先按「編輯方式」換到其他位置」. A shortcut without a button only shows the toast.
+  - No: don't show it. E.g. 「放大」 on mobile, where the panel always fills the screen; 「圖片」 while editing a relation line, whose label can't store images.
 
 ## 技術選型
 
