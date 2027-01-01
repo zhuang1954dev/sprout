@@ -72,7 +72,7 @@ Finished example:
 - Use conventional commits. The subject must make sense alone; add a body when the code doesn't show why.
 - PR body: `## 改了什麼`, `## 為什麼`, `## 驗證` (including what is unverified), `## 請核對`, and `## 已知限制` if any. Don't copy what the linked issue already says.
 - Before committing, check the change fits the purpose of the current branch's PR; if not, use another branch.
-- Never push to `main`, force push or merge a PR yourself. Open a PR only when explicitly asked. Use only `gh api` (REST) for GitHub.
+- Never push to `main`, force push or merge a PR yourself. Open the PR automatically when the work is finished. Use only `gh api` (REST) for GitHub.
 - Always create repos as private.
 - Don't work on or mention `on-hold` issues; work on `watching` issues only when the user names them.
 - To find issues about a topic, search the title and full body of every open issue.
