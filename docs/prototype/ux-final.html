@@ -531,10 +531,24 @@ const MS=[['192. 手機：只有打字區','功能列貼著鍵盤，打字時拇
 ,['221. 手機：隱藏功能列','按標題列的「功能列」切換，記住上次的選擇',mob('原始碼',{hide:1})],['223. 手機：選取文字','超出的按鈕左右滑動',mob('',{q:'sel'})],['224. 手機：游標在備註裡','超出的按鈕左右滑動',mob('',{q:'note'})],['225. 手機：游標在公式裡','一列放得下全部按鈕',mob('',{q:'fx'})],['229. 手機：展開「轉為…」','在功能列上方展開，打字區讓出空間，不蓋住內容',mob('',{q:'sel',ex:`<div class="ex u">${exp('to')}</div>`})],['230. 手機：展開公式符號','在功能列上方展開一列，左右滑動；可以連續點，再按一次分類收起',mob('',{q:'fx',on:'希臘字母',ex:fsy('sym').replace('class="ex u sy"','class="ex u sy" style="flex-wrap:nowrap;overflow:hidden"')})]];
 B.insertAdjacentHTML('beforeend',DS.map(([c,u,h])=>cell(c,u,h,'')).join('')+`<div class="mob">${MS.map(([c,u,h])=>cell(c,u,h,'m')).join('')}</div>`);}
 </script><script>
+/** 編輯時節點置中：左下角的鎖定只影響目前的畫布，「設定」→「畫面」的影響所有畫布；兩邊不同時以畫布的設定為準 */
+{Object.assign(P,{lk:'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',ulk:'M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 6.800-1'});
+const LO=[['不鎖定','編輯時依「聚焦節點的畫面移動」'],['鎖定，結束後回到編輯前的畫面','編輯時節點在中央，結束後恢復原本的大小和位置'],['鎖定，結束後停在編輯時的畫面','編輯時節點在中央，結束後畫面不動']];
+const lkb=(h,on,o)=>h.replace(/(<span class="b cb nc">.*?節點置中<\/span>)/,`$1<span class="b i ${on?'on':''} ${o?'opn':''}" style="gap:2px;padding:0 6px">${k(on?'lk':'ulk')}${k(o?'down':'cu').replace('class="k"','class="k" style="width:13px;height:13px"')}</span>`).replace('left:348px;bottom:16px;width:380px','left:412px;bottom:16px;width:316px');
+const opt=(n,d,on)=>`<div style="padding:9px 12px;line-height:1.4;border-radius:9px;border:1.5px solid ${on?'var(--g);background:var(--soft);color:#2b44a8':'var(--line)'}"><div style="font-weight:600">${n}</div><div style="font-size:12.5px;color:var(--mut)">${d}</div></div>`;
+const menu=i=>`<div class="pan" style="left:16px;bottom:72px;width:380px;padding:12px;gap:8px"><div style="font-weight:700">編輯時節點置中 <span class="mu" style="font-weight:400;font-size:13px">只影響這個畫布</span></div>${[['跟著全域設定','目前的全域設定：不鎖定'],...LO].map(([n,d],j)=>opt(n,d,j===i)).join('')}</div>`;
+const set=sv().replace(/(縮放比例.*?100%<\/span><\/span><\/div>)/,`$1<div style="border-top:1px solid var(--line);padding:12px 16px"><div>編輯時節點置中 <span class="mu" style="font-size:13px">所有畫布；在畫布左下角改過的畫布除外</span></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${LO.map(([n,d],j)=>opt(n,d,j===0)).join('')}</div></div>`);
+const S=[['239. 左下角：鎖定的選單','「節點置中」右邊多一個鎖頭，按下後往上展開，點一項就套用並收起。沒改過的畫布跟著全域設定',lkb(base(),0,1)+map(600,350,1,'訪談')+menu(0)],
+['240. 鎖定後編輯「訪談」','鎖頭變成主色。進入編輯時，「訪談」移到面板以外空間的中央',lkb(base({ed:1}),1)+map(72,493,1,'訪談')+abar(372,250,'編輯')+panel('right:16px;top:74px;bottom:16px;width:440px','訪談',nodeA,nodeB)],
+['241. 結束編輯：回到編輯前的畫面','恢復編輯前的大小和位置',lkb(base(),1)+map(600,350,1,'訪談')+abar(900,110)],
+['242. 結束編輯：停在編輯時的畫面','面板關閉，畫面不動，「訪談」留在編輯時的位置',lkb(base(),1)+map(72,493,1,'訪談')+abar(372,250)],
+['243. 設定：編輯時節點置中','在「設定」→「畫面」，影響所有畫布；在左下角改過的畫布維持自己的設定',spg(0,set,'')]];
+B.insertAdjacentHTML('beforeend',S.map(([c,u,h])=>cell(c,u,h,'')).join(''));}
+</script><script>
 /** 分類：[名稱, 桌面的畫面編號, 手機的畫面編號]；編號沿用 ux.html，討論 issue 以編號引用 */
 const GROUPS=[
 ['畫布與節點動作',[124,2,10,11,24,125,126,127,178],[128,8,12,13,25,129,130,179]],
-['置中、縮放與點選節點',[79,80,81,161],[115,116,82,84]],
+['置中、縮放與點選節點',[239,240,241,242,243,79,80,81,161],[115,116,82,84]],
 ['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
 ['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
