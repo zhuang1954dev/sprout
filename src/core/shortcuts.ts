@@ -66,6 +66,7 @@ export type ShortcutAction =
   | 'renameFile'
   | 'renameCanvas'
   | 'centerNode'
+  | 'editLock'
   | 'newFile'
   | 'newCanvas'
   | 'importFile'
@@ -128,6 +129,8 @@ export interface ShortcutDefinition {
   category: ShortcutCategory
   label: string
   defaults: string[]
+  /** 手機沒有這個功能，快捷鍵設定不列出 */
+  desktopOnly?: boolean
 }
 
 /**
@@ -181,6 +184,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'toggleLayout', context: 'node', category: 'view', label: '切換心智圖／邏輯圖', defaults: [] },
   { action: 'centerView', context: 'node', category: 'view', label: '畫面置中', defaults: [] },
   { action: 'centerNode', context: 'node', category: 'view', label: '節點置中', defaults: [] },
+  { action: 'editLock', context: 'node', category: 'view', label: '編輯時節點置中', defaults: [], desktopOnly: true },
   { action: 'zoomIn', context: 'node', category: 'view', label: '放大', defaults: [] },
   { action: 'zoomOut', context: 'node', category: 'view', label: '縮小', defaults: [] },
   { action: 'tagFilter', context: 'node', category: 'view', label: '依標籤篩選', defaults: [] },

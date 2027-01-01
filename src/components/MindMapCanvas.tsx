@@ -75,6 +75,7 @@ import { RelationLabelEditor } from './RelationLabelEditor'
 import { RelationLabelPreview } from './RelationLabelPreview'
 import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
 import { useAnimation, useAnimationStore } from './animationContext'
+import { EditLockMenu } from './main/EditLockMenu'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
@@ -783,11 +784,15 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   // 畫布左側的面板開關時，畫布的左緣移動；停在編輯時的畫面要跟著平移，節點才留在原處
   const editingLeft = useRef<number | null>(null)
   useLayoutEffect(() => {
-    const left = containerRef.current!.getBoundingClientRect().left
-    const before = editingLeft.current
-    editingLeft.current = isEditing ? left : null
-    if (!isEditing && before !== null && before !== left && lock === 'stay') setViewport((v) => ({ ...v, x: v.x + before - left }))
+    if (isEditing) editingLeft.current = containerRef.current!.getBoundingClientRect().left
   })
+  useLayoutEffect(() => {
+    const before = editingLeft.current
+    if (isEditing || before === null) return
+    editingLeft.current = null
+    const left = containerRef.current!.getBoundingClientRect().left
+    if (lock === 'stay' && left !== before) setViewport((v) => ({ ...v, x: v.x + before - left }))
+  }, [isEditing, lock])
 
   /** 編輯面板旁邊的項目（畫布座標）：節點（含節點外的標籤），或關聯線的標籤；沒有標籤時為線上的一點 */
   const [measureLabel, labelSize] = useElementSize()
@@ -1833,6 +1838,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         ref={measureZoom}
         className="mind-controls absolute bottom-4 left-4 flex cursor-default items-center gap-0.5 rounded-xl border border-line bg-white p-1 shadow-panel mobile:hidden"
         onMouseDown={(e) => e.preventDefault()}
+        data-bar
       >
         <ActionButton icon="zoomOut" label="縮小" title={withKey('縮小', keys, 'zoomOut')} layout="icon" disabled={viewport.scale <= MIN_SCALE} onClick={() => zoomStep(1 / ZOOM_STEP)} />
         <span className="w-10 text-center text-14">{percent}%</span>
@@ -1840,6 +1846,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         <span className="mx-1 h-5.5 w-px flex-none bg-line" />
         <ActionButton icon="centerView" label="畫面置中" title={withKey('畫面置中', keys, 'centerView')} layout={size.width < NARROW_CANVAS ? 'icon' : 'tab'} onClick={center} />
         <ActionButton icon="centerNode" label="節點置中" title={withKey('節點置中', keys, 'centerNode')} layout={size.width < NARROW_CANVAS ? 'icon' : 'tab'} disabled={!selectedCenter} onClick={centerSelected} />
+        <EditLockMenu store={store} />
       </div>
       {(rootAway || selectedAway) && (
         <div className={`${aboveSlot} right-3 gap-0.5`} onMouseDown={(e) => e.preventDefault()}>

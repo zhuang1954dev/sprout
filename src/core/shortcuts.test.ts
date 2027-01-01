@@ -65,7 +65,7 @@ describe('快捷鍵', () => {
         '刪除節點',
         '確認目標',
       ],
-      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '畫面置中', '節點置中', '放大', '縮小', '依標籤篩選', '開啟／關閉 Markdown', '放大／縮回'],
+      view: ['選取上方節點', '選取下方節點', '選取左方節點', '選取右方節點', '搜尋', '切換心智圖／邏輯圖', '畫面置中', '節點置中', '編輯時節點置中', '放大', '縮小', '依標籤篩選', '開啟／關閉 Markdown', '放大／縮回'],
       notes: [
         '收合／展開',
         '全部展開／全部收合',
@@ -93,9 +93,9 @@ describe('快捷鍵', () => {
     })
   })
 
-  it('共 105 個動作，依情境分組', () => {
-    expect(SHORTCUTS).toHaveLength(105)
-    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(51)
+  it('共 106 個動作，依情境分組', () => {
+    expect(SHORTCUTS).toHaveLength(106)
+    expect(SHORTCUTS.filter((s) => s.context === 'node')).toHaveLength(52)
     expect(SHORTCUTS.filter((s) => s.context === 'editing')).toHaveLength(46)
     expect(SHORTCUTS.filter((s) => s.context === 'editMenu')).toHaveLength(3)
     expect(SHORTCUTS.filter((s) => s.context === 'completion')).toHaveLength(3)

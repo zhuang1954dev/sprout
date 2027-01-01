@@ -9,6 +9,8 @@ interface Props {
   /** bar：對齊所在那組按鈕的左緣；button：對齊按鈕，手機改為對齊畫面右緣 */
   align?: 'bar' | 'button'
   onClose: () => void
+  /** 在那組按鈕上方展開（畫面下方的按鈕） */
+  up?: boolean
   className?: string
   children: ReactNode
 }
@@ -18,7 +20,7 @@ const GAP = 10
 const MARGIN = 12
 
 /** 上方按鈕的選單：電腦與手機都在那組按鈕下方展開；點其他地方或按 Esc 關閉 */
-export function DropMenu({ label, anchor, align = 'bar', onClose, className = '', children }: Props) {
+export function DropMenu({ label, anchor, align = 'bar', up = false, onClose, className = '', children }: Props) {
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
   const panel = useRef<HTMLDivElement>(null)
   useOverlay({ close: onClose, shortcuts: NO_SHORTCUTS, menu: panel })
@@ -29,16 +31,14 @@ export function DropMenu({ label, anchor, align = 'bar', onClose, className = ''
       const bar = button?.closest('[data-bar]')?.getBoundingClientRect()
       if (!button || !bar) return
       const top = bar.bottom + GAP
-      setPosition({
-        top,
-        left: align === 'bar' ? bar.left : button.getBoundingClientRect().left,
-        maxHeight: `calc(var(--app-top, 0px) + var(--app-height, 100vh) - ${top + MARGIN}px)`,
-      })
+      const left = align === 'bar' ? bar.left : button.getBoundingClientRect().left
+      if (up) setPosition({ bottom: window.innerHeight - bar.top + GAP, left, maxHeight: bar.top - GAP - MARGIN })
+      else setPosition({ top, left, maxHeight: `calc(var(--app-top, 0px) + var(--app-height, 100vh) - ${top + MARGIN}px)` })
     }
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [anchor, align])
+  }, [anchor, align, up])
 
   return (
     <>
