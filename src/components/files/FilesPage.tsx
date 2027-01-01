@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../page/ConfirmDialog'
 import { FullPage } from '../page/FullPage'
 import { Popover } from '../page/Popover'
 import { PopoverItem } from '../page/PopoverItem'
+import { VersionInfo } from '../page/VersionInfo'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
 import { showToast } from '../toast'
 import { FileRows } from './FileRows'
@@ -263,6 +264,7 @@ function AccountButton({ items }: { items: AccountAction[] }) {
               }}
             />
           ))}
+          <VersionInfo />
         </Popover>
       )}
     </>

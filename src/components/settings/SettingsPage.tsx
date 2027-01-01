@@ -4,7 +4,6 @@ import type { EditWay } from '../../core/editWay'
 import type { SettingsGroup, SettingsSection } from '../../core/settingsSections'
 import { sectionAt, SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../../core/settingsSections'
 import { SHORTCUT_CATEGORIES } from '../../core/shortcuts'
-import { formatVersion } from '../../core/version'
 import { createSettingsPositionStorage } from '../../storage/settingsPosition'
 import { EditWayPage } from '../editWay/EditWayPage'
 import { FullPage } from '../page/FullPage'
@@ -14,7 +13,6 @@ import { ShortcutSettings } from './ShortcutSettings'
 import { ViewSettings } from './ViewSettings'
 
 const positionStorage = createSettingsPositionStorage()
-const VERSION = formatVersion(__COMMIT__, new Date(__BUILD_TIME__))
 /** 段落開頭離頂端這個距離以內，就算已經看到該段 */
 const REACHED = 24
 /** 捲動停止後才寫入上次看的段落 */
@@ -98,10 +96,7 @@ export function SettingsPage({ editWay, onEditWayChange, onBack }: Props) {
                 {section('palette', <PaletteSettings />)}
                 {section(
                   'noteTypes',
-                  <>
-                    <NoteTypeSettings />
-                    <p className="my-6.5 text-center text-13 text-subtle select-text">{VERSION}</p>
-                  </>,
+                  <NoteTypeSettings />,
                   'min-h-full',
                 )}
               </div>

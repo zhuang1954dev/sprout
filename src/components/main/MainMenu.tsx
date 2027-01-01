@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ActionButton } from '../page/ActionButton'
 import { PopoverItem } from '../page/PopoverItem'
+import { VersionInfo } from '../page/VersionInfo'
 import { useShortcutKeys, withKey } from '../shortcutKeys'
 import { DropMenu } from './DropMenu'
 
@@ -62,12 +63,13 @@ export function MainMenu({ account, accountActions, onCreateFile, onImport, onOp
                 onClick={() => setAccountOpen(!accountOpen)}
               />
             )}
+            <VersionInfo />
           </div>
           {accountOpen && (
             <div
               role="group"
               aria-label="帳號"
-              className="absolute bottom-0 left-[calc(100%+--spacing(1.5))] box-border w-38 rounded-xl border border-line bg-white p-1.5 shadow-panel mobile:top-[calc(100%+--spacing(1.5))] mobile:right-0 mobile:bottom-auto mobile:left-auto"
+              className="absolute bottom-8.75 left-[calc(100%+--spacing(1.5))] box-border w-38 rounded-xl border border-line bg-white p-1.5 shadow-panel mobile:top-[calc(100%+--spacing(1.5))] mobile:right-0 mobile:bottom-auto mobile:left-auto"
             >
               {accountActions.map(({ label, run }) => (
                 <PopoverItem key={label} label={label} onClick={then(run)} />
