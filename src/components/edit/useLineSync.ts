@@ -29,7 +29,7 @@ const bandOf = (anchors: Anchor[], line: number): Band => {
 export function useLineSync({ text, resultAnchors, content }: Options) {
   const [source, sourceRef] = useState<HTMLDivElement | null>(null)
   const [result, resultRef] = useState<HTMLDivElement | null>(null)
-  const [bands, setBands] = useState<{ source: Band; result: Band } | null>(null)
+  const [bands, setBands] = useState<{ source: Band; result: Band | null } | null>(null)
   /** 目前捲到第幾行（可含小數） */
   const position = useRef(0)
   /** 由同步設定的捲動位置，收到它的 scroll 事件時不再反向同步 */
@@ -77,7 +77,8 @@ export function useLineSync({ text, resultAnchors, content }: Options) {
         const theirs = bandOf(to, line)
         scrollTo(resultPane, theirs.top - (mine.top - sourcePane.scrollTop))
         position.current = lineAt(from, sourcePane.scrollTop)
-        setBands({ source: mine, result: theirs })
+        // 結果中沒有對應內容的行（空行）不標示
+        setBands({ source: mine, result: to.some((anchor) => anchor.line === line) ? theirs : null })
         return true
       },
     }

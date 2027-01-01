@@ -6,6 +6,12 @@ import { ZERO_WIDTH_SPACE } from './contentDom'
 /** 把畫面座標換成捲動區內容的高度 */
 const offsetIn = (scroller: HTMLElement) => scroller.scrollTop - scroller.getBoundingClientRect().top
 
+/** 文字範圍只有字的高度，上下補成整個行高 */
+function lineBox(rect: DOMRect, element: Element): { top: number; bottom: number } {
+  const extra = Math.max(0, parseFloat(getComputedStyle(element).lineHeight) - rect.height) / 2 || 0
+  return { top: rect.top - extra, bottom: rect.bottom + extra }
+}
+
 /** 編輯區各行開頭的範圍：內容為文字節點、換行元素與圖片 */
 export function lineStarts(editor: HTMLElement): Range[] {
   const at = (node: Node, offset: number) => {
@@ -36,6 +42,8 @@ export function lineStarts(editor: HTMLElement): Range[] {
     }
   }
   editor.childNodes.forEach(walk)
+  // 結尾的單一換行是瀏覽器補的佔位，不是一行（同 contentFromDom）
+  if (editor.lastChild instanceof Text && editor.lastChild.data.endsWith('\n')) starts.pop()
   return starts
 }
 
@@ -63,9 +71,8 @@ export function editorAnchors(scroller: HTMLElement, editor: HTMLElement): Ancho
     const next = starts[line + 1]
     if (next) range.setEnd(next.startContainer, next.startOffset)
     else range.setEnd(editor, editor.childNodes.length)
-    const rects = [...range.getClientRects()].filter((rect) => rect.height > 0)
+    const rects = [...range.getClientRects()].filter((rect) => rect.height > 0).map((rect) => lineBox(rect, editor))
     const top = rects.length ? Math.min(...rects.map((rect) => rect.top)) : previousBottom
-    // 最後的換行也有範圍在下一行，取下一行開頭之前的部分
     const bottom = rects.length ? Math.max(...rects.map((rect) => rect.bottom)) : top
     previousBottom = bottom
     return { line, top: top + offset, bottom: bottom + offset }
@@ -116,7 +123,9 @@ function groupAnchors(scroller: HTMLElement, root: Element, content: Segment[], 
   const offset = offsetIn(scroller)
   return pieceRects(root, content, note).flatMap(({ line, rect }) => {
     const source = sources[filled.indexOf(line)]
-    return source === undefined ? [] : [{ line: source, top: rect.top + offset, bottom: rect.bottom + offset }]
+    if (source === undefined) return []
+    const box = lineBox(rect, root)
+    return [{ line: source, top: box.top + offset, bottom: box.bottom + offset }]
   })
 }
 
