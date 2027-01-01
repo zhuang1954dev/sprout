@@ -1,3 +1,4 @@
+import { largestFreeArea, resolveEditLock } from '../core/editLock'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, Dispatch, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
@@ -73,7 +74,7 @@ import { NodeEditor } from './NodeEditor'
 import { RelationLabelEditor } from './RelationLabelEditor'
 import { RelationLabelPreview } from './RelationLabelPreview'
 import { borderOf, FONT_FAMILY, fontSizeOf, framePadding, lineHeightOf, measureNoteBox, nodeFrame, noteBoxClass, noteBoxStyle } from './nodeAppearance'
-import { useAnimationStore } from './animationContext'
+import { useAnimation, useAnimationStore } from './animationContext'
 import { useNoteTypes } from './noteTypeContext'
 import type { NoteTarget } from '../core/note'
 import { resolveNoteStyle } from '../core/note'
@@ -244,11 +245,13 @@ interface Props {
   beside?: BesidePanel
   /** 編輯面板在編輯的項目旁邊：項目顯示結果，只在面板打字 */
   editBeside?: BesideEdit
+  /** 浮動的編輯面板在視窗中的範圍；鎖定置中時避開它 */
+  editCover?: Rect
   /** 貼標籤時顯示在選取的節點上的輸入框 */
   tagInput?: ReactNode
 }
 
-export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, searchSources, onSearchChange, beside, editBeside, tagInput }: Props) {
+export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, onViewChange, initialView, actions, panelOpen, search, searchSources, onSearchChange, beside, editBeside, editCover, tagInput }: Props) {
   const state = useEditorState(store)
   const canvas = currentCanvas(state)
   const { tags: fileTags, tagTypes, defaultTagType } = currentFile(state)
@@ -264,6 +267,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   )
   const noteTypes = useNoteTypes()
   const animationStore = useAnimationStore()
+  const { editLock: globalLock } = useAnimation()
+  /** 這個畫布實際套用的「編輯時節點置中」；手機的面板佔滿畫面，不套用 */
+  const lock = isMobile() ? 'none' : resolveEditLock(canvas.editLock, globalLock)
   /** session：每次進入編輯遞增，同一個節點重新進入編輯時也重建編輯器 */
   const [editPos, setEditPos] = useState<{ id: string; pos: ContentPos | null; session: number } | null>(null)
   const editKey = editPos && editPos.id === state.editingId ? `${editPos.id}:${editPos.session}` : state.editingId
@@ -731,7 +737,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
   const controlsReserve = isMobile() ? 0 : DESKTOP_BOTTOM_RESERVE
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
-  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean } | { restore: Viewport } | { besideOnly: true } | null>(null)
+  const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean; locked?: { scale: boolean; cover?: Rect } } | { restore: Viewport } | { besideOnly: true } | null>(null)
 
   // 進入編輯時記下縮放與位置；換成編輯其他項目時不變，全部編輯完後恢復
   const isEditing = session !== null
@@ -748,7 +754,8 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   useLayoutEffect(() => {
     if (isEditing) arrivingRef.current = movingToRef.current
   }, [isEditing])
-  const returning = wasEditing && !isEditing ? viewBefore : null
+  const staying = wasEditing && !isEditing && lock === 'stay'
+  const returning = wasEditing && !isEditing && !staying ? viewBefore : null
   useEffect(() => {
     if (!returnedTo) return
     const timer = window.setTimeout(() => setReturnedTo(null), RETURN_SETTLE_MS)
@@ -763,14 +770,24 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
   const [centeredKey, setCenteredKey] = useState<string | null | undefined>(undefined)
   if (size.width > 0 && currentKey !== centeredKey) {
     setCenteredKey(currentKey)
-    const settled = returning !== null || (!isEditing && returnedTo !== null && returnedTo.id === currentId)
+    const settled = staying || returning !== null || (!isEditing && returnedTo !== null && returnedTo.id === currentId)
     if (!settled && currentBox && centeredKey !== undefined && !(search.open && currentId === currentHit?.id)) setCenterRequest({ box: currentBox, visible, selecting: !editingId, editing: !!editingId })
   }
 
+  if (staying) setReturnedTo({ id: currentId })
   if (returning) {
     setReturnedTo({ id: currentId })
     setCenterRequest({ restore: returning })
   }
+
+  // 畫布左側的面板開關時，畫布的左緣移動；停在編輯時的畫面要跟著平移，節點才留在原處
+  const editingLeft = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const left = containerRef.current!.getBoundingClientRect().left
+    const before = editingLeft.current
+    editingLeft.current = isEditing ? left : null
+    if (!isEditing && before !== null && before !== left && lock === 'stay') setViewport((v) => ({ ...v, x: v.x + before - left }))
+  })
 
   /** 編輯面板旁邊的項目（畫布座標）：節點（含節點外的標籤），或關聯線的標籤；沒有標籤時為線上的一點 */
   const [measureLabel, labelSize] = useElementSize()
@@ -802,6 +819,21 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     // 進入節點的編輯時，和「畫面移動」一起處理
     if (besideKey && currentKey === centeredKey) setCenterRequest({ besideOnly: true })
   }
+  /** 鎖定時置中的項目：編輯中的節點，或關聯線的標籤 */
+  const lockedId = lock !== 'none' && session ? (editingId ?? labelEditId) : null
+  const lockedAt = lockedId ? positionOf(lockedId) : undefined
+  const lockedBox: Rect | undefined = lockedId ? (boxes[lockedId] ?? (lockedAt && { ...lockedAt, width: 0, height: 0 })) : undefined
+  // 換項目、畫布大小或版面改變、面板改成浮動時重新置中；打字讓節點變大時不重新置中
+  const lockKey =
+    lockedBox && size.width > 0 ? `${session!.id}:${lockedId}:${size.width}x${size.height}:${bottomInset}:${canvas.layout}:${editCover ? 'floating' : ''}` : null
+  const [lockState, setLockState] = useState<{ key: string | null; session: string | null }>({ key: null, session: null })
+  if (size.width > 0 && lockKey !== lockState.key) {
+    setLockState({ key: lockKey, session: session?.id ?? null })
+    // 編輯中才改成鎖定時只置中，不改變縮放
+    const toggled = lockState.key === null && lockState.session === session?.id
+    if (lockedBox) setCenterRequest({ box: lockedBox, visible, selecting: false, editing: true, locked: { scale: !!editingId && !toggled, cover: editCover } })
+  } else if (size.width > 0 && lockState.session !== (session?.id ?? null)) setLockState({ key: lockKey, session: session?.id ?? null })
+
   // 打字後項目變大或移動時；自己移動過畫布後不再跟著移動
   const grownKey = editAnchor && viewBefore ? `${editAnchor.x}:${editAnchor.y}:${editAnchor.width}:${editAnchor.height}` : null
   const grownFor = useRef<string | null>(null)
@@ -861,6 +893,16 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
       const focused = (): Viewport => {
         if ('restore' in centerRequest) return arrivingRef.current ?? centerRequest.restore
         if ('besideOnly' in centerRequest) return from
+        const zoom = motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined
+        const { locked } = centerRequest
+        if (locked) {
+          const origin = containerRef.current!.getBoundingClientRect()
+          const cover = locked.cover && { ...locked.cover, x: locked.cover.x - origin.left, y: locked.cover.y - origin.top }
+          const area = largestFreeArea(centerRequest.visible, cover)
+          const zoomed = focusViewport(from, centerRequest.box, area, { move: 'none', margin: 0, scale: locked.scale ? zoom : undefined })
+          const centered = centerAt(zoomed, centerRequest.box, area)
+          return { ...centered, x: centered.x + area.x, y: centered.y + area.y }
+        }
         const move = centerRequest.move ?? motion.focusMove
         return focusViewport(from, centerRequest.box, centerRequest.visible, {
           move,
@@ -868,7 +910,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           top: move === 'visible' || isMobile() || centerRequest.belowBars ? topReserve : 0,
           bottom: controlsReserve,
           margin: VISIBLE_MARGIN,
-          scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
+          scale: centerRequest.editing ? zoom : undefined,
         })
       }
       const base = focused()

@@ -656,6 +656,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
                 onSearchChange={setSearch}
                 beside={beside}
                 editBeside={editBeside}
+                editCover={panelShown && !isMobile() && !placing ? (floatingRect ?? undefined) : undefined}
                 tagInput={tagOnNode ? <NodeTagInput picker={tagPicker} /> : undefined}
               />
             </main>
