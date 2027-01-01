@@ -109,6 +109,8 @@ const VISIBLE_MARGIN = 16
 const CONTROLS_RESERVE = 56
 /** 上方固定按鈕蓋住畫布的高度；手機有兩列 */
 const TOP_RESERVE = { desktop: 74, mobile: 128 }
+/** 電腦下方的縮放按鈕與輸入框蓋住畫布的高度；手機見 MOBILE_BOTTOM_RESERVE */
+const DESKTOP_BOTTOM_RESERVE = 74
 /** 按一下縮小／放大的倍率 */
 const ZOOM_STEP = 1.25
 const LONG_PRESS_MS = 400
@@ -725,8 +727,9 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     if (session && !(e.target as Element).closest('.mind-editor, input, textarea, [contenteditable="true"]')) e.preventDefault()
   }
 
-  /** 可見區域：扣掉手機底部的動作列、面板與鍵盤 */
+  /** 可見區域：扣掉手機底部的動作列、面板與鍵盤；電腦下方的按鈕只在移到看得到時扣掉（controlsReserve），置中以整個畫面為準 */
   const bottomReserve = isMobile() ? Math.max(MOBILE_BOTTOM_RESERVE, bottomInset) : bottomInset
+  const controlsReserve = isMobile() ? 0 : DESKTOP_BOTTOM_RESERVE
   const visible: ViewSize = { width: size.width, height: Math.max(0, size.height - bottomReserve) }
   const [centerRequest, setCenterRequest] = useState<{ box: Rect; visible: ViewSize; selecting: boolean; editing: boolean; move?: FocusViewMove; belowBars?: boolean } | { restore: Viewport } | { besideOnly: true } | null>(null)
 
@@ -863,6 +866,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
           move,
           // 置中以整個畫面為準；上方空間較少時（手機、結果清單展開）與只移到看得到時，避開上方的按鈕
           top: move === 'visible' || isMobile() || centerRequest.belowBars ? topReserve : 0,
+          bottom: controlsReserve,
           margin: VISIBLE_MARGIN,
           scale: centerRequest.editing && motion.editScaleEnabled ? motion.editScalePercent / 100 : undefined,
         })
@@ -892,7 +896,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
         run()
       }, wait)
     } else run()
-  }, [centerRequest, stopAnimation, animationStore, topReserve])
+  }, [centerRequest, stopAnimation, animationStore, topReserve, controlsReserve])
 
   // 切換版面後畫面回到中心主題；編輯中時讓編輯的項目留在畫面內
   const [shownLayout, setShownLayout] = useState(canvas.layout)
@@ -905,7 +909,7 @@ export function MindMapCanvas({ store, loadImage, saveImage, bottomInset = 0, on
     const editingBox = editingAt && { width: 0, height: 0, ...editingAt }
     setViewport((v) => {
       const centered = { x: size.width / 2, y: size.height / 2, scale: editingBox ? v.scale : 1 }
-      return editingBox ? ensureVisible(centered, editingBox, visible, VISIBLE_MARGIN, topReserve) : centered
+      return editingBox ? ensureVisible(centered, editingBox, visible, VISIBLE_MARGIN, topReserve, controlsReserve) : centered
     })
   }
   useEffect(() => stopAnimation, [canvas.layout, stopAnimation])

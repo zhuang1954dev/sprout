@@ -204,6 +204,20 @@ describe('focusViewport', () => {
     expect(focusViewport(v, outside, size, { move: 'visible', margin })).toEqual({ x: 200, y: 60, scale: 1 })
   })
 
+  it('visible：下方有按鈕時，移到按鈕上方留出邊距', () => {
+    expect(focusViewport(v, outside, size, { move: 'visible', margin, bottom: 50 })).toEqual({ x: 200, y: 10, scale: 1 })
+  })
+
+  it('visible：上下都有按鈕而放不下時，以節點上緣為準', () => {
+    const tall = { x: 0, y: 200, width: 100, height: 250 }
+    const next = focusViewport(v, tall, size, { move: 'visible', margin, top: 40, bottom: 50 })
+    expect(toScreen(next, { x: 0, y: 200 }).y).toBe(60)
+  })
+
+  it('center：不受下方按鈕影響', () => {
+    expect(focusViewport(v, inside, size, { move: 'center', margin, bottom: 50 })).toEqual(focusViewport(v, inside, size, { move: 'center', margin }))
+  })
+
   it('none：超出畫面也不平移', () => {
     expect(focusViewport(v, outside, size, { move: 'none', margin })).toBe(v)
   })
