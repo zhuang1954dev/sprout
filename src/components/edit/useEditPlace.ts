@@ -15,10 +15,13 @@ interface EditSpot {
 
 const sameSpot = (a: EditSpot, b: EditSpot) => a.place === b.place && a.inUrl === b.inUrl && a.formula?.start === b.formula?.start && a.formula?.source === b.formula?.source
 
-/** 最後輸入的編輯器（節點、關聯線的輸入框或面板）正在做的事，跟著游標與內容更新 */
-export function useEditPlace(): EditSpot {
-  const [spot, setSpot] = useState<EditSpot>({ place: 'typing', formula: null, inUrl: false })
+const TYPING: EditSpot = { place: 'typing', formula: null, inUrl: false }
+
+/** 最後輸入的編輯器（節點、關聯線的輸入框或面板）正在做的事，跟著游標與內容更新；active 為 false 時不追蹤 */
+export function useEditPlace(active = true): EditSpot {
+  const [spot, setSpot] = useState<EditSpot>(TYPING)
   useEffect(() => {
+    if (!active) return
     const read = () => {
       const editor = inputEditor()
       if (!editor?.text || !editor.selection) return
@@ -36,6 +39,6 @@ export function useEditPlace(): EditSpot {
       document.removeEventListener('selectionchange', read)
       unsubscribe()
     }
-  }, [])
-  return spot
+  }, [active])
+  return active ? spot : TYPING
 }

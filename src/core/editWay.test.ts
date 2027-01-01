@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeEditWay, rememberedWay, resolveEditWay } from './editWay'
+import { describeEditWay, focusLock, rememberedWay, resolveEditWay } from './editWay'
 
 describe('editWay', () => {
   it('沒有選過時，電腦在右側、打字區在左結果在右，手機只有打字區', () => {
@@ -26,9 +26,26 @@ describe('editWay', () => {
     expect(resolveEditWay(rememberedWay({ mode: 'stacked' }, { mode: 'render' }, false), false).mode).toBe('render')
   })
 
+  it('面板在節點旁邊時只有打字區，換到其他位置後內容不變', () => {
+    const beside = rememberedWay({ position: 'right', mode: 'sideBySide' }, { position: 'nodeRight' }, false)
+    expect(resolveEditWay(beside, false)).toEqual({ position: 'nodeRight', mode: 'source' })
+    expect(resolveEditWay(rememberedWay(beside, { position: 'floating' }, false), false)).toEqual({ position: 'floating', mode: 'source' })
+  })
+
+  it('手機不使用節點旁邊的位置', () => {
+    expect(resolveEditWay({ position: 'nodeRight', mode: 'stacked' }, true)).toEqual({ position: 'right', mode: 'stacked' })
+  })
+
+  it('只有一邊可以打字時，焦點固定在那一邊', () => {
+    expect(focusLock({ position: 'nodeBelow', mode: 'source' })?.side).toBe('panel')
+    expect(focusLock({ position: 'right', mode: 'render' })?.side).toBe('node')
+    expect(focusLock({ position: 'right', mode: 'source' })).toBeNull()
+  })
+
   it('一行摘要：電腦寫位置與排列，手機只寫排列', () => {
     expect(describeEditWay({ position: 'right', mode: 'sideBySide' }, false)).toBe('面板在畫面右側，打字區在左')
     expect(describeEditWay({ position: 'floating', mode: 'render' }, false)).toBe('面板可以拖到任何位置，只有結果')
+    expect(describeEditWay({ position: 'nodeRight', mode: 'source' }, false)).toBe('面板在節點右邊')
     expect(describeEditWay({ position: 'right', mode: 'stacked' }, true)).toBe('打字區在上，結果在下')
   })
 })

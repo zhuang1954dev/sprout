@@ -1,5 +1,5 @@
 import type { EditWay } from '../core/editWay'
-import { DESKTOP_MODES, PANEL_POSITIONS } from '../core/editWay'
+import { BESIDE_SIDES, DESKTOP_MODES, PANEL_POSITIONS } from '../core/editWay'
 
 /** 編輯節點（含關聯線）與整張心智圖的 Markdown 分開記住 */
 export type EditWayTarget = 'item' | 'document'
@@ -15,7 +15,7 @@ export interface EditWayStorage {
 /** 各欄位分開檢查，不正確的欄位視為沒有選過 */
 function parse(text: string | null): Partial<EditWay> {
   const value = (JSON.parse(text ?? 'null') ?? {}) as Partial<Record<keyof EditWay, unknown>>
-  const position = PANEL_POSITIONS.find((item) => item.position === value.position)?.position
+  const position = [...BESIDE_SIDES, ...PANEL_POSITIONS].find((item) => item.position === value.position)?.position
   const mode = DESKTOP_MODES.find((item) => item === value.mode)
   return { ...(position && { position }), ...(mode && { mode }) }
 }

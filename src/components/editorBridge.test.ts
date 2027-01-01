@@ -4,6 +4,7 @@ import {
   commitEditing,
   currentDraft,
   focusEditor,
+  focusEditing,
   focusPanelOnStart,
   indentEditing,
   publishDraft,
@@ -145,6 +146,18 @@ describe('編輯面板與節點', () => {
     expect(panel.focusAt).toHaveBeenCalledWith(1, 1)
     offPanel()
     offNode()
+  })
+
+  it('focusEditing：節點只顯示結果時，焦點改到面板的相同位置', () => {
+    const editor = { commit: vi.fn(), indent: vi.fn(), focus: vi.fn() }
+    const unregister = registerEditor(editor)
+    const panel = target([0, 0])
+    const offs = [registerFocusTarget('node', { ...target([2, 2]), passive: () => true }), registerFocusTarget('panel', panel)]
+    focusEditing()
+    expect(editor.focus).not.toHaveBeenCalled()
+    expect(panel.focusAt).toHaveBeenCalledWith(2, 2)
+    offs.forEach((off) => off())
+    unregister()
   })
 
   it('labelEditor：動作在編輯面板的相同位置執行；面板沒有輸入區時不動作', () => {

@@ -87,6 +87,8 @@ export type ShortcutAction =
   | 'showRender'
   | 'showSideBySide'
   | 'showStacked'
+  | 'editBesideRight'
+  | 'editBesideBelow'
   | 'dockEditRight'
   | 'dockEditLeft'
   | 'dockEditBottom'
@@ -213,6 +215,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: 'showRender', context: 'editing', category: 'text', label: '顯示渲染結果', defaults: [] },
   { action: 'showSideBySide', context: 'editing', category: 'text', label: '左右顯示原始碼與渲染結果', defaults: [] },
   { action: 'showStacked', context: 'editing', category: 'text', label: '上下顯示原始碼與渲染結果', defaults: [] },
+  { action: 'editBesideRight', context: 'editing', category: 'text', label: '編輯面板在節點右邊', defaults: [] },
+  { action: 'editBesideBelow', context: 'editing', category: 'text', label: '編輯面板在節點下方', defaults: [] },
   { action: 'dockEditRight', context: 'editing', category: 'text', label: '編輯面板固定在右側', defaults: [] },
   { action: 'dockEditLeft', context: 'editing', category: 'text', label: '編輯面板固定在左側', defaults: [] },
   { action: 'dockEditBottom', context: 'editing', category: 'text', label: '編輯面板固定在下方', defaults: [] },

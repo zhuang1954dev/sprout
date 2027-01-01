@@ -1,10 +1,13 @@
 const KEY = 'sprout-edit-panel-dock'
 
-export interface FloatingRect {
-  x: number
-  y: number
+export interface PanelSize {
   width: number
   height: number
+}
+
+export interface FloatingRect extends PanelSize {
+  x: number
+  y: number
 }
 
 /** 編輯面板在各位置的大小（浮動時含所在的地方）；null 時使用預設；固定在右側時沿用右側欄寬度（見 sideWidth） */
@@ -12,6 +15,8 @@ export interface EditPanelDock {
   leftWidth: number | null
   bottomHeight: number | null
   floating: FloatingRect | null
+  nodeRight: PanelSize | null
+  nodeBelow: PanelSize | null
 }
 
 /** 記住這台裝置上次的編輯面板大小（不跨裝置同步） */
@@ -23,9 +28,15 @@ export interface EditPanelDockStorage {
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isSize = (value: unknown): value is number => isNumber(value) && value > 0
 
+function parseSize(value: unknown): PanelSize | null {
+  const { width, height } = (value ?? {}) as Partial<Record<keyof PanelSize, unknown>>
+  return isSize(width) && isSize(height) ? { width, height } : null
+}
+
 function parseRect(value: unknown): FloatingRect | null {
-  const { x, y, width, height } = (value ?? {}) as Partial<Record<keyof FloatingRect, unknown>>
-  return isNumber(x) && isNumber(y) && isSize(width) && isSize(height) ? { x, y, width, height } : null
+  const { x, y } = (value ?? {}) as Partial<Record<keyof FloatingRect, unknown>>
+  const size = parseSize(value)
+  return size && isNumber(x) && isNumber(y) ? { x, y, ...size } : null
 }
 
 /** 各欄位分開檢查，不正確的欄位使用預設 */
@@ -35,6 +46,8 @@ function parse(text: string | null): EditPanelDock {
     leftWidth: isSize(value.leftWidth) ? value.leftWidth : null,
     bottomHeight: isSize(value.bottomHeight) ? value.bottomHeight : null,
     floating: parseRect(value.floating),
+    nodeRight: parseSize(value.nodeRight),
+    nodeBelow: parseSize(value.nodeBelow),
   }
 }
 

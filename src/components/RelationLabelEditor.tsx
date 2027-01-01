@@ -7,7 +7,7 @@ import { useAnimationStore } from './animationContext'
 import { useShortcutStore } from './shortcutKeys'
 import type { Edit } from './editTracker'
 import { createEditTracker, listenEdits } from './editTracker'
-import { currentDraft, escapeEditing, focusEditor, labelEditor, moveEditing, publishDraft, subscribeDraft, subscribeRestore } from './editorBridge'
+import { currentDraft, escapeEditing, focusEditor, labelEditor, moveEditing, publishDraft, subscribeDraft, subscribeRestore, typingInPanel } from './editorBridge'
 import type { InputEditor } from './editorBridge'
 import { runSourceAction } from './edit/sourceActions'
 import { contentEquals, normalizeContent, textContent } from '../core/content'
@@ -72,10 +72,12 @@ export function RelationLabelEditor({ label, caret, at, onFinish }: Props) {
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    resize()
+    // 編輯中從「面板在標籤旁邊」換過來時，游標留在面板
+    if (typingInPanel()) return
     el.focus()
     const start = startCaret.current ?? el.value.length
     el.setSelectionRange(start, start)
-    resize()
   }, [])
 
   const [self] = useState(() => ({}))

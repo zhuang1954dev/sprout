@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { EditWay, PanelMode, PanelPosition } from '../../core/editWay'
+import { isBeside } from '../../core/editWay'
 import { PANEL_BUTTON } from '../edit/PanelButton'
 import { splitClass } from '../edit/panelSplit'
 import { Icon } from '../Icon'
@@ -23,9 +24,9 @@ function Scaled({ width, height, scale, children }: { width: number; height: num
   )
 }
 
-function Button({ icon, label, on, arrow }: { icon: IconName; label?: string; on?: boolean; arrow?: boolean }) {
+function Button({ icon, label, on, arrow, off }: { icon: IconName; label?: string; on?: boolean; arrow?: boolean; off?: boolean }) {
   return (
-    <span className={`${PANEL_BUTTON} ${on ? 'bg-accent-soft text-accent-strong' : ''}`}>
+    <span className={`${PANEL_BUTTON} ${on ? 'bg-accent-soft text-accent-strong' : off ? 'text-faint' : ''}`}>
       <Icon name={icon} size={16} />
       {label && (
         <span className="flex items-center gap-0.5">
@@ -56,6 +57,14 @@ const SOURCE = (
   </>
 )
 
+const RESULT = (
+  <>
+    <b>重點</b>：單手
+    <br />
+    五位使用者
+  </>
+)
+
 /** 面板的內容：打字區與結果 */
 function Body({ mode }: { mode: PanelMode }) {
   const split = splitClass(mode)
@@ -69,9 +78,7 @@ function Body({ mode }: { mode: PanelMode }) {
       )}
       {mode !== 'source' && (
         <span className={`block min-w-0 flex-1 px-4 py-3 leading-6 mobile:text-16 ${split.result}`}>
-          <b>重點</b>：單手
-          <br />
-          五位使用者
+          {RESULT}
         </span>
       )}
     </span>
@@ -82,7 +89,7 @@ function Body({ mode }: { mode: PanelMode }) {
 const ONE_ROW = 600
 
 /** 電腦的編輯面板 */
-function PanelSample({ box, mode }: { box: Box; mode: PanelMode }) {
+function PanelSample({ box, mode, position }: { box: Box } & EditWay) {
   return (
     <span
       className="absolute box-border flex flex-col overflow-hidden rounded-xl border-2 border-accent bg-white shadow-panel"
@@ -92,7 +99,7 @@ function PanelSample({ box, mode }: { box: Box; mode: PanelMode }) {
         <span className="flex-1 text-15">訪談</span>
         <Button icon="functionBar" label="功能列" on />
         <Button icon="editWay" label="編輯方式" arrow />
-        <Button icon="maximize" label="放大" />
+        <Button icon="maximize" label="放大" off={isBeside(position)} />
         <Button icon="close" />
       </span>
       <span className={`flex flex-none flex-wrap content-start items-center gap-y-1 border-b border-b-line p-1 ${box.width < ONE_ROW ? 'h-19' : 'h-11.5'}`}>{INSERTS}</span>
@@ -176,14 +183,14 @@ function Node({ x, y, root, children }: { x: number; y: number; root?: boolean; 
   )
 }
 
-/** 編輯中的節點「訪談」，x、y 為左上角 */
-function EditingNode({ x, y, width, height }: Box) {
+/** 編輯中的節點「訪談」，x、y 為左上角；面板在節點旁邊時顯示結果 */
+function EditingNode({ x, y, width, height, result }: Box & { result: boolean }) {
   return (
     <span
       className="absolute box-border flex items-center justify-center rounded-lg border-2 border-accent bg-white leading-6 whitespace-nowrap"
       style={{ left: x, top: y, width, height }}
     >
-      <span>{SOURCE}</span>
+      <span>{result ? RESULT : SOURCE}</span>
     </span>
   )
 }
@@ -191,6 +198,8 @@ function EditingNode({ x, y, width, height }: Box) {
 const CARD = { width: 720, height: 320, scale: 84 / 720 }
 /** 卡片縮圖中「訪談」與面板的位置 */
 const CARD_BOXES: Record<PanelPosition, { node: [number, number]; panel: Box }> = {
+  nodeRight: { node: [110, 34], panel: { x: 272, y: 20, width: 440, height: 280 } },
+  nodeBelow: { node: [150, 12], panel: { x: 150, y: 80, width: 440, height: 230 } },
   left: { node: [470, 60], panel: { x: 10, y: 10, width: 320, height: 300 } },
   right: { node: [150, 60], panel: { x: 390, y: 10, width: 320, height: 300 } },
   bottom: { node: [300, 30], panel: { x: 10, y: 126, width: 700, height: 184 } },
@@ -211,8 +220,8 @@ export function WayThumbnail({ position, mode }: EditWay) {
         <Node x={x + 40} y={y + 165}>
           規格
         </Node>
-        <EditingNode x={x} y={y} width={146} height={58} />
-        <PanelSample box={panel} mode={mode} />
+        <EditingNode x={x} y={y} width={146} height={58} result={isBeside(position)} />
+        <PanelSample box={panel} position={position} mode={mode} />
       </Scaled>
     </span>
   )
@@ -231,6 +240,8 @@ const STAGE = { width: 740, height: 590 }
 /** 面板縮小的比例，以及大範例中的位置（left、top 為縮小後）；map 為心智圖往右移的距離 */
 const PANEL_SCALE = 0.7
 const STAGE_BOXES: Record<PanelPosition, { left: number; top: number; width: number; height: number; map?: number }> = {
+  nodeRight: { left: 357, top: 104, width: 380, height: 300 },
+  nodeBelow: { left: 215, top: 184, width: 380, height: 300 },
   left: { left: 12, top: 12, width: 380, height: 808, map: 290 },
   right: { left: 462, top: 12, width: 380, height: 808 },
   bottom: { left: 12, top: 368, width: 1022, height: 300 },
@@ -274,11 +285,11 @@ export function WayStage({ position, mode }: EditWay) {
             <Node x={270} y={372}>
               配色
             </Node>
-            <EditingNode x={215} y={110} width={130} height={60} />
+            <EditingNode x={215} y={110} width={130} height={60} result={isBeside(position)} />
           </span>
           <span className="absolute block" style={{ left, top }}>
             <Scaled width={width} height={height} scale={PANEL_SCALE}>
-              <PanelSample box={{ x: 0, y: 0, width, height }} mode={mode} />
+              <PanelSample box={{ x: 0, y: 0, width, height }} position={position} mode={mode} />
             </Scaled>
           </span>
         </Scaled>

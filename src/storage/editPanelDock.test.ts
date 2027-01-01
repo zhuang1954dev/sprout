@@ -3,7 +3,7 @@ import type { EditPanelDock } from './editPanelDock'
 import { createEditPanelDockStorage } from './editPanelDock'
 
 const KEY = 'sprout-edit-panel-dock'
-const DEFAULT: EditPanelDock = { leftWidth: null, bottomHeight: null, floating: null }
+const DEFAULT: EditPanelDock = { leftWidth: null, bottomHeight: null, floating: null, nodeRight: null, nodeBelow: null }
 
 function memoryStorage() {
   const map = new Map<string, string>()
@@ -24,20 +24,24 @@ describe('editPanelDock', () => {
       leftWidth: 400.4,
       bottomHeight: 300.6,
       floating: { x: 10.2, y: 20, width: 500, height: 480 },
+      nodeRight: { width: 520.4, height: 330 },
+      nodeBelow: null,
     })
     expect(createEditPanelDockStorage(backing).get()).toEqual({
       leftWidth: 400,
       bottomHeight: 301,
       floating: { x: 10, y: 20, width: 500, height: 480 },
+      nodeRight: { width: 520, height: 330 },
+      nodeBelow: null,
     })
   })
 
   it('修改下方高度後，左側與浮動的大小不變', () => {
     const dock = createEditPanelDockStorage(memoryStorage())
     const floating = { x: 0, y: 0, width: 440, height: 480 }
-    dock.set({ leftWidth: 400, bottomHeight: 320, floating })
+    dock.set({ ...DEFAULT, leftWidth: 400, bottomHeight: 320, floating })
     dock.set({ ...dock.get(), bottomHeight: 500 })
-    expect(dock.get()).toEqual({ leftWidth: 400, bottomHeight: 500, floating })
+    expect(dock.get()).toEqual({ ...DEFAULT, leftWidth: 400, bottomHeight: 500, floating })
   })
 
   it('紀錄無法解析時使用預設', () => {
@@ -50,7 +54,7 @@ describe('editPanelDock', () => {
 
   it('只有不正確的欄位使用預設', () => {
     const backing = memoryStorage()
-    backing.setItem(KEY, JSON.stringify({ leftWidth: -5, bottomHeight: 300, floating: { x: 0, y: 0, width: 440 } }))
+    backing.setItem(KEY, JSON.stringify({ leftWidth: -5, bottomHeight: 300, floating: { x: 0, y: 0, width: 440 }, nodeBelow: { width: 600 } }))
     expect(createEditPanelDockStorage(backing).get()).toEqual({ ...DEFAULT, bottomHeight: 300 })
   })
 

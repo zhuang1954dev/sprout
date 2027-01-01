@@ -12,7 +12,7 @@ interface Props {
 
 /** 設定的「編輯方式」：電腦左邊大範例、右邊卡片，手機範例在上、卡片在下；點一張就選好，範例跟著改變 */
 export function EditWayPage({ way, onChange, onBack }: Props) {
-  const cards = <EditWayCards way={way} onChange={onChange} editing={false} />
+  const cards = <EditWayCards way={way} onChange={onChange} editing={false} beside />
   return (
     <FullPage title="編輯方式" onBack={onBack}>
       {isMobile() ? (
