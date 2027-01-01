@@ -19,7 +19,7 @@ interface Props {
 const LIST_DEPTH = 6
 
 /** 由上到下的節點與層級；收合的也列出 */
-function nodesInOrder(canvas: Canvas): { node: MindNode; depth: number }[] {
+export function nodesInOrder(canvas: Canvas): { node: MindNode; depth: number }[] {
   const result: { node: MindNode; depth: number }[] = []
   const stack = [{ id: canvas.rootId, depth: 0 }]
   while (stack.length > 0) {

@@ -12,6 +12,7 @@ import { useFileImport } from './components/files/useFileImport'
 import { useFilesView } from './components/files/useFilesView'
 import { DocumentPanel } from './components/document/DocumentPanel'
 import { useDocumentView } from './components/document/useDocumentView'
+import { usePanelMaximized } from './components/edit/usePanelMaximized'
 import { SettingsPage } from './components/settings/SettingsPage'
 import { useOverlayKeys } from './components/page/overlays'
 import { AnimationStoreContext } from './components/animationContext'
@@ -308,14 +309,16 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   const tagOnNode = taggedNode !== undefined && !isMobile()
   const sideOpen = showNote || (styleOpen && styleVariant !== 'beside') || (taggedNode !== undefined && !tagOnNode)
   const editing = editingNode !== undefined || editingRelation !== undefined
-  const [documentView, setDocumentView] = useDocumentView()
+  const [documentOpen, setDocumentViewOpen] = useDocumentView()
   /** 整張 Markdown；換成編輯單一節點或線後就算關閉 */
-  const showDocument = documentView.open && !editing
+  const showDocument = documentOpen && !editing
   /** 編輯節點與整張 Markdown 分開記住編輯方式；大小共用 */
   const [itemWay, setItemWay] = useEditWay('item', editSession)
   const [documentWay, setDocumentWay] = useEditWay('document', showDocument ? `${fileId}:${canvasId}` : null)
   const [way, setWay] = showDocument ? [documentWay, setDocumentWay] : [itemWay, setItemWay]
   const view = useViewSize()
+  /** 上次選的大小；面板在節點旁邊時不能放大，但不改變它 */
+  const [maximizedChoice, setMaximized] = usePanelMaximized()
   const {
     drag,
     handlers: titleDrag,
@@ -324,25 +327,23 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
     area: dockArea,
     view,
     size: dock.floating ?? FLOATING_DEFAULT,
-    onDock: (position) => setWay({ position }),
+    onDock: (position) => {
+      setMaximized(false)
+      setWay({ position })
+    },
     onFloat: (floating) => {
+      setMaximized(false)
       setWay({ position: 'floating' })
       setDock({ floating })
     },
   })
-  const [maximized, setMaximizedState] = useState(documentView.maximized)
-  const setMaximized = (next: boolean) => {
-    setMaximizedState(next)
-    if (documentView.open) setDocumentView({ open: true, maximized: next })
-  }
   useEffect(() => {
-    if (editing && documentView.open) setDocumentView({ open: false, maximized: false })
+    if (editing && documentOpen) setDocumentViewOpen(false)
   })
   const setDocumentOpen = (open: boolean) => {
     store.commitDocument()
     commitEditing()
-    setMaximizedState(false)
-    setDocumentView({ open, maximized: false })
+    setDocumentViewOpen(open)
   }
   const toggleMarkdown = () => {
     if (status !== 'ready') return false
@@ -355,6 +356,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   if (drag && !panelShown) cancelDrag()
   /** 面板在編輯的節點或關聯線旁邊；整張 Markdown 沒有這種方式 */
   const besideSide = editing && isBeside(way.position) ? way.position : null
+  const maximized = maximizedChoice && panelShown && !besideSide
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   const editBeside: BesideEdit | undefined = besideSide ? { side: besideSide, size: dock[besideSide] ?? BESIDE_PANEL_DEFAULT[besideSide], panel: panelElement } : undefined
   const besideShown = besideSide !== null && !drag
@@ -402,7 +404,7 @@ function Workspace({ uid, account }: { uid: string | null; account: string }) {
   if (search.link && (!panelShown || search.link.owner !== editSession)) setSearch(withClosed)
   const linking = search.link !== null
   // 樣式、標籤、搜尋與連線要看得到畫布，放大時使用就縮回
-  if (maximized && (!panelShown || besideSide || beside || editorState.connecting || search.open)) setMaximized(false)
+  if (maximized && (beside || editorState.connecting || search.open)) setMaximized(false)
   const editPanelProps = {
     placement: {
       way,

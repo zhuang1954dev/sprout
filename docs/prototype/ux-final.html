@@ -525,6 +525,8 @@ const far=()=>base().replace('100%','51%')+`<div style="position:absolute;inset:
 DS.push(['231. 編輯前：畫布 51%','看得到整張圖，選取「訪談」',far()],['232. 編輯中：畫布自動變成 100%','設定的「進入編輯時縮放」開啟時，進入編輯會放大畫布',bg()+tree(418,170)+abar(533,106,'編輯')+ep('left:664px;top:170px;width:520px;height:330px','原始碼',{ed:1})],['234. 結束編輯：恢復 51%','自動回到編輯前的大小與位置',far()]);
 DS.push(['235. 編輯關聯線：面板在標籤右邊','線上的標籤留在原位並即時更新，右邊的面板只有打字區；沒有「圖片」',bg()+map(300,350,1)+`<svg class="w"><path d="M636 217C710 217 710 407 636 407" stroke="#3b5bdb" stroke-width="3" stroke-dasharray="6 4" fill="none"/></svg><span style="position:absolute;left:691px;top:312px;transform:translate(-50%,-50%);white-space:nowrap;background:#fff;border:2px solid var(--g);border-radius:6px;padding:3px 8px;z-index:2">週五確認</span>`+ep('left:744px;top:240px;width:440px;height:240px','原始碼',{ed:1}).replace('<b>訪談</b>','<b>週五確認</b>').replace(sa,'週五確認'+caret).replace(b('img','圖片'),'')],
 ['236. 整張 Markdown：面板在畫面右側','沒有單一節點可以放在旁邊，所以不提供「面板在節點旁邊」的卡片；和編輯節點分開記住上次的選擇',base({ed:1,md:1})+map(360,350,.95)+dk('左右').replace('<b>訪談</b>','<b>專案規劃（整張）</b>').replace(b('big','放大'),b('copy','複製')+b('big','放大')).replace(sa,D2).replace(sz,DR2)]);
+const hl=(h,n)=>h.split('\n').map((l,i)=>i===n?`<span style="display:block;margin:0 -8px;padding:0 8px;background:#3b5bdb1f">${l||' '}</span>`:l+'\n').join('');
+DS.push(['246. 打字區與結果同步','兩邊捲到同一段；游標所在的行與結果的對應段落停在同一高度並加淡底色。「只有打字區」與「只有結果」互換時停在同一段',rs()+dk('左右').replace(sa,hl('需求訪談\n主色：藍\n輔色：米白\n警告：黃',2)).replace(sz,`<div style="white-space:pre-wrap">${hl('需求訪談\n主色：藍\n輔色：米白\n警告：黃',2)}</div>`)]);
 const tst=s=>`<div style="position:absolute;left:50%;top:72px;transform:translateX(-50%);z-index:9;background:#2b2a27;color:#fff;border-radius:8px;padding:10px 16px;white-space:nowrap;box-shadow:0 4px 14px #0003">${s}</div>`;
 DS.push(['237. 面板在節點旁邊時按「放大」','按鈕變淡、不可使用；點下去或按「放大／縮回」快捷鍵時，跳出訊息說明',bg()+tree(418,170)+abar(533,106,'編輯')+ep('left:664px;top:170px;width:520px;height:330px','原始碼',{ed:1})+tst('面板在節點旁邊時不能放大，請先按「編輯方式」換到其他位置')],
 ['238. 設定：進入編輯時的焦點','選了「面板在節點旁邊」時，只有面板可以打字，所以這一項不可使用，點下去跳出訊息說明；換成其他編輯方式後恢復原本的選擇',spg(0,sv().replace(/(<div style="display:flex;align-items:center;min-height:46px[^>]*><span style="flex:none">進入編輯時縮放)/,li('編輯方式',`<span class="mu" style="display:flex;align-items:center;gap:6px">面板在節點右邊${k('nx')}</span>`)+'$1').replace(/(<div style=")(display:flex;align-items:center;min-height:46px[^>]*><span style="flex:none">進入編輯時的焦點)/,'$1opacity:.45;$2')+sk)+tst('面板在節點旁邊時只能在面板打字，焦點固定在編輯面板')]);
@@ -554,7 +556,7 @@ const GROUPS=[
 ['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
 ['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,244,166,180],[20,173,21,105,106,107,108,111,175,245,169,181]],
-['編輯面板',[3,66,69,70,139,140,141,142,143],[30,76,77]],
+['編輯面板',[3,66,69,70,139,140,141,142,143,246],[30,76,77]],
 ['選擇編輯方式',[184,185,187,188,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209,213,218,227,228,231,232,234,235,236,237,238],[192,193,194,216,211,214,221,223,224,225,229,230]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
 ['連結、圖片與公式',[145,149,150,151,132,133],[153,155,157,136,137]],

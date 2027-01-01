@@ -20,15 +20,18 @@ import type { PanelPlacement } from '../edit/EditHeader'
 import { EditHeader } from '../edit/EditHeader'
 import { PanelButton } from '../edit/PanelButton'
 import { usePanelMenu } from '../edit/panelMenu'
+import { LineBand } from '../edit/LineBand'
 import { splitClass } from '../edit/panelSplit'
 import { useEditPlace } from '../edit/useEditPlace'
 import { useFunctionBar } from '../edit/useFunctionBar'
+import { useLineSync } from '../edit/useLineSync'
+import { documentAnchors } from '../lineMeasure'
 import { closeEscapeLayer } from '../editorBridge'
 import { SidePanel } from '../SidePanel'
 import { showToast } from '../toast'
 import type { DocumentEditorHandle } from './DocumentEditor'
 import { DocumentEditor } from './DocumentEditor'
-import { DocumentPreview } from './DocumentPreview'
+import { DocumentPreview, nodesInOrder } from './DocumentPreview'
 import { useCanvasMarkdown } from './useCanvasMarkdown'
 
 /** 停止輸入多久後更新心智圖 */
@@ -158,6 +161,17 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
     return `![圖片 ${width}x${height}](${image.path})`
   }
 
+  const sync = useLineSync({
+    text: () => text.current,
+    resultAnchors: (scroller, lines) =>
+      documentAnchors(
+        scroller,
+        lines,
+        nodesInOrder(canvas).map(({ node }) => node),
+      ),
+    content: canvas,
+  })
+
   const disabled = mode === 'render'
   const functionBar = useFunctionBar()
   const menu = usePanelMenu((kind) => {
@@ -234,7 +248,7 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
         )}
         <div className={`flex min-h-0 flex-1 ${split.area}`}>
           {mode !== 'render' && (
-            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            <div ref={sync.sourceRef} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
               {doc && (
                 <DocumentEditor
                   ref={editor}
@@ -248,14 +262,17 @@ export function DocumentPanel({ store, session, placement, linking, onClose }: P
                   onClose={close}
                 />
               )}
+              <LineBand band={sync.bands?.source} />
             </div>
           )}
           {mode !== 'source' && (
             <div
+              ref={sync.resultRef}
               aria-label="渲染結果"
-              className={`box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${split.result}`}
+              className={`relative box-border min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-left whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${split.result}`}
             >
               <DocumentPreview canvas={canvas} tags={currentFile(state).tags} markedId={markedId} loadImage={session.loadImage} />
+              <LineBand band={sync.bands?.result} />
             </div>
           )}
         </div>
