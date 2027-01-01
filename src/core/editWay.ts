@@ -79,4 +79,8 @@ export function focusLock({ position, mode }: EditWay): { side: 'panel' | 'node'
   return null
 }
 
+/** 面板在節點旁邊時只有打字區，不能換顯示的內容；回傳說明，可以換時為 null */
+export const modeLock = ({ position }: EditWay): string | null =>
+  isBeside(position) ? '面板在節點旁邊時不能換顯示方式，請先按「編輯方式」換到其他位置' : null
+
 export const BESIDE_MAXIMIZE_MESSAGE = '面板在節點旁邊時不能放大，請先按「編輯方式」換到其他位置'
