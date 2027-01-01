@@ -163,14 +163,15 @@ const mq=`<div class="p" style="left:12px;right:12px;bottom:18px;height:52px">${
 const R=[['19. 手機：檔案與畫布','按名稱旁的箭頭展開，畫布在上、檔案在下',mtop({f:1})+map(105,480,1,'',1)+`<div class="pan" style="left:12px;right:12px;top:68px;padding:8px">${cvs}<div style="border-top:1px solid var(--line);margin:6px 0 0"></div>${fl}</div>`+mq],
 ['20. 手機：所有檔案','和電腦相同，新增與匯入在底部',allm('')],['21. 手機：選取一個檔案','勾選後，底部換成這個檔案的動作',allm(selm('旅行',FA),'旅行')]];
 B.insertAdjacentHTML('beforeend',Q.map(x=>cell(...x,'')).join('')+`<div class="mob">${R.map(x=>cell(...x,'m')).join('')}</div>`);
+const ver='<div style="border-top:1px solid var(--line);margin:6px 0"></div><div class="mu" style="text-align:center;font-size:13px;margin:6px 0">a1b2c3d · 2026-12-24 10:30</div>';
 const gm=`${row('plus','新增檔案')}${row('img','匯入檔案')}${row('dir','所有檔案',k('nx'))}`;
 P.user='M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-4 3-6 8-6s8 2 8 6';
 /** 齒輪選單：上面是檔案，下面是設定與帳號；u 為帳號那一列 */
-const gmu=u=>`${gm}<div style="border-top:1px solid var(--line);margin:6px 0"></div>${row('set','設定')}${u}`;
+const gmu=u=>`${gm}<div style="border-top:1px solid var(--line);margin:6px 0"></div>${row('set','設定')}${u}${ver}`;
 const acct=`<div class="row on"><span style="width:22px;height:22px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-size:11px;flex:none">王</span>王小明<span class="e">${k('nx')}</span></div>`;
 const apop=(x,y)=>`<div class="pan" style="left:${x}px;top:${y}px;width:150px;padding:6px;z-index:6"><div class="row">切換帳號</div><div class="row">登出</div></div>`;
 const mgear=u=>mtop({g:1})+map(105,360,1,'',1)+`<div class="pan" style="left:12px;top:68px;width:220px;padding:8px">${gmu(u)}</div>`+mq;
-B.insertAdjacentHTML('beforeend',cell('22. 按齒輪，再按帳號','「設定」與帳號是兩個項目；按帳號彈出選單，選擇「切換帳號」或「登出」',base({g:1})+map(600,350,1)+`<div class="pan" style="left:16px;top:72px;width:220px;padding:8px">${gmu(acct)}</div>`+apop(242,253),'')+cell('23. 手機：按齒輪，再按帳號','選單彈出在帳號下方',mgear(acct)+apop(82,302),'m'));
+B.insertAdjacentHTML('beforeend',cell('22. 按齒輪，再按帳號','「設定」與帳號是兩個項目；按帳號彈出選單，選擇「切換帳號」或「登出」',base({g:1})+map(600,350,1)+`<div class="pan" style="left:16px;top:72px;width:220px;padding:8px">${gmu(acct)}</div>`+apop(242,253),'')+cell('23. 手機：按齒輪，再按帳號','選單彈出在帳號下方',mgear(acct)+apop(82,347),'m'));
 B.insertAdjacentHTML('beforeend',cell('24. 切換心智圖／邏輯圖','平常只顯示目前版面的圖示，按下才列出兩種版面',base({v:1})+map(600,350,1)+`<div class="pan" style="left:270px;top:72px;width:200px;padding:8px">${lay}</div>`,'')+cell('25. 手機：切換心智圖／邏輯圖','和電腦相同',mtop({v:1})+map(105,360,1,'',1)+`<div class="pan" style="left:164px;top:68px;width:196px;padding:8px">${lay}</div>`+mq,'m'));
 const LC=['#ffffff','#fed7d7','#feebc8','#fefcbf','#c6f6d5','#bee3f8','#e9d8fd','#2d3748'],DC=['#1a202c','#e53e3e','#dd6b20','#b7791f','#38a169','#3182ce','#805ad5','#ffffff'];
 const sr=(n,h)=>`<div class="sr"><span class="mu">${n}</span>${h}</div>`,seg=(l,y)=>`<span class="sg">${l.map((x,i)=>`<span class="${i===y?'y':''}">${x}</span>`).join('')}</span>`;
@@ -247,10 +248,9 @@ const sk2=skc('選取與檢視',[['選取上方節點','↑'],['選取下方節�
 const nty=sec('備註類型',li('無類型 <span class="mu">（固定）</span>',bt('樣式'))+li('待辦',bt('樣式')+bt('改名')+bt('刪除'))+li('<span class="mu">輸入名稱</span>',bt('新增')));
 /** a 目前的段落；u 快捷鍵段目前的小分類，電腦一直列出小分類，手機只在快捷鍵段列出 */
 const spg=(a,h,m,u)=>{const c=['畫面','快捷鍵','色票','備註類型'];return ptop('設定','',m)+(m?`<div style="display:flex;gap:6px;padding:12px 12px 0;flex:none">${c.map((t,i)=>`<span class="b ${i===a?'on':''}" style="${i===a?'':'background:#fff;border:1px solid var(--line);'}height:34px">${t}</span>`).join('')}</div>${a===1?`<div style="display:flex;gap:18px;padding:6px 14px 0;flex:none;overflow:hidden;border-bottom:1px solid var(--line)">${SC.map((x,j)=>`<span style="flex:none;padding:8px 2px;border-bottom:2px solid ${j===u?'var(--g)':'transparent'};${j===u?'font-weight:700':'color:var(--mut)'}">${x}</span>`).join('')}</div>`:''}<div style="padding:0 12px;overflow:hidden">${h}</div></div>`:`<div style="display:flex;flex:1;min-height:0;overflow:hidden"><div style="width:220px;padding:16px 12px;flex:none">${c.map((t,i)=>`<div class="row ${i===a&&u===undefined?'on':''}">${t}</div>`+(i===1?SC.map((x,j)=>`<div class="row ${j===u?'on':''}" style="padding-left:28px">${x}</div>`).join(''):'')).join('')}</div><div style="width:680px;padding:0 24px">${h}</div></div></div>`)};
-const ver='<div class="mu" style="text-align:center;font-size:13px;margin:26px 0">a1b2c3d · 2026-12-24 10:30</div>';
 /** 登入畫面維持 main 的樣子 */
 const sign=`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--mut)"><div style="display:flex;align-items:center;gap:8px;font-size:24px;font-weight:700;color:var(--ink)"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#3b5bdb" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 26.5C7.5 24 11.5 23 15.6 23 M13.2 24.6C18 22.4 23.5 23.4 29 26.5 M15.6 23C16.8 20.4 14.4 18.4 15.1 15.4 15.7 12.8 17.6 10.6 20 8.8 M15.2 16.6C13 15.4 10.8 14.4 8.4 13.6 M15.6 13.8C14.6 8.4 18.2 4.8 25 3.6 25.4 9.6 22 12.8 17 13.6 M14.6 16.4C13.2 11.8 9.6 10.2 5 11.4 7 15.2 10.4 17 13.6 16.8"/></svg>Sprout</div><span style="height:44px;display:flex;align-items:center;padding:0 20px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:16px;color:var(--ink)">使用 Google 登入</span><span style="height:44px;display:flex;align-items:center;font-size:16px;text-decoration:underline">免登入使用</span><span style="font-size:13px">免登入時資料只存在這台裝置，不上傳雲端。</span></div>`;
-B.insertAdjacentHTML('beforeend',cell('49. 設定','整頁，所有項目由上往下列出；點左邊的分類或小分類跳到該處。打開時直接到上次看的地方；按箭頭或 Esc 回到打開設定之前的畫面',spg(0,sv()+sk),'')+cell('50. 設定：捲到最下方','最後一段是備註類型，下面是版本資訊',spg(3,nty+ver),'')+`<div class="mob">${cell('51. 手機：設定','分類改為上方一列；按箭頭返回',spg(0,sv(1)+sk,1),'m')}${cell('52. 手機：免登入時按齒輪','帳號的位置改為「使用 Google 登入」；電腦相同',mgear(row('user','使用 Google 登入')),'m')}</div>`+cell('176. 設定：快捷鍵','所有動作由上往下列出，捲動時左邊標示的小分類跟著換',spg(1,sk2,0,1),'')+`<div class="mob">${cell('177. 手機：設定的快捷鍵','到這一段時，分類下方多一列小分類；其他段不顯示',spg(1,sk2,1,1),'m')}</div>`+cell('53. 登入畫面','維持 main 的樣子；登入失敗的訊息在最下方',sign,'')+cell('54. 手機：登入畫面','和電腦相同',sign,'m'));
+B.insertAdjacentHTML('beforeend',cell('49. 設定','整頁，所有項目由上往下列出；點左邊的分類或小分類跳到該處。打開時直接到上次看的地方；按箭頭或 Esc 回到打開設定之前的畫面',spg(0,sv()+sk),'')+cell('50. 設定：捲到最下方','最後一段是備註類型',spg(3,nty),'')+`<div class="mob">${cell('51. 手機：設定','分類改為上方一列；按箭頭返回',spg(0,sv(1)+sk,1),'m')}${cell('52. 手機：免登入時按齒輪','帳號的位置改為「使用 Google 登入」；電腦相同',mgear(row('user','使用 Google 登入')),'m')}</div>`+cell('176. 設定：快捷鍵','所有動作由上往下列出，捲動時左邊標示的小分類跟著換',spg(1,sk2,0,1),'')+`<div class="mob">${cell('177. 手機：設定的快捷鍵','到這一段時，分類下方多一列小分類；其他段不顯示',spg(1,sk2,1,1),'m')}</div>`+cell('53. 登入畫面','維持 main 的樣子；登入失敗的訊息在最下方',sign,'')+cell('54. 手機：登入畫面','和電腦相同',sign,'m'));
 /** 整張心智圖的 Markdown（#546） */
 const D2=D+'\n\n<i>##</i> 開發\n\n<i>###</i> 前端\n\n<i>###</i> 同步\n\n<i>##</i> 上線\n\n<i>###</i> 測試',DR2=DR+'<h4>上線</h4><p>測試</p>';
 const mdp=(st,full)=>panel(st,'專案規劃（整張）',D2,DR2,full,1);
@@ -443,6 +443,8 @@ B.insertAdjacentHTML('beforeend',cell('172. 所有檔案：新增資料夾','按
 const efb=(i,t,c='')=>b(i,t,c).replace('class="b','style="height:44px;padding:0 18px;border:1px solid var(--line);background:'+(c?'var(--g);border-color:var(--g)':'#fff')+'" class="b');
 const efp=m=>`<div class="pg ${m?'mm':''}"><div class="top">${b('gear')}<b>所有檔案</b>${b('dirp','新增資料夾')}</div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding-bottom:60px"><span style="font-size:18px;font-weight:600">還沒有檔案</span><div style="display:flex;gap:12px">${efb('plus','新增檔案','pri')}${efb('img','匯入檔案')}</div></div></div>`;
 B.insertAdjacentHTML('beforeend',cell('174. 所有檔案：沒有任何檔案','按「新增檔案」直接進入空白的心智圖；左上角沒有返回箭頭，改為齒輪，可以開啟設定與帳號',efp(),'')+`<div class="mob">${cell('175. 手機：沒有任何檔案','和電腦相同',efp(1),'m')}</div>`);
+const egear=`<div class="row">設定</div><div class="row">使用 Google 登入</div>${ver}`;
+B.insertAdjacentHTML('beforeend',cell('244. 沒有任何檔案：按齒輪','選單最下方是版本資訊',efp()+`<div class="pan" style="left:16px;top:60px;width:200px;padding:8px">${egear}</div>`,'')+`<div class="mob">${cell('245. 手機：沒有任何檔案時按齒輪','選單從底部展開，最下方是版本資訊',efp(1)+`<div class="pan" style="left:0;right:0;bottom:0;padding:8px;border-radius:12px 12px 0 0">${egear}</div>`,'m')}</div>`);
 /** 從畫布匯入資料夾 zip 後（#593）：開啟「所有檔案」，剛匯入的「課程」已展開；排在釘選的「工作」之後 */
 {const cr=(g,n)=>`<div class="row ${g==='i'?'in':''} "><span class="ck "></span>${k(g==='i'?'file':'dir')}${n}<span class="e">今天${g==='i'?'':k('down')}</span></div>`;
 const imp=h=>{if(!h.includes(nfo))throw Error('找不到舊資料');return h.replace(nfo,cr('d','課程')+cr('i','第一週')+cr('i','第二週')+nfo)};
@@ -551,7 +553,7 @@ const GROUPS=[
 ['置中、縮放與點選節點',[239,240,241,242,243,79,80,81,161],[115,116,82,84]],
 ['檔名、畫布與齒輪選單',[6,45,48,22],[19,47,23,52]],
 ['搜尋',[5,14,85,86,94,87,88,93],[15,16,89,90,97,91,92,96]],
-['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,166,180],[20,173,21,105,106,107,108,111,175,169,181]],
+['所有檔案',[17,172,43,44,64,100,101,102,103,109,174,244,166,180],[20,173,21,105,106,107,108,111,175,245,169,181]],
 ['編輯面板',[3,66,69,70,139,140,141,142,143],[30,76,77]],
 ['選擇編輯方式',[184,185,187,188,191,195,196,197,198,199,200,201,202,203,204,210,205,208,209,213,218,227,228,231,232,234,235,236,237,238],[192,193,194,216,211,214,221,223,224,225,229,230]],
 ['整張 Markdown',[4,58,59,61,62],[60]],
